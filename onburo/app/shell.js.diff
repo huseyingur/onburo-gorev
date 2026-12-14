@@ -1,0 +1,49 @@
+--- /mnt/user-data/uploads/shell.js	2026-12-14 09:45:57.196103000 +0000
++++ shell.js	2026-12-14 09:46:27.424952712 +0000
+@@ -16,6 +16,7 @@
+   handover: { label: 'Vardiya Devir Kayıtları', short: 'Devir', group: 'Günlük' },
+   request: { label: 'Misafir Talep ve Takip', short: 'Talepler', group: 'Günlük' },
+   groups: { label: 'Grup Operasyonları', short: 'Gruplar', group: 'Günlük' },
++  kort: { label: 'Kort Rezervasyon', short: 'Kort', group: 'Günlük', need: 'kort' },
+   manage: { label: 'Görev ekle', group: 'Planlama', need: 'mgr' },
+   un: { label: 'Atanmamış', group: 'Planlama', need: 'mgr' },
+   report: { label: 'Personel raporu', group: 'Planlama', need: 'mgr' },
+@@ -27,7 +28,15 @@
+   settings: { label: 'Ayarlarım', group: 'Sistem' },
+ };
+ const BOTTOM = ['mine', 'bilgi', 'shift', 'handover', 'request'];
+-export const allowed = (key, isMgr, isAdmin, can) => !!PAGES[key] && (!PAGES[key].need || (PAGES[key].need === 'mgr' ? isMgr : isAdmin)) && pageVisible(key, can);
++// Kort Rezervasyon yalnızca bu gruplara açıktır (asıl güvenlik veritabanındaki court_can() / court_admin() fonksiyonlarındadır)
++export const KORT_GROUPS = ['rezidans', 'supervisor', 'manager', 'admin'];
++export const allowed = (key, isMgr, isAdmin, can, group) => {
++  const p = PAGES[key];
++  if (!p) return false;
++  if (p.need === 'kort') { if (!KORT_GROUPS.includes(group)) return false; }
++  else if (p.need && !(p.need === 'mgr' ? isMgr : isAdmin)) return false;
++  return pageVisible(key, can);
++};
+ 
+ /* Açık sayfa adres çubuğunda (#shift gibi) tutulur: yenileme ve geri tuşu aynı sayfaya döner */
+ export function useHashPage() {
+@@ -52,18 +61,18 @@
+   return shift;
+ }
+ 
+-export function Shell({ page, isMgr, isAdmin, can, userName, roleName, unCount, annCount, onSignOut, children }) {
++export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, unCount, annCount, onSignOut, children }) {
+   const [menu, setMenu] = useState(false);
+   const shift = useNowShift();
+   const now = <div className="shnow" data-shift={shift}><i className="shbadge" aria-hidden="true">{shift}</i>{SHIFT_NAME(shift)}</div>;
+   useEffect(() => { setMenu(false); }, [page]);
+   useEffect(() => { document.title = `${PAGES[page].label} · Önbüro Görevler`; }, [page]);
+ 
+-  const keys = Object.keys(PAGES).filter(k => allowed(k, isMgr, isAdmin, can));
++  const keys = Object.keys(PAGES).filter(k => allowed(k, isMgr, isAdmin, can, group));
+   const tabs = BOTTOM.filter(k => keys.includes(k));
+   const link = (k, short) => (
+     <a key={k} href={`#${k}`} className="navlink" aria-current={page === k ? 'page' : undefined} onClick={() => setMenu(false)}>
+-      <Icon name={k} />
++      <Icon name={k === 'kort' ? 'plan' : k} />{/* kort için ayrı ikon eklenene kadar 'plan' ikonu */}
+       <span>{short ? PAGES[k].short : PAGES[k].label}</span>
+       {k === 'un' && unCount > 0 && <span className="count" aria-label={`${unCount} atanmamış görev`}>{unCount}</span>}
+       {k === 'bilgi' && annCount > 0 && <span className="count is-alert" role="img" aria-label={`${annCount} duyuru onay bekliyor`}>!</span>}

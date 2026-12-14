@@ -1,0 +1,36 @@
+--- /mnt/user-data/uploads/page.js	2026-12-14 09:45:57.216528000 +0000
++++ page.js	2026-12-14 09:46:27.425177377 +0000
+@@ -26,6 +26,7 @@
+ import { Manage } from './manage';
+ import { TaskForm, CancelForm, NotesPanel, PresetForm } from './taskform';
+ import { Users } from './users';
++import Court from './court';
+ 
+ /* ---------- Ana uygulama ---------- */
+ function Main() {
+@@ -147,7 +148,7 @@
+     </div></main>
+   );
+ 
+-  const ok = allowed(hashPage, isMgr, isAdmin, can);
++  const ok = allowed(hashPage, isMgr, isAdmin, can, view.user_group);
+   const page = ok ? hashPage : 'mine';
+   const close = () => setEditing(null);
+   const saved = () => { setEditing(null); bump(); };
+@@ -156,7 +157,7 @@
+ 
+   return (
+     <>
+-      <Shell page={page} isMgr={isMgr} isAdmin={isAdmin} can={can} userName={view.full_name || view.username} roleName={groupName(view)} unCount={unCount} annCount={c.pendingAnn} onSignOut={() => signOut()}>
++      <Shell page={page} isMgr={isMgr} isAdmin={isAdmin} can={can} group={view.user_group} userName={view.full_name || view.username} roleName={groupName(view)} unCount={unCount} annCount={c.pendingAnn} onSignOut={() => signOut()}>
+         {!ok && PAGES[hashPage] && <div className="notice is-warn" role="alert">"{PAGES[hashPage].label}" sayfasını görme yetkiniz yok.</div>}
+         {pv && <div className="notice is-warn previewbar" role="status"><b>Önizleme: {groupName(view)}</b><span>{view.full_name || view.username} · salt okunur</span><button type="button" className="btn sm push" onClick={stopPreview}>Önizlemeden çık</button></div>}
+         {!pv && <NotifyPrompt />}
+@@ -168,6 +169,7 @@
+         {page === 'handover' && <><PageHead page="handover" sub="Bir sonraki vardiyaya bırakılan notlar" /><HandoverScreen c={c} /></>}
+         {page === 'request' && <Requests c={c} />}
+         {page === 'groups' && <GroupsScreen c={c} Tasks={GroupTasks} Head={PageHead} />}
++        {page === 'kort' && <Court readOnly={!!pv} />}
+         {page === 'un' && <Unassigned c={c} />}
+         {page === 'report' && <Report c={c} />}
+         {page === 'manage' && <Manage c={c} />}
