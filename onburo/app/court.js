@@ -35,7 +35,7 @@ async function fetchPages(build) {
   }
 }
 
-export default function Court() {
+export default function Court({ readOnly = false }) {
   const [me, setMe] = useState(null); // {group, username, admin}
   const [court, setCourt] = useState("padel");
   const [mon, setMon] = useState(() => mondayOf(nowNic().slice(0, 10)));
@@ -104,6 +104,7 @@ export default function Court() {
   return (
     <div className="ct">
       <Css />
+      {readOnly && <div className="note" style={{ marginTop: 0, marginBottom: 10 }}>Önizleme modu: kayıt eklenemez veya değiştirilemez.</div>}
       <div className="bar">
         <h2>Kort Rezervasyon</h2><span className="sp" />
         <button onClick={() => setShowReport(true)}>Rapor</button>
@@ -139,7 +140,7 @@ export default function Court() {
                   if (r && nq && r.kind !== "b" && norm(r.apt) === nq) c += " hl";
                   const tip = r ? `${r.by_username || ""} · ${new Date(r.updated_at).toLocaleString("tr-TR", { timeZone: TZ })} ${r.note || ""}` : "";
                   return (
-                    <td key={d} className={c} title={tip} onClick={() => setDlg({ date: d, slot: si })}>
+                    <td key={d} className={c} title={tip} onClick={() => !readOnly && setDlg({ date: d, slot: si })}>
                       {r && <>{r.apt}{r.status === "katilmadi" && <><br /><small>katılmadı</small></>}</>}
                     </td>
                   );
