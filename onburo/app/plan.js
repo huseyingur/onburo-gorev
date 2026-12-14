@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase';
 import { todayStr, addDays, monday, fmtD, zonedIso } from '../lib/util';
 import { readWorkbook, parseWorkbook, rangeText, fmtClock, slotOf } from '../lib/shiftplan';
 import { useLeaves, LeaveTab, covers } from './leave';
+import { ShiftGen } from './shiftgen';
 import { Modal, Segmented, Field, Msg, Loading, LoadError, Empty, toast, ask, errText, useModalClean } from './ui';
 
 const DAY = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
@@ -88,6 +89,7 @@ export function PlanScreen({ c, Head }) {
     <Head page="plan" sub="Haftalık çalışma planı">
       {c.isMgr && <button type="button" className="btn ghost" onClick={() => setDlg('auto')}>Otomatik atama</button>}
       {c.isMgr && <button type="button" className="btn ghost" onClick={() => setDlg('staff')}>Personel</button>}
+      {c.isMgr && <button type="button" className="btn ghost" onClick={() => setDlg('gen')}>Otomatik plan</button>}
       {c.isMgr && <button type="button" className="btn ghost" onClick={() => setDlg('import')}>Excel yükle</button>}
       {tab === 'leave'
         ? <button type="button" className="btn ghost" onClick={() => setTab('today')}>‹ Plana dön</button>
@@ -122,6 +124,7 @@ export function PlanScreen({ c, Head }) {
       {tab === 'week' && <WeekView d={d} ws={ws} dept={dept} byStaff={byStaff} today={today} myId={myStaff?.id} isMgr={c.isMgr} leaves={c.isAdmin ? leaves.list || [] : []} />}
     </>)}
 
+    {dlg === 'gen' && c.isMgr && <ShiftGen ws={ws} onClose={() => setDlg(null)} onPublished={() => { setDlg(null); c.bump(); }} />}
     {dlg === 'import' && <ImportDialog types={d.types || {}} onClose={() => setDlg(null)} onDone={wk => { setDlg(null); if (wk) setDate(wk); c.bump(); }} />}
     {dlg === 'staff' && <StaffDialog c={c} onClose={() => setDlg(null)} />}
     {dlg === 'auto' && <AutoDialog staff={d.staff || []} onClose={() => setDlg(null)} onDone={() => { setDlg(null); c.bump(); }} />}
