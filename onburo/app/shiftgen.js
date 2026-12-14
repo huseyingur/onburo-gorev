@@ -4,11 +4,10 @@ import { supabase } from '../lib/supabase';
 import { addDays, fmtD, monday, todayStr } from '../lib/util';
 import { DEFAULTS, TEAMS, teamOf, generate, check } from '../lib/shiftgen';
 import { fetchAll } from './data';
-import { Loading, toast, ask, errText } from './ui';
+import { Loading, Modal, toast, ask, errText } from './ui';
 
 const CODES = ['', 'A', 'B', 'C', 'D', 'E', 'F', 'M', 'D-B', 'B-M', 'OFF', 'Y.I', 'A.I', 'U.I', 'R.I', 'CITY'];
 const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-const HOURS = { A: '08-16', B: '16-00', C: '00-08', D: '12-20', E: '09-18', F: '10-18', M: '18-02' };
 const BLOCKS = [['', 'Blok seç'], ['A', 'A Blok'], ['B', 'B Blok'], ['C', 'C Blok']];
 const COLORS = { OFF: 'rgba(220,38,38,.28)', izin: 'rgba(245,158,11,.30)', A: 'rgba(37,99,235,.22)', B: 'rgba(22,163,74,.24)', C: 'rgba(147,51,234,.24)' };
 const tint = c => (c ? `linear-gradient(${c}, ${c}), var(--surface)` : 'var(--surface)');
@@ -18,13 +17,15 @@ const colorOf = (cell, rez) => {
   if (v && !/^[A-FM](-[A-FM])?$/.test(v)) return COLORS.izin;
   return rez && v ? COLORS[cell.block] : null;
 };
-const label = c => (HOURS[c] ? `${c} · ${HOURS[c]}` : c || '-');
+const label = c => c || '-';
+const mini = { padding: '3px 6px', textAlign: 'center', verticalAlign: 'middle' };
 const sticky = { position: 'sticky', left: 0, background: 'var(--surface)', minWidth: 150 };
 
 export function ShiftGen({ ws: shown, onClose, onPublished }) {
   const next = addDays(monday(todayStr()), 7);
   const [ws, setWs] = useState(shown > monday(todayStr()) ? shown : next);
   const [dirty, setDirty] = useState(false);
+  const [preview, setPreview] = useState(null);
   const [d, setD] = useState(null);
   const [cfg, setCfg] = useState(DEFAULTS);
   const [grid, setGrid] = useState(null);
@@ -103,12 +104,12 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
       <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Personel</th><th>Ekip / destek</th><th>Sabit vardiya</th><th>OFF günü</th><th>Blok</th></tr></thead>
         <tbody>{d.staff.map(s => { const p = cfg.people[s.id] || {}; return (<tr key={s.id}><td>{s.full_name}</td>
           <td>{sel(teamOf(s, cfg), v => person(s.id, 'team', v), TEAMS.map(t => [t, t]))}</td>
-          <td>{sel(p.fixed, v => person(s.id, 'fixed', v), [['', 'Yok'], ['A', 'A'], ['B', 'B'], ['C', 'C']])}</td>
+          <td>{sel(p.fixed, v => person(s.id, 'fixed', v), [['', 'Yok'], ['A', 'A'], ['B', 'B'], ...(/supervisor/i.test(s.title || '') ? [] : [['C', 'C']]), ['E', 'E']])}</td>
           <td>{sel(p.off, v => person(s.id, 'off', v), [['', 'Otomatik'], ...DAYS.map((x, i) => [String(i), x])])}</td>
           <td>{sel(p.block, v => person(s.id, 'block', v), BLOCKS)}</td></tr>); })}</tbody></table></div>
     </details>
     <p>
-      <button type="button" className="btn" disabled={busy} onClick={async () => { if (grid && !await ask({ title: 'Taslak yeniden oluşturulsun mu?', body: 'Ekrandaki taslak ve elle yaptığınız değişiklikler yenisiyle değiştirilecek.', confirm: 'Yeniden oluştur', cancel: 'Vazgeç' })) return; setGrid(generate({ ws, cfg, ...d })); setDirty(true); }}>Taslak oluştur</button>{' '}
+      <button type="button" className="btn" disabled={busy} onClick={() => setPreview(generate({ ws, cfg, ...d }))}>Taslak oluştur</button>{' '}
       <button type="button" className="btn ghost" disabled={busy} onClick={() => save(false)}>Kaydet</button>{' '}
       <button type="button" className="btn" disabled={busy || !grid} onClick={() => save(true)}>Yayınla</button>{' '}
       <button type="button" className="btn ghost" onClick={async () => { if (await discard('Kapatırsanız elle yaptığınız değişiklikler silinir.')) onClose(); }}>Kapat</button>
@@ -132,5 +133,22 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
           </Fragment>;
         })}</tbody></table></div>
     </>}
+    {preview && <Modal size="wide" title="Taslak önizleme" subtitle={`${fmtD(ws)} – ${fmtD(days[6])}`} onClose={() => setPreview(null)}>
+      {(w => w.length > 0 && <details><summary>{w.length} uyarı</summary><ul>{w.map((x, i) => <li key={i}>{x}</li>)}</ul></details>)(check({ ws, cfg, grid: preview, ...d }))}
+      <div style={{ overflowX: 'auto' }}><table style={{ fontSize: 13 }}><thead><tr><th style={mini}>Personel</th>{days.map((x, i) => <th key={x} style={mini}>{DAYS[i]} {x.slice(8)}</th>)}</tr></thead>
+        <tbody>{TEAMS.map(team => {
+          const members = d.staff.filter(s => preview[s.id] && teamOf(s, cfg) === team);
+          return members.length > 0 && <Fragment key={team}>
+            <tr><th colSpan={8} style={mini}>{team}</th></tr>
+            {members.map(s => <tr key={s.id}><td style={{ ...mini, textAlign: 'left', whiteSpace: 'nowrap' }}>{s.full_name}</td>
+              {days.map(day => { const x = preview[s.id][day], rez = team === 'Rezidans'; return <td key={day} style={{ ...mini, background: tint(colorOf(x, rez)) }}><b>{x?.v || '-'}</b>{rez && x?.block && <small> {x.block} Blok</small>}</td>; })}
+            </tr>)}
+          </Fragment>;
+        })}</tbody></table></div>
+      <p>
+        <button type="button" className="btn" onClick={() => { setGrid(preview); setDirty(true); setPreview(null); }}>Onayla</button>{' '}
+        <button type="button" className="btn ghost" onClick={() => setPreview(null)}>Vazgeç</button>
+      </p>
+    </Modal>}
   </div>);
 }

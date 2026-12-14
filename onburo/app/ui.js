@@ -121,7 +121,7 @@ export function Modal({ title, subtitle, onClose, children, size }) {
   }, [tryClose]);
   return (
     <div className="modal" onMouseDown={e => { if (e.target === e.currentTarget) tryClose(); }}>
-      <div className={`dialog ${size === 'sm' ? 'dialog-sm' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} ref={box}>
+      <div className={`dialog ${size ? `dialog-${size}` : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} ref={box}>
         <div className="dialog-head">
           <div>
             <h2 id={titleId}>{title}</h2>

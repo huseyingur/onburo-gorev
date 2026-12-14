@@ -68,8 +68,8 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
     const set = (s, v, block) => { grid[s.id][d] = block ? { v, block } : { v }; };
     if (fom && !grid[fom.id][d]) set(fom, 'E');
     else if (fom && sup && !grid[sup.id][d]) set(sup, 'E');
-    const clash = (s, code) => (isSup(s) || isLead(s)) &&
-      list.some(o => o !== s && (isSup(o) || isLead(o)) && grid[o.id][d]?.v === code);
+    const clash = (s, code) => (isSup(s) && code === 'C') || ((isSup(s) || isLead(s)) &&
+      list.some(o => o !== s && (isSup(o) || isLead(o)) && grid[o.id][d]?.v === code));
     const fixedOf = s => cfg.people[s.id]?.fixed || (s === night ? 'C' : '');
     const usual = s => ['A', 'B', 'C'].sort((a, b) => past(s.id, b) - past(s.id, a))[0];
 
@@ -77,6 +77,10 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
     const santral = list.filter(s => teamOf(s, cfg) === 'Santral');
     const here = santral.filter(s => !grid[s.id][d]);
     if (santral.length > 1 && here.length === 1) set(here[0], 'D');
+
+    // Sabit E olanlar doğrudan E vardiyasına
+    for (const s of list) if (cfg.people[s.id]?.fixed === 'E' && !grid[s.id][d])
+      set(s, 'E', teamOf(s, cfg) === 'Rezidans' ? cfg.people[s.id]?.block || 'A' : undefined);
 
     const slots = Object.entries(need).sort((a, b) => 'CBA'.indexOf(a[0].slice(-1)) - 'CBA'.indexOf(b[0].slice(-1)));
     for (const [key, n] of slots) {
@@ -117,6 +121,7 @@ export function check({ ws, staff, cfg, grid, history, pending, stats }) {
     if (new Set(heads).size < heads.length) out.push(`${day}: Supervisor ve Shift Leader aynı vardiyada`);
     for (const s of list) {
       const v = grid[s.id][d]?.v;
+      if (isSup(s) && v?.split('-').includes('C')) out.push(`${day}: ${s.full_name} supervisor gece vardiyasında olamaz`);
       if (badRest(grid[s.id][addDays(d, -1)]?.v ?? history[s.id]?.[addDays(d, -1)], v)) out.push(`${day}: ${s.full_name} kısa dinlenme`);
       if (pending[s.id]?.[d]) out.push(`${day}: ${s.full_name} için bekleyen izin talebi (${pending[s.id][d]})`);
     }
