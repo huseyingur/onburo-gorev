@@ -1,7 +1,7 @@
 "use client";
 // Kort Rezervasyon (Padel & Tenis) — onburo/app/court.js
 // Erişim: rezidans, supervisor, manager, admin. Kurallar veritabanında (migration_v41_court.sql); burası yalnızca arayüz.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase"; // ← export adı farklıysa düzeltin
 
 const TZ = "Europe/Nicosia";
@@ -166,44 +166,38 @@ export default function Court({ readOnly = false }) {
           </div>
 
           <div className="wrap">
-            <table className="grid">
-              <thead>
-                <tr>
-                  <th className="t">Saat</th>
-                  {days.map((d, i) => (
-                    <th key={d} className={d === today ? "today" : ""}>
-                      <span>{DN[i]}</span>
-                      <small>{trDate(d).slice(0, 5)}</small>
-                      {d === today && <em>Bugün</em>}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {SL.map((s, si) => (
-                  <tr key={s}>
-                    <td className="t">{s.replace("-", "–")}</td>
-                    {days.map((d, di) => {
-                      const r = live[`${court}|${d}|${si}`];
-                      const past = nowStr >= `${d} ${s.slice(0, 5)}`;
-                      let c = "c";
-                      if (d === today) c += " tdy";
-                      if (di > 4) c += " we";
-                      if (past) c += " past";
-                      if (r) c += r.kind === "b" ? " b" : r.status === "katilmadi" ? " n" : " r";
-                      if (r && nq && r.kind !== "b" && norm(r.apt) === nq) c += " hl";
-                      if (nq && r && r.kind !== "b" && norm(r.apt) !== nq) c += " dim";
-                      const tip = r ? `${r.by_username || ""} · ${new Date(r.updated_at).toLocaleString("tr-TR", { timeZone: TZ })}${r.note ? " · " + r.note : ""}` : "Rezervasyon ekle";
-                      return (
-                        <td key={d} className={c} title={tip} onClick={() => !readOnly && setDlg({ date: d, slot: si })}>
-                          {r && <span className="chip">{r.apt}{r.status === "katilmadi" && <small>katılmadı</small>}</span>}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="gd" role="grid">
+              <div className="gh t" role="columnheader">Saat</div>
+              {days.map((d, i) => (
+                <div key={d} className={"gh" + (d === today ? " today" : "")} role="columnheader">
+                  <span>{DN[i]}</span>
+                  <small>{trDate(d).slice(0, 5)}</small>
+                  {d === today && <em>Bugün</em>}
+                </div>
+              ))}
+              {SL.map((s, si) => (
+                <Fragment key={s}>
+                  <div className="gt" role="rowheader">{s.replace("-", "–")}</div>
+                  {days.map((d, di) => {
+                    const r = live[`${court}|${d}|${si}`];
+                    const past = nowStr >= `${d} ${s.slice(0, 5)}`;
+                    let c = "c";
+                    if (d === today) c += " tdy";
+                    if (di > 4) c += " we";
+                    if (past) c += " past";
+                    if (r) c += r.kind === "b" ? " b" : r.status === "katilmadi" ? " n" : " r";
+                    if (r && nq && r.kind !== "b" && norm(r.apt) === nq) c += " hl";
+                    if (nq && r && r.kind !== "b" && norm(r.apt) !== nq) c += " dim";
+                    const tip = r ? `${r.by_username || ""} · ${new Date(r.updated_at).toLocaleString("tr-TR", { timeZone: TZ })}${r.note ? " · " + r.note : ""}` : "Rezervasyon ekle";
+                    return (
+                      <div key={d} role="gridcell" className={c} title={tip} onClick={() => !readOnly && setDlg({ date: d, slot: si })}>
+                        {r && <span className="chip">{r.apt}{r.status === "katilmadi" && <small>katılmadı</small>}</span>}
+                      </div>
+                    );
+                  })}
+                </Fragment>
+              ))}
+            </div>
           </div>
 
           <div className="ft">
@@ -419,27 +413,26 @@ function Css() {
 .ct input:focus,.ct select:focus{outline:2px solid var(--ac);outline-offset:-1px}
 .ct .srch{display:flex;align-items:center;gap:8px}.ct .srch input{width:200px}
 .ct .wrap{overflow-x:auto;border:1px solid var(--bd);border-radius:12px;background:var(--card);box-shadow:var(--shadow)}
-.ct table{border-collapse:separate;border-spacing:0;width:100%}
-.ct .grid{min-width:780px;table-layout:fixed}.ct .grid col,.ct .grid .t{width:112px}
-.ct .grid th{background:var(--hd);color:var(--hdt);font-weight:600;padding:9px 4px;text-align:center;position:relative}
-.ct .grid th span{display:block}.ct .grid th small{display:block;font-weight:400;opacity:.8;font-size:12px}
-.ct .grid th.today{background:var(--ac);color:var(--act)}
-.ct .grid th em{position:absolute;top:3px;right:5px;font-style:normal;font-size:10px;opacity:.9}
-.ct .grid th.t{text-align:center}
-.ct .grid td{border-right:1px solid var(--bd);border-bottom:1px solid var(--bd);height:46px;text-align:center;padding:4px;vertical-align:middle}
-.ct .grid tr:last-child td{border-bottom:0}.ct .grid td:last-child,.ct .grid th:last-child{border-right:0}
-.ct .grid td.t{position:sticky;left:0;z-index:1;background:var(--card);color:var(--mu);font-size:12.5px;font-weight:600;white-space:nowrap;padding:4px 8px}
-.ct .grid th.t{position:sticky;left:0;z-index:2}
-.ct .grid td.we{background:var(--wk)}.ct .grid td.tdy{background:var(--tdy)}
-.ct .grid td.c{cursor:pointer;transition:background .1s}
-.ct .grid td.c:not(.r):not(.b):not(.n):hover{background:var(--soft)}
-.ct .grid td.c:not(.r):not(.b):not(.n):hover::after{content:"+";color:var(--mu);font-size:18px}
-.ct .grid td.past:not(.r):not(.b):not(.n){background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(128,128,128,.07) 6px 7px)}
+.ct table{display:table;border-collapse:separate;border-spacing:0;width:100%;table-layout:auto}
+.ct thead{display:table-header-group}.ct tbody{display:table-row-group}.ct tr{display:table-row}.ct th,.ct td{display:table-cell}
+.ct .gd{display:grid;grid-template-columns:104px repeat(7,minmax(92px,1fr));min-width:780px;margin:0 -1px -1px 0}
+.ct .gd>div{border-right:1px solid var(--bd);border-bottom:1px solid var(--bd);min-width:0}
+.ct .gh{background:var(--hd);color:var(--hdt);font-weight:600;padding:9px 4px;text-align:center;position:relative;line-height:1.3}
+.ct .gh span{display:block}.ct .gh small{display:block;font-weight:400;opacity:.85;font-size:12px}
+.ct .gh.today{background:var(--ac);color:var(--act)}
+.ct .gh em{position:absolute;top:3px;right:5px;font-style:normal;font-size:10px;opacity:.9}
+.ct .gh.t{position:sticky;left:0;z-index:3}
+.ct .gt{position:sticky;left:0;z-index:2;background:var(--card);color:var(--mu);font-size:12.5px;font-weight:600;white-space:nowrap;display:flex;align-items:center;justify-content:center;padding:4px 8px;min-height:46px}
+.ct .gd .c{display:flex;align-items:center;justify-content:center;min-height:46px;padding:4px;cursor:pointer;transition:background .1s}
+.ct .gd .we{background:var(--wk)}.ct .gd .tdy{background:var(--tdy)}
+.ct .gd .c:not(.r):not(.b):not(.n):hover{background:var(--soft)}
+.ct .gd .c:not(.r):not(.b):not(.n):hover::after{content:"+";color:var(--mu);font-size:18px}
+.ct .gd .past:not(.r):not(.b):not(.n){background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(128,128,128,.07) 6px 7px)}
 .ct .chip{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:70%;max-width:100%;padding:5px 8px;border-radius:8px;font-weight:700;white-space:nowrap;text-transform:uppercase}
 .ct .chip small{font-weight:600;font-size:10px;text-transform:none;opacity:.9}
-.ct td.r .chip{background:var(--r);color:var(--rt)}.ct td.b .chip{background:var(--b);color:var(--bt)}.ct td.n .chip{background:var(--n);color:var(--nt)}
-.ct td.r.past .chip{opacity:.75}.ct td.dim .chip{opacity:.3}
-.ct td.hl .chip{outline:3px solid #f5a623;outline-offset:1px}
+.ct .r .chip{background:var(--r);color:var(--rt)}.ct .b .chip{background:var(--b);color:var(--bt)}.ct .n .chip{background:var(--n);color:var(--nt)}
+.ct .r.past .chip{opacity:.75}.ct .dim .chip{opacity:.3}
+.ct .hl .chip{outline:3px solid #f5a623;outline-offset:1px}
 .ct .ft{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;margin:12px 2px 0}
 .ct .stat{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mu)}.ct .stat b{color:var(--tx)}
 .ct .bar2{width:120px;height:8px;border-radius:99px;background:var(--soft);border:1px solid var(--bd);overflow:hidden}
