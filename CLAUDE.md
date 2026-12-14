@@ -47,7 +47,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `LEVELS`, `powerOf`, `canTake` |
 | `lib/presence.js`, `shiftplan.js`, `hotelimport.js`, `hotelstats.js`, `beo.js` | pure parsers / calculators (testable in Node) |
 | `lib/prefs.js`, `supabase.js`, `nostore.js`, `image.js` | prefs, client, server fetch, JPEG compression |
-| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v46; no v4 or v41 file) |
+| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v46; no v4; v41 is `migration_v41_court.sql`) |
 
 ## Code conventions
 
@@ -77,7 +77,7 @@ Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migratio
 - `tasks.audience` / `templates.audience` (v43) limit visibility to teams via `seesTask` in `lib/util.js`; UI filter only, not RLS.
 - `templates.due_after_min` (v44) = deadline N minutes after shift start.
 - `handover_notes.department` (v45) is enforced by RLS via `my_team()`; keep it in step with `TEAMS` in `lib/util.js`.
-- Court page access is `KORT_GROUPS` in `shell.js`. Its `court_*` tables have **no SQL in the repo** (live Supabase only).
+- Court page access is `KORT_GROUPS` in `shell.js`. Its `court_*` tables and functions are in `migration_v41_court.sql` (also in `schema.sql`).
 - `auto_assigned` is written only by `apply_plan_assignments()`; a manual assignment clears it. Do not set it from the client.
 - `completed_by`, `completed_at` are stamped by the database; do not trust client values.
 - `profiles.email` and `notify_email` are not readable by the browser; use `/api/users` (admin) or `/api/me`.

@@ -85,8 +85,8 @@ onburo-gorev/
     │   ├── bulkusers.js          ← bulk user list parser (pure)
     │   └── image.js              ← browser JPEG compression
     └── supabase/
-        ├── schema.sql            ← v1–v28, v40, v42, v43 merged (not v29–v32, v44, court)
-        └── migration_v2 … v44.sql (no v4 or v41; v1 is schema.sql)
+        ├── schema.sql            ← v1–v28, v40–v43, v45, v46 merged (not v29–v32, v44)
+        └── migration_v2 … v46.sql (no v4; v41 is migration_v41_court.sql; v1 is schema.sql)
     └── test/                     ← presence and shift colour tests
 ```
 
@@ -110,7 +110,7 @@ onburo-gorev/
 | Groups | `beo_groups`, `group_rules` |
 | Shift plan | `shift_types`, `absence_types`, `staff`, `staff_plan`, `daily_stats`, `plan_notes`, `plan_imports`, `leave_requests`, `assign_settings` |
 | Hotel board | `hotel_imports`, `hotel_reservations`, `duty_managers`, `hotel_events`, `hotel_vip_rules` |
-| Court (no SQL in repo) | `court_apartments`, `court_reservations`, `court_log` |
+| Court (v41) | `court_apartments`, `court_reservations`, `court_log` |
 | Other | `app_presence`, `handover_notes`, `announcements`, `announcement_reads`, `announcement_files`, `audit_log`, `login_attempts` (service role only) |
 | Storage | `kasa-raporlari` (JPEG, 2 MB), `bilgilendirme-ekleri` (JPG / PNG / PDF, 5 MB); both private |
 
@@ -190,7 +190,7 @@ Module permissions (`role_permissions`, group × module → view / add / edit / 
 | `CRON_SECRET` | ✔ | Bearer token the cron endpoint checks |
 | `RESEND_API_KEY`, `MAIL_FROM`, `APP_URL` | optional | Morning reminder emails |
 
-**New install:** create a Supabase project → run `supabase/schema.sql` → run `migration_v29.sql` … `v32.sql` and `v44.sql` (skip v39, which only drops the removed training module; the court tables have no script yet, see §10) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
+**New install:** create a Supabase project → run `supabase/schema.sql` → run `migration_v29.sql` … `v32.sql` and `v44.sql` (skip v39, which only drops the removed training module) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
 
 **Schedule (`onburo/vercel.json`):** daily 07:00 Europe/Nicosia, `GET /api/cron`, checks `CRON_SECRET`. Generates today's tasks (with catch-up), runs auto-assignment, sends reminder emails, deletes old audit / login-attempt rows.
 
@@ -226,7 +226,7 @@ Severity is my judgement from the code. Items marked *verify* depend on settings
 | 10 | Low | `next.config.js` is empty: no security headers (CSP, frame, referrer) | Add headers |
 | 11 | Low | `leave_requests`: the owner's cancel policy does not restrict `decision_note`, so an employee can write that column while withdrawing | Add the column to the `with check` or drop the grant for non-admins |
 | 12 | Info | Management-only (`mgr_only`) assignment is enforced in UI and auto-assign only; no DB check | Optional trigger |
-| 13 | High | The court tables (`court_apartments`, `court_reservations`, `court_log`) and `task_categories` exist in live Supabase with no SQL in the repo; `court.js` refers to a `migration_v41_court.sql` that is not there | Save the live structure into the repo |
+| 13 | Medium | `task_categories`, `shift_gen_settings` and `shift_drafts` exist in live Supabase with no SQL on `main` (the two shift tables have it on branch `vardiya-modulu`). Court tables: fixed 2026-12-15 (v41 recovered) | Save the live structure into the repo |
 | 14 | High (*verify*) | Supabase free plan has no automatic backups | Paid plan or scheduled export before training / review records exist |
 
 ### Product and maintainability gaps
@@ -289,7 +289,7 @@ Deleted as unused: applied patch files (`page.js.diff`, `shell.js.diff`), the st
 
 **Harden first:** findings 13, 14, 2–4 and 6.
 
-**Reliability:** tests for `lib/util.js`, `lib/shiftplan.js`, `lib/hotelstats.js`; consolidate migrations into ordered, idempotent files; bring `schema.sql` to v44; verify the cron schedule.
+**Reliability:** tests for `lib/util.js`, `lib/shiftplan.js`, `lib/hotelstats.js`; consolidate migrations into ordered, idempotent files; merge v44 into `schema.sql`; verify the cron schedule.
 
 **Maintainability:** move shared task-generation logic to one place, ESLint and CI, a few end-to-end tests.
 
