@@ -24,6 +24,31 @@ const started = (d, s) => nowNic() >= `${d} ${SL[s].slice(0, 5)}`;
 const norm = (s) => String(s || "").trim().toUpperCase().replace(/\s+/g, "");
 const errText = (e) => String((e && e.message) || e).replace(/^Exception: /, "");
 
+/* Uygulamanın gerçek arka planına bakıp açık/koyu paleti seçer (ana uygulamanın değişken adlarına bağımlı değildir) */
+function useTheme(ref) {
+  const [t, setT] = useState("light");
+  useEffect(() => {
+    const calc = () => {
+      let el = ref.current && ref.current.parentElement, bg = null;
+      while (el) {
+        const m = (getComputedStyle(el).backgroundColor || "").match(/[\d.]+/g);
+        if (m && (m.length < 4 || +m[3] > 0.5)) { bg = m.map(Number); break; }
+        el = el.parentElement;
+      }
+      if (!bg) bg = window.matchMedia("(prefers-color-scheme: dark)").matches ? [16, 21, 28] : [255, 255, 255];
+      setT((0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2]) / 255 < 0.5 ? "dark" : "light");
+    };
+    calc();
+    const mo = new MutationObserver(calc);
+    mo.observe(document.documentElement, { attributes: true });
+    mo.observe(document.body, { attributes: true });
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    mq.addEventListener && mq.addEventListener("change", calc);
+    return () => { mo.disconnect(); mq.removeEventListener && mq.removeEventListener("change", calc); };
+  }, [ref]);
+  return t;
+}
+
 async function fetchPages(build) {
   let out = [], i = 0;
   for (;;) {
@@ -46,6 +71,8 @@ export default function Court({ readOnly = false }) {
   const [dlg, setDlg] = useState(null); // {date, slot}
   const [showReport, setShowReport] = useState(false);
   const [showLog, setShowLog] = useState(false);
+  const root = useRef(null);
+  const theme = useTheme(root);
   const monRef = useRef(mon);
   monRef.current = mon;
 
@@ -96,66 +123,107 @@ export default function Court({ readOnly = false }) {
 
   const days = useMemo(() => [...Array(7)].map((_, i) => addDays(mon, i)), [mon]);
   const nq = norm(q);
-  let filled = 0;
-
-  if (!me) return <div className="ct"><Css /><p className="mu">Yükleniyor…</p></div>;
-  if (!me.ok) return <div className="ct"><Css /><p className="mu">Bu modülü kullanma yetkiniz yok.</p></div>;
+  const today = nowNic().slice(0, 10);
+  const nowStr = nowNic();
+  let filled = 0, blocks = 0;
+  days.forEach((d) => SL.forEach((_, si) => { const r = live[`${court}|${d}|${si}`]; if (r) { r.kind === "b" ? blocks++ : filled++; } }));
+  const free = 63 - filled - blocks;
+  const pct = Math.round((filled / Math.max(1, 63 - blocks)) * 100);
+  const hits = nq ? days.reduce((n, d) => n + SL.filter((_, si) => { const r = live[`${court}|${d}|${si}`]; return r && r.kind !== "b" && norm(r.apt) === nq; }).length, 0) : 0;
 
   return (
-    <div className="ct">
+    <div className="ct" data-theme={theme} ref={root}>
       <Css />
-      {readOnly && <div className="note" style={{ marginTop: 0, marginBottom: 10 }}>Önizleme modu: kayıt eklenemez veya değiştirilemez.</div>}
-      <div className="bar">
-        <h2>Kort Rezervasyon</h2><span className="sp" />
-        <button onClick={() => setShowReport(true)}>Rapor</button>
-        {me.admin && <button onClick={() => setShowLog(true)}>İşlem kayıtları</button>}
-      </div>
-      <div className="bar">
-        {Object.entries(COURTS).map(([k, v]) => <button key={k} className={court === k ? "on" : ""} onClick={() => setCourt(k)}>{v}</button>)}
-        <span className="sp" />
-        <button onClick={() => setMon(addDays(mon, -7))}>‹</button>
-        <b>{trDate(days[0])} – {trDate(days[6])}</b>
-        <button onClick={() => setMon(addDays(mon, 7))}>›</button>
-        <button onClick={() => setMon(mondayOf(nowNic().slice(0, 10)))}>Bugün</button>
-      </div>
-      <div className="bar">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Daire ara (ör. A-171)" style={{ maxWidth: 220 }} />
-        
-      </div>
+      {!me ? <p className="mu">Yükleniyor…</p> : !me.ok ? <p className="mu">Bu modülü kullanma yetkiniz yok.</p> : (
+        <>
+          {readOnly && <div className="note">Önizleme modu: kayıt eklenemez veya değiştirilemez.</div>}
+          <div className="hd">
+            <div>
+              <h2>Kort Rezervasyon</h2>
+              <p className="sub">Padel ve tenis kortları · haftalık takvim</p>
+            </div>
+            <div className="acts">
+              <button className="btn" onClick={() => setShowReport(true)}>Rapor</button>
+              {me.admin && <button className="btn" onClick={() => setShowLog(true)}>İşlem kayıtları</button>}
+            </div>
+          </div>
 
-      <div className="wrap">
-        <table>
-          <thead>
-            <tr><th>Saat</th>{days.map((d, i) => <th key={d}>{DN[i]}<small>{trDate(d)}</small></th>)}</tr>
-          </thead>
-          <tbody>
-            {SL.map((s, si) => (
-              <tr key={s}>
-                <td className="t">{s.replace("-", "–")}</td>
-                {days.map((d) => {
-                  const r = live[`${court}|${d}|${si}`];
-                  if (r) filled++;
-                  let c = "c";
-                  if (r) c += r.kind === "b" ? " b" : r.status === "katilmadi" ? " n" : " r";
-                  if (r && nq && r.kind !== "b" && norm(r.apt) === nq) c += " hl";
-                  const tip = r ? `${r.by_username || ""} · ${new Date(r.updated_at).toLocaleString("tr-TR", { timeZone: TZ })} ${r.note || ""}` : "";
-                  return (
-                    <td key={d} className={c} title={tip} onClick={() => !readOnly && setDlg({ date: d, slot: si })}>
-                      {r && <>{r.apt}{r.status === "katilmadi" && <><br /><small>katılmadı</small></>}</>}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="mu">Bu hafta dolu: {filled}/63 (%{Math.round((filled / 63) * 100)}) {status && <> · {status}</>}</p>
-      <div className="note">Eşit kullanım hakkı için her daire haftada 1 padel ve 2 tenis kortu rezervasyonu yapabilir. İptal edilmeden katılım sağlanmayan rezervasyonlarda sistem 7 gün boyunca yeniden rezervasyon yapılmasına izin vermez.</div>
+          <div className="tb">
+            <div className="seg">
+              {Object.entries(COURTS).map(([k, v]) => <button key={k} className={court === k ? "on" : ""} onClick={() => setCourt(k)}>{v}</button>)}
+            </div>
+            <div className="srch">
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Daire ara (ör. A-171)" />
+              {nq && <span className="mu">{hits} kayıt</span>}
+            </div>
+            <span className="sp" />
+            <div className="nav">
+              <button className="btn ic" onClick={() => setMon(addDays(mon, -7))} aria-label="Önceki hafta">‹</button>
+              <b className="rng">{trDate(days[0]).slice(0, 5)} – {trDate(days[6])}</b>
+              <button className="btn ic" onClick={() => setMon(addDays(mon, 7))} aria-label="Sonraki hafta">›</button>
+              <button className="btn" onClick={() => setMon(mondayOf(today))}>Bugün</button>
+            </div>
+          </div>
 
-      {dlg && <CellDialog key={`${court}${dlg.date}${dlg.slot}`} court={court} cell={dlg} rec={live[`${court}|${dlg.date}|${dlg.slot}`]} apts={apts} me={me} onClose={() => setDlg(null)} onDone={() => { setDlg(null); load(); }} />}
-      {showReport && <Report rows={rows} mon={mon} onClose={() => setShowReport(false)} />}
-      {showLog && <LogView onClose={() => setShowLog(false)} />}
+          <div className="wrap">
+            <table className="grid">
+              <thead>
+                <tr>
+                  <th className="t">Saat</th>
+                  {days.map((d, i) => (
+                    <th key={d} className={d === today ? "today" : ""}>
+                      <span>{DN[i]}</span>
+                      <small>{trDate(d).slice(0, 5)}</small>
+                      {d === today && <em>Bugün</em>}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {SL.map((s, si) => (
+                  <tr key={s}>
+                    <td className="t">{s.replace("-", "–")}</td>
+                    {days.map((d, di) => {
+                      const r = live[`${court}|${d}|${si}`];
+                      const past = nowStr >= `${d} ${s.slice(0, 5)}`;
+                      let c = "c";
+                      if (d === today) c += " tdy";
+                      if (di > 4) c += " we";
+                      if (past) c += " past";
+                      if (r) c += r.kind === "b" ? " b" : r.status === "katilmadi" ? " n" : " r";
+                      if (r && nq && r.kind !== "b" && norm(r.apt) === nq) c += " hl";
+                      if (nq && r && r.kind !== "b" && norm(r.apt) !== nq) c += " dim";
+                      const tip = r ? `${r.by_username || ""} · ${new Date(r.updated_at).toLocaleString("tr-TR", { timeZone: TZ })}${r.note ? " · " + r.note : ""}` : "Rezervasyon ekle";
+                      return (
+                        <td key={d} className={c} title={tip} onClick={() => !readOnly && setDlg({ date: d, slot: si })}>
+                          {r && <span className="chip">{r.apt}{r.status === "katilmadi" && <small>katılmadı</small>}</span>}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="ft">
+            <div className="stat">
+              <div className="bar2"><i style={{ width: `${pct}%` }} /></div>
+              <span><b>%{pct}</b> dolu · {filled} rezervasyon{blocks ? ` · ${blocks} blok` : ""} · {free} boş {status && <em className="mu"> · {status}</em>}</span>
+            </div>
+            <div className="lg">
+              <span><i className="k r" />Rezervasyon</span>
+              <span><i className="k b" />Blok</span>
+              <span><i className="k n" />Katılmadı</span>
+            </div>
+          </div>
+          <div className="note">Eşit kullanım hakkı için her daire haftada 1 padel ve 2 tenis kortu rezervasyonu yapabilir. İptal edilmeden katılım sağlanmayan rezervasyonlarda sistem 7 gün boyunca yeniden rezervasyon yapılmasına izin vermez.</div>
+
+          {dlg && <CellDialog key={`${court}${dlg.date}${dlg.slot}`} court={court} cell={dlg} rec={live[`${court}|${dlg.date}|${dlg.slot}`]} apts={apts} me={me} onClose={() => setDlg(null)} onDone={() => { setDlg(null); load(); }} />}
+          {showReport && <Report rows={rows} mon={mon} onClose={() => setShowReport(false)} />}
+          {showLog && <LogView onClose={() => setShowLog(false)} />}
+        </>
+      )}
     </div>
   );
 }
@@ -205,7 +273,7 @@ function CellDialog({ court, cell, rec, apts, me, onClose, onDone }) {
   return (
     <div className="mask show" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dlg">
-        <b>{COURTS[court]} · {trDate(date)} · {SL[slot]}</b>
+        <div className="dh"><b>{COURTS[court]} · {SL[slot].replace("-", "–")}</b><span>{trDate(date)}</span></div>
         <label>Tür</label>
         <select value={type} onChange={(e) => { setType(e.target.value); setText(""); setSel(""); }}>
           <option value="r">Rezervasyon</option><option value="b">Blok (bakım, antrenman vb.)</option>
@@ -230,10 +298,10 @@ function CellDialog({ court, cell, rec, apts, me, onClose, onDone }) {
         {msg && <div className="warn">{msg}</div>}
         <div className="row">
           {showSave && <button className="pri" disabled={busy} onClick={save}>Kaydet</button>}
-          {showCancel && <button disabled={busy} onClick={() => setSt("iptal")}>İptal et</button>}
+          {showCancel && <button className="dng" disabled={busy} onClick={() => setSt("iptal")}>İptal et</button>}
           {showNoShow && <button disabled={busy} onClick={() => setSt("katilmadi")}>Katılmadı</button>}
           {showUndo && <button disabled={busy} onClick={() => setSt("aktif")}>Katılmadı işaretini geri al</button>}
-          {showDelete && <button disabled={busy} onClick={() => window.confirm("Kayıt kalıcı olarak silinsin mi?") && run("court_delete", { p_id: rec.id })}>Sil</button>}
+          {showDelete && <button className="dng" disabled={busy} onClick={() => window.confirm("Kayıt kalıcı olarak silinsin mi?") && run("court_delete", { p_id: rec.id })}>Sil</button>}
           <span className="sp" /><button onClick={onClose}>Kapat</button>
         </div>
       </div>
@@ -324,30 +392,74 @@ function LogView({ onClose }) {
   );
 }
 
-/* ---------- Stil: yalnızca .ct altında. İlk satırdaki var(--bg), var(--card)… ana uygulamanın globals.css değişkenleridir;
-   adlar farklıysa yalnızca o satırı düzeltin (yedek renkler koyu temadır). ---------- */
+/* ---------- Stil: yalnızca .ct altında; açık/koyu palet arka plana göre otomatik seçilir ---------- */
 function Css() {
   return <style>{`
-.ct{--ctbg:var(--bg,#10151c);--ctcard:var(--card,#1a212b);--cttx:var(--text,#e8ecf2);--ctmu:var(--muted,#98a3b3);--ctbd:var(--border,#2d3744);--ctac:var(--accent,#5b8fe0);--cthd:#24457d;--ctok:#1f3552;--ctblk:#4a2326;--ctblkt:#ff9a9a;--ctns:#5a3b12;--ctwarn:#3d3414;--ctwarnt:#f0d27a;color:var(--cttx);font-size:15px;line-height:1.4}
-.ct *{box-sizing:border-box}.ct h2{font-size:18px;margin:0}.ct h3{margin:14px 0 6px;font-size:14px}
-.ct .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.ct .sp{flex:1}.ct .mu{color:var(--ctmu);font-size:13px}
-.ct button,.ct input,.ct select{font:inherit;color:var(--cttx)}
-.ct button{background:var(--ctcard);border:1px solid var(--ctbd);border-radius:8px;padding:7px 12px;cursor:pointer}
-.ct button.on,.ct button.pri{background:var(--ctac);border-color:var(--ctac);color:#fff}.ct button:disabled{opacity:.5}
-.ct input,.ct select{background:var(--ctcard);border:1px solid var(--ctbd);border-radius:8px;padding:7px 10px;width:100%}
-.ct .wrap{overflow-x:auto;border:1px solid var(--ctbd);border-radius:10px;background:var(--ctcard)}
-.ct table{border-collapse:collapse;width:100%;min-width:720px}
-.ct th,.ct td{border:1px solid var(--ctbd);text-align:center;padding:8px 4px;font-size:14px}
-.ct th{background:var(--cthd);color:#fff;font-weight:600}.ct th small{display:block;font-weight:400;opacity:.85}
-.ct td.t{font-weight:600;white-space:nowrap;padding:8px}.ct td.c{cursor:pointer;height:44px}.ct td.c:hover{outline:2px solid var(--ctac);outline-offset:-2px}
-.ct td.r{background:var(--ctok);font-weight:600}.ct td.b{background:var(--ctblk);color:var(--ctblkt);font-weight:600}.ct td.n{background:var(--ctns);font-weight:600}.ct td.hl{outline:3px solid #f5a623;outline-offset:-3px}
-.ct .note{margin-top:10px;padding:10px 12px;background:var(--ctwarn);color:var(--ctwarnt);border-radius:8px;font-size:13px}
-.ct .mask{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:100}
-.ct .mask.show{display:flex}.ct .dlg{background:var(--ctcard);border:1px solid var(--ctbd);border-radius:12px;padding:16px;width:100%;max-width:400px;max-height:92vh;overflow:auto}
-.ct .dlg label{display:block;margin:10px 0 4px;font-size:13px;color:var(--ctmu)}.ct .row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
-.ct .warn{margin-top:10px;padding:8px 10px;background:var(--ctwarn);color:var(--ctwarnt);border-radius:8px;font-size:13px}
-.ct .ar button{display:block;width:100%;text-align:left;margin-top:4px}.ct .sel{margin-top:6px;font-weight:600}
-.ct .big{max-width:860px}.ct .big table{min-width:560px}.ct .big td,.ct .big th{font-size:12px;padding:5px;text-align:left}
-.ct .flt{display:flex;gap:6px;flex-wrap:wrap}.ct .flt>*{width:auto;flex:1 1 120px}
+.ct{--tx:#1b2430;--mu:#6b7685;--card:#fff;--bd:#e3e7ee;--soft:#f3f5f9;--hd:#223f6b;--hdt:#fff;--ac:#2f6fe4;--act:#fff;
+--r:#e6efff;--rt:#1d3f7a;--b:#fdecec;--bt:#b42318;--n:#fff1dc;--nt:#955700;--tdy:rgba(47,111,228,.07);--wk:#fafbfd;
+--wr:#fff6dd;--wrt:#7a5b00;--shadow:0 1px 2px rgba(16,24,40,.06);color:var(--tx);font-size:14px;line-height:1.45;font-family:inherit}
+.ct[data-theme=dark]{--tx:#e8ecf2;--mu:#98a3b3;--card:#1a212b;--bd:#2d3744;--soft:#222b37;--hd:#24457d;--ac:#5b8fe0;
+--r:#1f3552;--rt:#cfe0ff;--b:#4a2326;--bt:#ff9a9a;--n:#5a3b12;--nt:#ffd59a;--tdy:rgba(91,143,224,.10);--wk:#1d2530;
+--wr:#3d3414;--wrt:#f0d27a;--shadow:none}
+.ct *{box-sizing:border-box}
+.ct h2{font-size:20px;margin:0;font-weight:700;letter-spacing:-.01em}.ct h3{margin:18px 0 8px;font-size:14px}
+.ct .sub{margin:2px 0 0;color:var(--mu);font-size:13px}.ct .mu{color:var(--mu);font-size:13px}.ct .sp{flex:1}
+.ct .hd{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
+.ct .acts,.ct .nav,.ct .row,.ct .flt{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ct .tb{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.ct button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:7px 13px;cursor:pointer;box-shadow:var(--shadow)}
+.ct button:hover{background:var(--soft)}.ct button:disabled{opacity:.5;cursor:default}
+.ct button.pri,.ct .seg button.on,.ct button.on{background:var(--ac);border-color:var(--ac);color:var(--act)}
+.ct button.dng{color:var(--bt);border-color:var(--bt)}
+.ct .ic{width:34px;padding:7px 0;font-size:18px;line-height:1}
+.ct .seg{display:inline-flex;background:var(--soft);border:1px solid var(--bd);border-radius:10px;padding:3px;gap:2px}
+.ct .seg button{border:0;background:transparent;box-shadow:none;padding:6px 18px;border-radius:7px;font-weight:600}
+.ct .rng{min-width:132px;text-align:center}
+.ct input,.ct select{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 11px;width:100%}
+.ct input:focus,.ct select:focus{outline:2px solid var(--ac);outline-offset:-1px}
+.ct .srch{display:flex;align-items:center;gap:8px}.ct .srch input{width:200px}
+.ct .wrap{overflow-x:auto;border:1px solid var(--bd);border-radius:12px;background:var(--card);box-shadow:var(--shadow)}
+.ct table{border-collapse:separate;border-spacing:0;width:100%}
+.ct .grid{min-width:780px;table-layout:fixed}.ct .grid col,.ct .grid .t{width:112px}
+.ct .grid th{background:var(--hd);color:var(--hdt);font-weight:600;padding:9px 4px;text-align:center;position:relative}
+.ct .grid th span{display:block}.ct .grid th small{display:block;font-weight:400;opacity:.8;font-size:12px}
+.ct .grid th.today{background:var(--ac);color:var(--act)}
+.ct .grid th em{position:absolute;top:3px;right:5px;font-style:normal;font-size:10px;opacity:.9}
+.ct .grid th.t{text-align:center}
+.ct .grid td{border-right:1px solid var(--bd);border-bottom:1px solid var(--bd);height:46px;text-align:center;padding:4px;vertical-align:middle}
+.ct .grid tr:last-child td{border-bottom:0}.ct .grid td:last-child,.ct .grid th:last-child{border-right:0}
+.ct .grid td.t{position:sticky;left:0;z-index:1;background:var(--card);color:var(--mu);font-size:12.5px;font-weight:600;white-space:nowrap;padding:4px 8px}
+.ct .grid th.t{position:sticky;left:0;z-index:2}
+.ct .grid td.we{background:var(--wk)}.ct .grid td.tdy{background:var(--tdy)}
+.ct .grid td.c{cursor:pointer;transition:background .1s}
+.ct .grid td.c:not(.r):not(.b):not(.n):hover{background:var(--soft)}
+.ct .grid td.c:not(.r):not(.b):not(.n):hover::after{content:"+";color:var(--mu);font-size:18px}
+.ct .grid td.past:not(.r):not(.b):not(.n){background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(128,128,128,.07) 6px 7px)}
+.ct .chip{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:70%;max-width:100%;padding:5px 8px;border-radius:8px;font-weight:700;white-space:nowrap;text-transform:uppercase}
+.ct .chip small{font-weight:600;font-size:10px;text-transform:none;opacity:.9}
+.ct td.r .chip{background:var(--r);color:var(--rt)}.ct td.b .chip{background:var(--b);color:var(--bt)}.ct td.n .chip{background:var(--n);color:var(--nt)}
+.ct td.r.past .chip{opacity:.75}.ct td.dim .chip{opacity:.3}
+.ct td.hl .chip{outline:3px solid #f5a623;outline-offset:1px}
+.ct .ft{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;margin:12px 2px 0}
+.ct .stat{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mu)}.ct .stat b{color:var(--tx)}
+.ct .bar2{width:120px;height:8px;border-radius:99px;background:var(--soft);border:1px solid var(--bd);overflow:hidden}
+.ct .bar2 i{display:block;height:100%;background:var(--ac);border-radius:99px}
+.ct .lg{display:flex;gap:14px;font-size:12.5px;color:var(--mu)}.ct .lg span{display:inline-flex;align-items:center;gap:6px}
+.ct .k{width:12px;height:12px;border-radius:4px;display:inline-block}.ct .k.r{background:var(--r);border:1px solid var(--rt)}.ct .k.b{background:var(--b);border:1px solid var(--bt)}.ct .k.n{background:var(--n);border:1px solid var(--nt)}
+.ct .note{margin:14px 0 0;padding:10px 13px;background:var(--wr);color:var(--wrt);border-radius:10px;font-size:13px}
+.ct .mask{position:fixed;inset:0;background:rgba(10,15,25,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:100}
+.ct .mask.show{display:flex}
+.ct .dlg{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:18px;width:100%;max-width:420px;max-height:92vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.ct .dh{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}.ct .dh b{font-size:16px}.ct .dh span{color:var(--mu);font-size:13px}
+.ct .dlg label{display:block;margin:12px 0 5px;font-size:12.5px;color:var(--mu);font-weight:600}
+.ct .row{margin-top:16px}
+.ct .warn{margin-top:12px;padding:9px 11px;background:var(--wr);color:var(--wrt);border-radius:8px;font-size:13px}
+.ct .ar{display:flex;flex-direction:column;gap:5px;margin-top:6px}.ct .ar button{text-align:left;width:100%}
+.ct .sel{margin-top:8px;padding:8px 11px;background:var(--r);color:var(--rt);border-radius:8px;font-weight:700}
+.ct .big{max-width:880px}
+.ct .big table{min-width:560px}.ct .big th,.ct .big td{padding:7px 9px;text-align:left;border-bottom:1px solid var(--bd);font-size:13px;vertical-align:top}
+.ct .big th{background:var(--soft);font-weight:600;color:var(--mu)}
+.ct .flt>*{width:auto;flex:1 1 130px}
+@media(max-width:640px){.ct .srch input{width:150px}.ct .lg{display:none}}
 `}</style>;
 }
