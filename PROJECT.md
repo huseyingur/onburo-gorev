@@ -2,8 +2,9 @@
 
 - **Repo:** https://github.com/huseyingur/onburo-gorev (MIT license; moved from `hgfom2/onburo-gorev`)
 - **Live:** https://onburo-gorev.vercel.app
-- **Analysed:** `main`, 119 commits, latest migration `v40` (2026-12-06)
+- **Last updated:** 2026-12-14, latest migration `v44`. The review findings (§10) date from `v40` (2026-12-06) and were not re-checked
 - **Scope:** source code, SQL and config in the repo only. The app was not run and the live Supabase / Vercel settings were not inspected, so anything marked *verify* depends on those.
+- **Database rules:** `onburo/supabase/CLAUDE.md`.
 - **Companion file:** `CLAUDE.md` holds the short working rules for AI assistants. This file is the long-form description.
 
 ---
@@ -19,7 +20,8 @@ Core areas:
 - **Groups (BEO):** group bookings with auto-generated tasks; BEO PDF import.
 - **Operations board:** occupancy, arrivals / departures, VIP / honeymoon guests, groups, events, duty manager, weather, TCMB exchange rates. Fed by Weekly Setup uploads.
 - **Announcements (Duyuru Merkezi):** per-user acknowledgement, attachments, archive, urgent popup.
-- **Handover notes, audit log, per-user settings, role permission matrix with role preview.**
+- **Court booking:** padel and tennis reservations for Rezidans and management.
+- **Handover notes, audit log, usage tracking, per-user settings, role permission matrix with role preview.**
 
 ## 2. Tech stack
 
@@ -31,7 +33,7 @@ Core areas:
 | Hosting | Vercel; daily job in `vercel.json` |
 | Email | Resend (optional morning reminder) |
 | External data | Open-Meteo (weather, called from the browser), TCMB `today.xml` (via `/api/kur`) |
-| Tooling | None: no tests, linter, TypeScript config or CI. 4 runtime dependencies |
+| Tooling | Two Node tests (`node --test test/*.test.mjs`); no linter, TypeScript config or CI. 5 runtime dependencies |
 
 ## 3. Repository layout
 
@@ -46,7 +48,9 @@ onburo-gorev/
     │   ├── page.js               ← app state (`Main`)
     │   ├── login.js, common.js, data.js
     │   ├── task.js, views.js, taskform.js
-    │   ├── manage.js, report.js, users.js
+    │   ├── manage.js, report.js, users.js, bulkusers.js
+    │   ├── court.js              ← court booking (padel / tennis)
+    │   ├── usage.js              ← usage tracking
     │   ├── shell.js              ← sidebar + bottom bar, PAGES map, hash routing
     │   ├── ui.js                 ← icons, Modal, ask(), toast(), Menu, Field, DateInput, TimeInput, Segmented, states
     │   ├── checklist.js          ← sub-items list / editor, cash handover form
@@ -77,10 +81,13 @@ onburo-gorev/
     │   ├── hotelimport.js        ← reservation list and duty manager Excel parsers (pure)
     │   ├── hotelstats.js         ← occupancy, density score, VIP rules, groups (pure)
     │   ├── beo.js                ← BEO PDF → group form fields
+    │   ├── presence.js           ← usage tracking calculations (pure)
+    │   ├── bulkusers.js          ← bulk user list parser (pure)
     │   └── image.js              ← browser JPEG compression
     └── supabase/
-        ├── schema.sql            ← current schema, v1–v28 and v40 merged
-        └── migration_v2 … v40.sql (no v4; v1 is schema.sql)
+        ├── schema.sql            ← v1–v28, v40, v42, v43 merged (not v29–v32, v44, court)
+        └── migration_v2 … v44.sql (no v4 or v41; v1 is schema.sql)
+    └── test/                     ← presence and shift colour tests
 ```
 
 ## 4. Architecture
@@ -103,7 +110,8 @@ onburo-gorev/
 | Groups | `beo_groups`, `group_rules` |
 | Shift plan | `shift_types`, `absence_types`, `staff`, `staff_plan`, `daily_stats`, `plan_notes`, `plan_imports`, `leave_requests`, `assign_settings` |
 | Hotel board | `hotel_imports`, `hotel_reservations`, `duty_managers`, `hotel_events`, `hotel_vip_rules` |
-| Other | `handover_notes`, `announcements`, `announcement_reads`, `announcement_files`, `audit_log`, `login_attempts` (service role only) |
+| Court (no SQL in repo) | `court_apartments`, `court_reservations`, `court_log` |
+| Other | `app_presence`, `handover_notes`, `announcements`, `announcement_reads`, `announcement_files`, `audit_log`, `login_attempts` (service role only) |
 | Storage | `kasa-raporlari` (JPEG, 2 MB), `bilgilendirme-ekleri` (JPG / PNG / PDF, 5 MB); both private |
 
 Key functions and triggers: `my_role`, `my_power`, `power_of`, `has_perm`, `cat_visible`, `norm_name`; `guard_task_update`, `guard_task_others`, `guard_item_update`, `guard_group_update`, `guard_announcement`, `guard_leave`; `check_*_assignee`; `copy_template_items`; `sync_task_from_items`; `stamp_task_completion`, `stamp_announcement`, `flag_auto_assign`; `audit_row`; RPCs `generate_group_tasks`, `import_shift_plan`, `apply_plan_assignments`, `import_reservations`.
@@ -116,7 +124,7 @@ Key functions and triggers: `my_role`, `my_power`, `power_of`, `has_perm`, `cat_
 Three layers decide what a user can do:
 
 1. **`role`** (DB level): `admin`, `supervisor`, `receptionist`. RLS and triggers use this.
-2. **`user_group`** (`admin`, `manager`, `supervisor`, `receptionist`, `santralist`, `rezidans`, `bellboy`, `buggy`, `trainee`). Admin and Manager both have `role = 'admin'`. Santralist, Rezidans, Bellboy, Buggy and Trainee have `role = 'receptionist'`.
+2. **`user_group`** (`admin`, `manager`, `supervisor`, `receptionist`, `santralist`, `rezidans`, `bellboy`, `bellcaptain`, `buggy`, `trainee`). Admin and Manager both have `role = 'admin'`. Santralist, Rezidans, Bellboy, Buggy and Trainee have `role = 'receptionist'`.
 3. **`power`** (1–5): admin and supervisor are fixed at 5 (v40); others default per group and an admin can change them. A task of level N cannot be assigned to or completed by someone with power < N.
 
 Module permissions (`role_permissions`, group × module → view / add / edit / delete) cover `gorevlerim`, `vardiya`, `vardiya_plani`, `bilgilendirmeler`, `gruplar`. **Only `gruplar` and `bilgilendirmeler` are enforced in the database** (v28 via `has_perm`); the others only hide pages in the UI.
@@ -151,6 +159,8 @@ Module permissions (`role_permissions`, group × module → view / add / edit / 
 | manage, un, report | Görev ekle, Atanmamış, Personel raporu | managers (admin / supervisor) |
 | setup, users, roles | Weekly Setup, Kullanıcılar, Rol yetkileri | admin |
 | audit | Denetim | managers |
+| usage | Kullanım takibi | managers |
+| kort | Kort Rezervasyon | Rezidans, Supervisor, Manager, Admin |
 | settings | Ayarlarım | everyone |
 
 ## 8. Business rules
@@ -180,7 +190,7 @@ Module permissions (`role_permissions`, group × module → view / add / edit / 
 | `CRON_SECRET` | ✔ | Bearer token the cron endpoint checks |
 | `RESEND_API_KEY`, `MAIL_FROM`, `APP_URL` | optional | Morning reminder emails |
 
-**New install:** create a Supabase project → run `supabase/schema.sql` → run `migration_v29.sql` … `v32.sql` (v33–v38 added the training module that v39 drops again, so skip v33–v39) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
+**New install:** create a Supabase project → run `supabase/schema.sql` → run `migration_v29.sql` … `v32.sql` and `v44.sql` (skip v39, which only drops the removed training module; the court tables have no script yet, see §10) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
 
 **Schedule (`onburo/vercel.json`):** daily 07:00 Europe/Nicosia, `GET /api/cron`, checks `CRON_SECRET`. Generates today's tasks (with catch-up), runs auto-assignment, sends reminder emails, deletes old audit / login-attempt rows.
 
@@ -216,6 +226,8 @@ Severity is my judgement from the code. Items marked *verify* depend on settings
 | 10 | Low | `next.config.js` is empty: no security headers (CSP, frame, referrer) | Add headers |
 | 11 | Low | `leave_requests`: the owner's cancel policy does not restrict `decision_note`, so an employee can write that column while withdrawing | Add the column to the `with check` or drop the grant for non-admins |
 | 12 | Info | Management-only (`mgr_only`) assignment is enforced in UI and auto-assign only; no DB check | Optional trigger |
+| 13 | High | The court tables (`court_apartments`, `court_reservations`, `court_log`) and `task_categories` exist in live Supabase with no SQL in the repo; `court.js` refers to a `migration_v41_court.sql` that is not there | Save the live structure into the repo |
+| 14 | High (*verify*) | Supabase free plan has no automatic backups | Paid plan or scheduled export before training / review records exist |
 
 ### Product and maintainability gaps
 
@@ -224,35 +236,66 @@ Severity is my judgement from the code. Items marked *verify* depend on settings
 - Permanent task delete still exists (`Görevi sil`); only the audit log keeps a trace.
 - Every realtime change reloads each client's lists. Fine for this team size.
 - Recurrence logic exists in two places: the client inserts today's task when saving a recurring definition and the cron does the same, with `occursOn` / `dueFor` shared from `lib/util.js`.
-- **No tests**, even for the riskiest pure logic (`occursOn`, `dueFor`, `zonedIso`, `parsePlan`, `parseBeo`, `dayStats`). `lib/shiftplan.js`, `lib/hotelimport.js`, `lib/hotelstats.js` are written as pure functions and are easy to test in Node.
-- Docs and SQL drift: `README.md` only covers v2; `schema.sql` stops at v28 + v40; migrations are not idempotent and not in `supabase/migrations`; v33–v38 add and v39 removes the training module, so they should be marked superseded; `meal_notes` and `beo_no` columns on `beo_groups` look unused.
+- **Few tests**: none yet for the riskiest pure logic (`occursOn`, `dueFor`, `zonedIso`, `parsePlan`, `parseBeo`, `dayStats`). `lib/shiftplan.js`, `lib/hotelimport.js`, `lib/hotelstats.js` are written as pure functions and are easy to test in Node.
+- Docs and SQL drift: `README.md` only covers v2; `schema.sql` stops at v28 + v40; migrations are not idempotent and not in `supabase/migrations`; `meal_notes` and `beo_no` columns on `beo_groups` look unused.
 - `vercel.json` uses a `schedules` block with `timezone` and `requestMethod` instead of the classic `crons` array (UTC only). *Verify* this is the intended Vercel feature and that the job actually runs at 07:00 Nicosia time.
 
-## 11. Open issues on GitHub (feature requests)
+## 11. Upcoming features
+
+No code for either until its requirements are approved.
+
+### 11.1 Onboarding, training and performance evaluation
+
+Four parts: Knowledge Center, onboarding, continuous training, quarterly performance reviews with development plans. One hotel first, data model ready for about 100.
+
+Agreed:
+- Built inside this app, content in Supabase, edited in the app by admin / mentor; the owner writes the content.
+- Sections and subsections, locked in order; 3–5 questions per subsection (a wrong answer shows the correct one); 10–15 question main-section test, pass 80, else repeat the sections behind the wrong answers.
+- A mentor's single-OK practical sign-off opens the next main section; backup mentor and target duration.
+- Lessons are text + photo + optional video link. Separate content per position. Recurring training. Wiki for procedures, job descriptions, hotel fact sheet, how-to.
+- Also: progress report, question pool, "info wrong / did not understand" button, emergency pages never locked.
+- Later: trainee (seasonal intern) programmes, AI / MCP.
+
+Proposal and screen sketches (private links): [audit and proposal](https://claude.ai/artifact/LwharFD5KfqBAWVPCUBN5w), [Knowledge Center screens](https://claude.ai/artifact/GhfjCKD8LvRiNLjPbqpVYa). Proposed order: backups and schema → Knowledge Center → onboarding pilot → continuous training → reviews.
+
+Awaiting decision: home app, backup method, pilot position (Bellboy or Reception), who writes reviews, emergency pages without login, proposed simplifications and a text editor library.
+
+### 11.2 Front desk: end-of-shift controls, rate and check-in
+
+Only the title is defined. To settle:
+- Which end-of-shift controls, who does them, and whether they block closing the shift.
+- What "rate" covers (room rate check against the reservation, exchange rate, or other).
+- Which check-in checks, and their data source (the hotel PMS is Elektraweb; the app has no connection to it).
+
+Related existing pieces: `handover.js` (shift handover notes), cash handover in `checklist.js`, `api/kur` (exchange rates), issue #85.
+
+## 12. Open issues on GitHub (2026-12-14)
 
 | # | Title |
 |---|---|
+| 85 | Vardiya Devir Protoklü |
+| 71 | vardiya kayıtları kullanıcı grubuna göre |
 | 66 | devir notları talep takip |
-| 50 | Merging other apps |
-| 41 | onboarding |
 | 39 | görev saatleri |
 | 27 | rezervasyon modulu |
-| 25 | paperless control check |
-| 24 | wiki knowledge base |
 
-## 12. Suggested roadmap
+## 13. Removed files (2026-12-14)
 
-**Phase 0 — Harden (small, do first):** findings 2–4 and 6 (finding 1 is mitigated by the closed sign-up setting), plus a clean README and the env-var list.
+Deleted as unused: applied patch files (`page.js.diff`, `shell.js.diff`), the stray root `test` file, `docs/superpowers/` and `migration_v33.sql` … `v38.sql` (old training module, dropped by v39). The old draft training content (v36, v37) is in Git history: commit `13bdc7e`.
 
-**Phase 1 — Reliability:** unit tests for `lib/util.js`, `lib/shiftplan.js`, `lib/hotelstats.js`; consolidate migrations into ordered, idempotent files; refresh `schema.sql` through v40; verify the cron schedule.
+`onburo/README.md` is still outdated (v2).
 
-**Phase 2 — Product:** items from the open issues (#66, #41, #39), per-item numbers in the staff report with CSV export, push or WhatsApp reminders, receiver confirmation for cash handover.
+## 14. Suggested roadmap (technical)
 
-**Phase 3 — Maintainability:** move shared task-generation logic to one place, TypeScript, ESLint and CI, a few end-to-end tests of the main flows.
+**Harden first:** findings 13, 14, 2–4 and 6.
 
-## 13. Questions to settle
+**Reliability:** tests for `lib/util.js`, `lib/shiftplan.js`, `lib/hotelstats.js`; consolidate migrations into ordered, idempotent files; bring `schema.sql` to v44; verify the cron schedule.
+
+**Maintainability:** move shared task-generation logic to one place, ESLint and CI, a few end-to-end tests.
+
+## 15. Questions to settle
 
 1. Should the Operations board be visible to every group (finding 4)?
 2. Who reads the weekly staff report, and does it need an Excel / PDF export?
 3. Should reminders go beyond email?
-4. Which of the open issues is next (#41 onboarding, #66, #39)?
+4. Which upcoming feature comes first (§11)?

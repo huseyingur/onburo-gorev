@@ -1,13 +1,14 @@
 # CLAUDE.md — Önbüro Görevler
 
-Hotel front-office task app (Grand Sapphire, Cyprus). Next.js 14 App Router + plain JS + Supabase, deployed on Vercel. **UI text and code comments are Turkish; keep them Turkish.** Long description: `PROJECT.md`.
+Hotel front-office task app (Grand Sapphire, Cyprus). Next.js 14 App Router + plain JS + Supabase, deployed on Vercel. **UI text and code comments are Turkish; keep them Turkish.** Long description: `PROJECT.md` (long: `grep -n '^## '` and read only the section you need).
 
 ## Working rules (read first, saves tokens)
 
-- Read only the file you need. Use the map below, then `grep -n` for a function name. Do not read whole files "to get context".
-- **Never open:** `onburo/app/globals.css` (unless styling), `migration_v36.sql`, `migration_v37.sql` (huge training seed, module was dropped in v39), `schema.sql` (unless changing the database).
-- Task screens are split by feature (see the map). Find a component with grep, then view only that range.
-- Plain JavaScript, no TypeScript. No linter or CI; the only test is `node --test test/presence.test.mjs` (in `onburo`). Verify with `npm run build` only when asked or when touching build-sensitive code (imports, `'use client'`, routes).
+- Read only what you need: use the map, `grep -n` the function, view that range. No whole files "to get context".
+- **Never open:** old `migration_v*.sql` files, `onburo/README.md` (outdated).
+- **Open only when needed:** `globals.css` (styling), `schema.sql` (database work; `grep -n` the table or function).
+- Search code only: `grep -rn X onburo/app onburo/lib`.
+- Plain JavaScript; no TypeScript, linter or CI. Verify with `npm run build` only when asked or when touching build-sensitive code (imports, `'use client'`, routes).
 - Do not add dependencies without asking. Do not reformat files you are not changing. Keep answers short.
 - Never run SQL against the live database or push to `main` without being asked. Migrations are applied by hand in the Supabase SQL Editor.
 
@@ -17,6 +18,7 @@ Hotel front-office task app (Grand Sapphire, Cyprus). Next.js 14 App Router + pl
 cd onburo && npm install
 npm run dev      # local
 npm run build    # production build check
+node --test test/*.test.mjs
 ```
 
 Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `PIN_PEPPER` (never change), `CRON_SECRET`, optional `RESEND_API_KEY`, `MAIL_FROM`, `APP_URL`.
@@ -33,6 +35,8 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `app/views.js` | Mine, ShiftView, Requests, Unassigned |
 | `app/taskform.js` | TaskForm, CancelForm, NotesPanel, PresetForm |
 | `app/report.js` · `manage.js` · `users.js` | Report · Manage · Users |
+| `app/bulkusers.js`, `lib/bulkusers.js` | bulk user add (paste from Excel) |
+| `app/court.js` | Kort Rezervasyon (padel / tennis); self-contained, own theme, double quotes |
 | `app/shell.js` | `PAGES` map (add new pages here), sidebar / bottom bar, hash routing |
 | `app/ui.js` | `Icon`, `Modal`, `ask()`, `toast()`, `Menu`, `Field`, `DateInput`, `TimeInput`, `Segmented`, `SearchBox`, `Loading`, `LoadError`, `Empty`, `Msg`, `errText` |
 | `app/checklist.js` | sub-items list / editor, cash handover form, `TASK_SELECT` |
@@ -41,7 +45,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `LEVELS`, `powerOf`, `canTake` |
 | `lib/presence.js`, `shiftplan.js`, `hotelimport.js`, `hotelstats.js`, `beo.js` | pure parsers / calculators (testable in Node) |
 | `lib/prefs.js`, `supabase.js`, `nostore.js`, `image.js` | prefs, client, server fetch, JPEG compression |
-| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v42) |
+| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v44; no v4 or v41 file) |
 
 ## Code conventions
 
@@ -58,30 +62,29 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 - Hotel time zone is `Europe/Nicosia` (DST). Never hard-code `+02:00` / `+03:00`. Use `todayStr`, `opDayStr`, `zonedIso`, `dueFor`, `dateOf`, `timeOf`, and SQL `at time zone 'Europe/Nicosia'`.
 - Shifts: A 08–16, B 16–24, C 00:01–08:00 **of the next day**. C task: `due_date` = shift day, `due_at` = next day ≤ 08:00. Operational day = 08:00 → 08:00 (`opDayStr`).
 
-## Database rules
+## Database work
 
-- Every change = new `supabase/migration_vN.sql` (next is **v43**) **and** the same SQL added to `schema.sql` (it currently stops at v28 + v40 + v42; v29–v32 are separate files, v33–v38 are superseded by v39).
-- New table checklist: `enable row level security`, policies, **explicit `grant … to authenticated` / `service_role`** (this project does not auto-grant; v27 missed it and v29 needed v30), realtime `alter publication` if the UI listens, audit trigger if changes matter.
-- Functions: `security definer set search_path = public`, `revoke execute … from public, anon` (and `authenticated` for trigger functions), then grant what the client needs.
-- BEFORE triggers run in **alphabetical order**: `tasks_check_assignee` < `tasks_flag_auto` < `tasks_guard` < `tasks_guard_others` < `tasks_stamp`. Pick names with that in mind.
-- Patching functions with `pg_get_functiondef` + `replace` (v28, v40) is fragile; prefer a full `create or replace`.
-- Keep the apply-order note at the top of every migration (SQL first, then deploy, or the reverse).
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v45**.
 
 ## Domain gotchas
 
-- Three layers: `role` (admin / supervisor / receptionist; RLS) → `user_group` (admin, manager, supervisor, receptionist, santralist, rezidans, bellboy, buggy, trainee) → `power` 1–5. **Admin and Manager are both `role = 'admin'`.** Admin and supervisor power is fixed at 5. Task `level` must be ≤ assignee power.
+- Three layers: `role` (admin / supervisor / receptionist; RLS) → `user_group` (admin, manager, supervisor, receptionist, santralist, rezidans, bellboy, bellcaptain, buggy, trainee) → `power` 1–5. **Admin and Manager are both `role = 'admin'`.** Admin and supervisor power is fixed at 5. Task `level` must be ≤ assignee power.
 - Module permissions (`role_permissions`) are enforced in the DB only for `gruplar` and `bilgilendirmeler`; other modules are UI-only.
 - "Görev şablonları" in the UI = `task_presets`; recurring definitions = `templates`.
 - Tasks with sub-items have no main assignee and are not "unassigned". Misafir&Takip tasks are unassigned by design.
+- `tasks.audience` / `templates.audience` (v43) limit visibility to teams via `seesTask` in `lib/util.js`; UI filter only, not RLS.
+- `templates.due_after_min` (v44) = deadline N minutes after shift start.
+- Court page access is `KORT_GROUPS` in `shell.js`. Its `court_*` tables have **no SQL in the repo** (live Supabase only).
 - `auto_assigned` is written only by `apply_plan_assignments()`; a manual assignment clears it. Do not set it from the client.
 - `completed_by`, `completed_at` are stamped by the database; do not trust client values.
 - `profiles.email` and `notify_email` are not readable by the browser; use `/api/users` (admin) or `/api/me`.
 - Server routes must use `noStoreFetch` for Supabase clients (Next caches fetch otherwise).
 - Do not change `PIN_PEPPER`; do not log PINs.
 
-## Known open items (do not "fix" silently, ask first)
+## Open items and upcoming features
 
-`profiles.active` default is `true` (public sign-up is closed in live Supabase, keep it closed), missing grants on `role_permissions`, storage policy for cash reports, guest data visible to all groups, cancel stamps set by client, empty `next.config.js` (no security headers), `vercel.json` `schedules` format. Details in `PROJECT.md` §10.
+- Known issues are listed in `PROJECT.md` §10. Do not fix them silently; ask first.
+- Upcoming (`PROJECT.md` §11): onboarding / training / performance evaluation (new build, not the v33–v38 code); front desk end-of-shift controls, rate and check-in. Requirements approved before any code.
 
 ## When finishing a task
 
