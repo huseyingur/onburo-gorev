@@ -95,7 +95,7 @@ export function PlanScreen({ c, Head }) {
         ? <button type="button" className="btn ghost" onClick={() => setTab('today')}>‹ Plana dön</button>
         : <button type="button" className="btn" onClick={() => setTab('leave')}>{c.isAdmin ? `İzin talepleri${waiting ? ` (${waiting})` : ''}` : '+ İzin talebi'}</button>}
     </Head>
-    {dlg === 'gen' && c.isMgr && <ShiftGen ws={ws} onClose={() => setDlg(null)} onPublished={() => { setDlg(null); c.bump(); }} />}
+    {dlg === 'gen' && c.isMgr && <ShiftGen ws={ws} onClose={() => setDlg(null)} onPublished={w => { setDlg(null); setDate(w); c.bump(); }} />}
 
     <div className="toolbar">
       <Segmented label="Görünüm" value={tab} onChange={setTab} options={[['today', 'Gün'], ['mine', 'Planım'], ['week', 'Hafta']]} />

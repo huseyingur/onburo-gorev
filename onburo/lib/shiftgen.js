@@ -73,9 +73,15 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
     const fixedOf = s => cfg.people[s.id]?.fixed || (s === night ? 'C' : '');
     const usual = s => ['A', 'B', 'C'].sort((a, b) => past(s.id, b) - past(s.id, a))[0];
 
+    // Santralist izinli/OFF ise çalışan tek kişi D vardiyasında
+    const santral = list.filter(s => teamOf(s, cfg) === 'Santral');
+    const here = santral.filter(s => !grid[s.id][d]);
+    if (santral.length > 1 && here.length === 1) set(here[0], 'D');
+
     const slots = Object.entries(need).sort((a, b) => 'CBA'.indexOf(a[0].slice(-1)) - 'CBA'.indexOf(b[0].slice(-1)));
     for (const [key, n] of slots) {
       const [team, block, code] = key.split('|');
+      if (team === 'Santral' && santral.some(s => grid[s.id][d]?.v === 'D')) continue;
       for (let i = 0; i < n; i++) {
         const score = s => (cfg.people[s.id]?.fixed === code ? 100 : 0) + (s === night && code === 'C' ? 80 : 0) +
           (first(prev(s)) === code ? 20 : 0) + (usual(s) === code ? 10 : 0) +
@@ -104,6 +110,7 @@ export function check({ ws, staff, cfg, grid, history, pending, stats }) {
     for (const [key, n] of Object.entries(needs(cfg, stats[d]))) {
       const [team, block, code] = key.split('|');
       const have = list.filter(s => { const c = grid[s.id][d]; return teamOf(s, cfg) === team && (!block || c?.block === block) && c?.v.split('-').includes(code); }).length;
+      if (team === 'Santral' && list.some(s => teamOf(s, cfg) === team && grid[s.id][d]?.v === 'D')) continue;
       if (have < n) out.push(`${day}: ${team}${block ? ' ' + block + ' blok' : ''} ${code} vardiyasında ${n - have} kişi eksik`);
     }
     const heads = list.filter(s => isSup(s) || isLead(s)).map(s => grid[s.id][d]?.v).filter(works);

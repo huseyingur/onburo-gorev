@@ -1,15 +1,30 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { addDays, fmtD } from '../lib/util';
+import { addDays, fmtD, monday, todayStr } from '../lib/util';
 import { DEFAULTS, TEAMS, teamOf, generate, check } from '../lib/shiftgen';
 import { fetchAll } from './data';
 import { Loading, toast, ask, errText } from './ui';
 
 const CODES = ['', 'A', 'B', 'C', 'D', 'E', 'F', 'M', 'D-B', 'B-M', 'OFF', 'Y.I', 'A.I', 'U.I', 'R.I', 'CITY'];
 const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+const HOURS = { A: '08-16', B: '16-00', C: '00-08', D: '12-20', E: '09-18', F: '10-18', M: '18-02' };
+const BLOCKS = [['', 'Blok seç'], ['A', 'A Blok'], ['B', 'B Blok'], ['C', 'C Blok']];
+const COLORS = { OFF: 'rgba(220,38,38,.28)', izin: 'rgba(245,158,11,.30)', A: 'rgba(37,99,235,.22)', B: 'rgba(22,163,74,.24)', C: 'rgba(147,51,234,.24)' };
+const tint = c => (c ? `linear-gradient(${c}, ${c}), var(--surface)` : 'var(--surface)');
+const colorOf = (cell, rez) => {
+  const v = cell?.v;
+  if (v === 'OFF') return COLORS.OFF;
+  if (v && !/^[A-FM](-[A-FM])?$/.test(v)) return COLORS.izin;
+  return rez && v ? COLORS[cell.block] : null;
+};
+const label = c => (HOURS[c] ? `${c} · ${HOURS[c]}` : c || '-');
+const sticky = { position: 'sticky', left: 0, background: 'var(--surface)', minWidth: 150 };
 
-export function ShiftGen({ ws, onClose, onPublished }) {
+export function ShiftGen({ ws: shown, onClose, onPublished }) {
+  const next = addDays(monday(todayStr()), 7);
+  const [ws, setWs] = useState(shown > monday(todayStr()) ? shown : next);
+  const [dirty, setDirty] = useState(false);
   const [d, setD] = useState(null);
   const [cfg, setCfg] = useState(DEFAULTS);
   const [grid, setGrid] = useState(null);
@@ -18,7 +33,7 @@ export function ShiftGen({ ws, onClose, onPublished }) {
 
   useEffect(() => {
     let live = true;
-    setD(null); setGrid(null);
+    setD(null); setGrid(null); setDirty(false);
     (async () => {
       const q = await Promise.all([
         supabase.from('staff').select('*').eq('active', true).order('sort_order'),
@@ -51,12 +66,12 @@ export function ShiftGen({ ws, onClose, onPublished }) {
 
   if (!d) return <Loading />;
   const person = (id, k, v) => setCfg(c => ({ ...c, people: { ...c.people, [id]: { ...c.people[id], [k]: v } } }));
-  const cell = (id, day, patch) => setGrid(g => ({ ...g, [id]: { ...g[id], [day]: { ...g[id]?.[day], ...patch } } }));
+  const cell = (id, day, patch) => setDirty(true) || setGrid(g => ({ ...g, [id]: { ...g[id], [day]: { ...g[id]?.[day], ...patch } } }));
   const num = (k, label) => <label>{label} <input type="number" min="0" style={{ width: 70 }} value={cfg[k]} onChange={e => setCfg({ ...cfg, [k]: +e.target.value })} /></label>;
-  const sel = (value, onChange, opts) => <select value={value || ''} onChange={e => onChange(e.target.value)}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>;
+  const sel = (value, onChange, opts, style) => <select style={style} value={value || ''} onChange={e => onChange(e.target.value)}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>;
 
   async function save(publish) {
-    if (publish && !await ask(`${fmtD(ws)} haftasının planı bu taslakla değiştirilsin mi?`)) return;
+    if (publish && !await ask({ title: 'Planı yayınla', body: `${fmtD(ws)} – ${fmtD(days[6])} haftasının mevcut planı bu taslakla değiştirilecek.`, confirm: 'Yayınla', cancel: 'Vazgeç' })) return;
     setBusy(true);
     let { error } = await supabase.from('shift_gen_settings').upsert({ id: 1, config: cfg });
     if (!error && grid) ({ error } = await supabase.from('shift_drafts').upsert({ week_start: ws, grid }));
@@ -64,38 +79,58 @@ export function ShiftGen({ ws, onClose, onPublished }) {
     setBusy(false);
     if (error) return toast(errText(error));
     toast(publish ? 'Plan yayınlandı' : 'Kaydedildi');
-    if (publish) onPublished();
+    setDirty(false);
+    if (publish) onPublished(ws);
   }
 
+  const discard = async body => !dirty || await ask({ title: 'Kaydedilmemiş değişiklikler var', body, confirm: 'Devam et', cancel: 'Vazgeç', danger: true });
+  const go = async w => { if (await discard('Hafta değişirse elle yaptığınız değişiklikler silinir.')) setWs(w); };
   const warnings = grid ? check({ ws, cfg, grid, ...d }) : [];
   return (<div className="card">
-    <h2>Otomatik plan · {fmtD(ws)}</h2>
+    <h2>Otomatik plan</h2>
+    <p>
+      <button type="button" className="btn ghost sm" aria-label="Önceki hafta" onClick={() => go(addDays(ws, -7))}>‹</button>{' '}
+      <b>{fmtD(ws)} – {fmtD(days[6])}</b>{' '}
+      <button type="button" className="btn ghost sm" aria-label="Sonraki hafta" onClick={() => go(addDays(ws, 7))}>›</button>{' '}
+      {ws !== next && <button type="button" className="btn ghost sm" onClick={() => go(next)}>Gelecek hafta</button>}
+    </p>
     {!Object.keys(d.stats).length && <p>Bu hafta için Weekly Setup verisi yok, yoğunluk hesaba katılmayacak.</p>}
     <details>
       <summary>Ayarlar</summary>
       <p><label><input type="checkbox" checked={cfg.restRule} onChange={e => setCfg({ ...cfg, restRule: e.target.checked })} /> B→A ve C→B geçişini engelle</label></p>
       <p>{num('maxDays', 'En fazla ardışık gün')} {num('busyAt', 'Yoğun gün (giriş + çıkış oda)')} {num('busyExtra', 'Ek kişi')} {num('nightCAt', 'C blok gece için dolu oda')}</p>
-      <p>{Object.entries(cfg.min).map(([k, v]) => <label key={k} style={{ display: 'inline-block', margin: 4 }}>{k.split('|').filter(Boolean).join(' ')} <input type="number" min="0" style={{ width: 55 }} value={v} onChange={e => setCfg({ ...cfg, min: { ...cfg.min, [k]: +e.target.value } })} /></label>)}</p>
+      <p>{Object.entries(cfg.min).map(([k, v]) => <label key={k} style={{ display: 'inline-block', margin: 4 }}>{k.split('|')[0]}{k.split('|')[1] && ` ${k.split('|')[1]} Blok`} · {k.split('|')[2]} vardiyası <input type="number" min="0" style={{ width: 55 }} value={v} onChange={e => setCfg({ ...cfg, min: { ...cfg.min, [k]: +e.target.value } })} /></label>)}</p>
       <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Personel</th><th>Ekip / destek</th><th>Sabit vardiya</th><th>OFF günü</th><th>Blok</th></tr></thead>
         <tbody>{d.staff.map(s => { const p = cfg.people[s.id] || {}; return (<tr key={s.id}><td>{s.full_name}</td>
           <td>{sel(teamOf(s, cfg), v => person(s.id, 'team', v), TEAMS.map(t => [t, t]))}</td>
           <td>{sel(p.fixed, v => person(s.id, 'fixed', v), [['', 'Yok'], ['A', 'A'], ['B', 'B'], ['C', 'C']])}</td>
           <td>{sel(p.off, v => person(s.id, 'off', v), [['', 'Otomatik'], ...DAYS.map((x, i) => [String(i), x])])}</td>
-          <td>{sel(p.block, v => person(s.id, 'block', v), [['', '-'], ['A', 'A'], ['B', 'B'], ['C', 'C']])}</td></tr>); })}</tbody></table></div>
+          <td>{sel(p.block, v => person(s.id, 'block', v), BLOCKS)}</td></tr>); })}</tbody></table></div>
     </details>
     <p>
-      <button type="button" className="btn" disabled={busy} onClick={async () => { if (!grid || await ask('Elle yaptığınız değişiklikler silinsin mi?')) setGrid(generate({ ws, cfg, ...d })); }}>Taslak oluştur</button>{' '}
+      <button type="button" className="btn" disabled={busy} onClick={async () => { if (grid && !await ask({ title: 'Taslak yeniden oluşturulsun mu?', body: 'Ekrandaki taslak ve elle yaptığınız değişiklikler yenisiyle değiştirilecek.', confirm: 'Yeniden oluştur', cancel: 'Vazgeç' })) return; setGrid(generate({ ws, cfg, ...d })); setDirty(true); }}>Taslak oluştur</button>{' '}
       <button type="button" className="btn ghost" disabled={busy} onClick={() => save(false)}>Kaydet</button>{' '}
       <button type="button" className="btn" disabled={busy || !grid} onClick={() => save(true)}>Yayınla</button>{' '}
-      <button type="button" className="btn ghost" onClick={onClose}>Kapat</button>
+      <button type="button" className="btn ghost" onClick={async () => { if (await discard('Kapatırsanız elle yaptığınız değişiklikler silinir.')) onClose(); }}>Kapat</button>
     </p>
     {warnings.length > 0 && <details open><summary>{warnings.length} uyarı</summary><ul>{warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></details>}
-    {grid && <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Personel</th>{days.map((x, i) => <th key={x}>{DAYS[i]} {x.slice(8)}</th>)}</tr></thead>
-      <tbody>{d.staff.filter(s => grid[s.id]).sort((a, b) => TEAMS.indexOf(teamOf(a, cfg)) - TEAMS.indexOf(teamOf(b, cfg))).map(s => (<tr key={s.id}>
-        <td>{s.full_name}<br /><small>{teamOf(s, cfg)}</small></td>
-        {days.map(day => (<td key={day}>
-          {sel(grid[s.id][day]?.v, v => cell(s.id, day, { v }), CODES.map(c => [c, c || '-']))}
-          {teamOf(s, cfg) === 'Rezidans' && sel(grid[s.id][day]?.block, v => cell(s.id, day, { block: v }), [['', '-'], ['A', 'A'], ['B', 'B'], ['C', 'C']])}
-        </td>))}</tr>))}</tbody></table></div>}
+    {grid && <>
+      <p>{[['OFF', 'OFF'], ['izin', 'İzin'], ['A', 'A Blok'], ['B', 'B Blok'], ['C', 'C Blok']].map(([k, l]) => <span key={k} style={{ background: tint(COLORS[k]), border: '1px solid var(--line2)', borderRadius: 6, padding: '2px 10px', marginRight: 6, display: 'inline-block' }}>{l}</span>)}</p>
+      <div style={{ overflowX: 'auto' }}><table><thead><tr><th style={sticky}>Personel</th>{days.map((x, i) => <th key={x}>{DAYS[i]} {x.slice(8)}</th>)}</tr></thead>
+        <tbody>{TEAMS.map(team => {
+          const members = d.staff.filter(s => grid[s.id] && teamOf(s, cfg) === team);
+          const rez = team === 'Rezidans';
+          return members.length > 0 && <Fragment key={team}>
+            <tr><th colSpan={8}>{team} ({members.length})</th></tr>
+            {members.map(s => <tr key={s.id}>
+              <td style={sticky}>{s.full_name}</td>
+              {days.map(day => { const x = grid[s.id][day], bg = tint(colorOf(x, rez)); return (<td key={day} style={{ background: bg, minWidth: 112, padding: 6 }}>
+                {sel(x?.v, v => cell(s.id, day, { v }), CODES.map(c => [c, label(c)]), { background: bg, fontWeight: 600 })}
+                {rez && /^[A-FM]/.test(x?.v || '') && x.v !== 'A.I' && sel(x.block, v => cell(s.id, day, { block: v }), BLOCKS, { background: bg, marginTop: 4 })}
+              </td>); })}
+            </tr>)}
+          </Fragment>;
+        })}</tbody></table></div>
+    </>}
   </div>);
 }
