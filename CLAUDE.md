@@ -18,7 +18,7 @@ Hotel front-office task app (Grand Sapphire, Cyprus). Next.js 14 App Router + pl
 cd onburo && npm install
 npm run dev      # local
 npm run build    # production build check
-node --test test/*.test.mjs
+node --test test/*.test.mjs   # includes check-in / kayıt tests
 ```
 
 Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `PIN_PEPPER` (never change), `CRON_SECRET`, optional `RESEND_API_KEY`, `MAIL_FROM`, `APP_URL`.
@@ -40,12 +40,14 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `app/shell.js` | `PAGES` map (add new pages here), sidebar / bottom bar, hash routing |
 | `app/ui.js` | `Icon`, `Modal`, `ask()`, `toast()`, `Menu`, `Field`, `DateInput`, `TimeInput`, `Segmented`, `SearchBox`, `Loading`, `LoadError`, `Empty`, `Msg`, `errText` |
 | `app/checklist.js` | sub-items list / editor, cash handover form, `TASK_SELECT` |
+| `app/checkin.js` · `kayit.js` | Check-in Kontrol page (`CheckinPage`): voucher PDF ↔ PMS Excel control and registration-form (kayıt belgesi) shift control; module `checkin` in `perms.js` |
+| `lib/checkin/`, `lib/kayit/` | Check-in Kontrol pure engine: name / voucher parsing, comparison, PMS Excel reader, PDF report HTML (testable in Node) |
 | `app/groups.js` · `plan.js` · `leave.js` · `ops.js` · `setup.js` · `announce.js` · `handover.js` · `audit.js` · `usage.js` · `settings.js` · `perms.js` · `roles.js` · `notify.js` | one screen or feature each |
 | `app/api/login`, `users`, `me`, `cron`, `kur` | server routes (service role only here) |
 | `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `LEVELS`, `powerOf`, `canTake` |
 | `lib/presence.js`, `shiftplan.js`, `hotelimport.js`, `hotelstats.js`, `beo.js` | pure parsers / calculators (testable in Node) |
 | `lib/prefs.js`, `supabase.js`, `nostore.js`, `image.js` | prefs, client, server fetch, JPEG compression |
-| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v45; no v4 or v41 file) |
+| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v46; no v4 or v41 file) |
 
 ## Code conventions
 
@@ -64,12 +66,12 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v46**.
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v47**.
 
 ## Domain gotchas
 
 - Three layers: `role` (admin / supervisor / receptionist; RLS) → `user_group` (admin, manager, supervisor, receptionist, santralist, rezidans, bellboy, bellcaptain, buggy, trainee) → `power` 1–5. **Admin and Manager are both `role = 'admin'`.** Admin and supervisor power is fixed at 5. Task `level` must be ≤ assignee power.
-- Module permissions (`role_permissions`) are enforced in the DB only for `gruplar` and `bilgilendirmeler`; other modules are UI-only.
+- Module permissions (`role_permissions`) are enforced in the DB only for `gruplar`, `bilgilendirmeler` and `checkin`; other modules are UI-only.
 - "Görev şablonları" in the UI = `task_presets`; recurring definitions = `templates`.
 - Tasks with sub-items have no main assignee and are not "unassigned". Misafir&Takip tasks are unassigned by design.
 - `tasks.audience` / `templates.audience` (v43) limit visibility to teams via `seesTask` in `lib/util.js`; UI filter only, not RLS.

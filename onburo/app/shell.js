@@ -16,6 +16,7 @@ export const PAGES = {
   handover: { label: 'Vardiya Devir Kayıtları', short: 'Devir', group: 'Günlük' },
   request: { label: 'Misafir Talep ve Takip', short: 'Talepler', group: 'Günlük' },
   groups: { label: 'Grup Operasyonları', short: 'Gruplar', group: 'Günlük' },
+  checkin: { label: 'Check-in Kontrol', short: 'Check-in', group: 'Günlük' },
   kort: { label: 'Kort Rezervasyon', short: 'Kort', group: 'Günlük', need: 'kort' },
   manage: { label: 'Görev ekle', group: 'Planlama', need: 'mgr' },
   un: { label: 'Atanmamış', group: 'Planlama', need: 'mgr' },

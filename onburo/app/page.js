@@ -7,6 +7,7 @@ import { GroupsScreen } from './groups';
 import { HandoverScreen } from './handover';
 import { AuditScreen } from './audit';
 import { UsageScreen, usePresence } from './usage';
+import { CheckinPage } from './checkin';
 import { PlanScreen } from './plan';
 import { SetupScreen } from './setup';
 import { OpsScreen } from './ops';
@@ -178,6 +179,7 @@ function Main() {
         {page === 'settings' && (pv ? <><PageHead page="settings" /><Empty title="Ayarlar kişiseldir">Bu sayfa önizlemede gösterilmez.</Empty></> : <SettingsScreen account={account} Head={PageHead} />)}
         {page === 'roles' && <RolesScreen c={c} Head={PageHead} onStart={startPreview} />}
         {page === 'audit' && <><PageHead page="audit" title="Denetim" /><AuditScreen c={c} /></>}
+        {page === 'checkin' && <><PageHead page="checkin" sub="Kayıt belgesi ve acenta voucher kontrolü (PMS listesiyle)" /><CheckinPage c={c} /></>}
         {page === 'usage' && <><PageHead page="usage" sub="Vardiyada kim uygulamayı kullanıyor" /><UsageScreen c={c} /></>}
       </Shell>
       {!pv && can('bilgilendirmeler', 'view') && <UrgentPopup key={me.id} c={c} ann={ann} />}

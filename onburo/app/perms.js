@@ -11,6 +11,7 @@ export const MODULES = {
   vardiya_plani: { label: 'Shift', page: 'plan' },
   bilgilendirmeler: { label: 'Duyuru Merkezi', page: 'bilgi', write: true },
   gruplar: { label: 'Grup Operasyonları', page: 'groups', write: true },
+  checkin: { label: 'Check-in Kontrol', page: 'checkin', write: true },
 };
 const ACTS = { view: 'Gör', add: 'Ekle', edit: 'Değiştir', delete: 'Sil' };
 const full = group => GROUPS[group]?.role === 'admin';

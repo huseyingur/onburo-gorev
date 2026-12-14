@@ -1,0 +1,84 @@
+/* Acenta voucher metninden oda / tarih / misafir ayıklar. Tanınan şablonlar: Cyprus Royal, MTS Tur (ETS), TourPlus, Peninsula, CB Travel.
+   Girdi, PDF'ten satır satır çıkarılmış düz metindir (bkz. read.js). Python referansıyla birebir aynı kurallar. */
+import { key, num } from './text.js';
+
+const OCC = new Set(['SINGLE', 'DOUBLE', 'TWIN', 'TRIPLE', 'QUAD', 'QUADRUPLE']);
+const TITLE = /^(Mrs|Mr|Ms|Miss|Chd|Child|Mstr|Inf|Infant)\.?\s+(.+)$/i;
+
+function find(re, text) { const m = re.exec(text); return m ? m[1].trim() : null; }
+function isoDate(s, order) { // order: 'dmy'; ayraç herhangi biri
+  const m = s && /^(\d{2})\D(\d{2})\D(\d{4})$/.exec(s);
+  if (!m) return null;
+  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` : null;
+}
+const toInt = s => (s ? Number(s) : null);
+
+export function detectConcept(text, concepts) {
+  const k = key(text);
+  const hit = concepts.find(c => k.includes(key(c.voucher_key)));
+  return hit ? hit.pms_code : null;
+}
+
+const newRoom = (text, concepts) => ({
+  oda: null, giris: null, cikis: null, gece: null, toplam: null, para: null,
+  konsept: detectConcept(text, concepts), guests: { ADT: [], CHD: [], INF: [] }
+});
+
+/* Dönen değer: { template, keys: [aday voucher no'lar], rooms: [...] } ya da tanınmazsa null */
+export function parseVoucher(text, concepts = []) {
+  const kt = key(text);
+
+  if (kt.includes('OTELVOUCHER')) { // Cyprus Royal Tourism
+    const rm = newRoom(text, concepts);
+    const keys = [find(/Voucher No:\s*(\S+)/, text)];
+    rm.oda = find(/^Oda Tipi\s+(.+)$/m, text);
+    rm.giris = isoDate(find(/Giriş Tarihi\s+(\d{2}-\d{2}-\d{4})/, text));
+    rm.cikis = isoDate(find(/Çıkış Tarihi\s+(\d{2}-\d{2}-\d{4})/, text));
+    rm.gece = toInt(find(/Gece Sayısı\s+(\d+)/, text));
+    for (const m of text.matchAll(/^(ADT|CHD|INF)\s*\([^)]*\)\s+(.+?)\s+\d{2}\/\d{2}\/\d{4}\s*$/gm)) rm.guests[m[1]].push(m[2]);
+    const t = /TOPLAM:\s*([\d.,]+)\s*([A-Z]{3})/.exec(text);
+    if (t) { rm.toplam = num(t[1]); rm.para = t[2]; }
+    return { template: 'Cyprus Royal Tourism', keys, rooms: [rm] };
+  }
+
+  if (kt.includes('REZERVASYONFORMU') && kt.includes('REFNO')) { // MTS Tur (ETS): PMS'teki numara Ref.No
+    const rm = newRoom(text, concepts);
+    const keys = [find(/Ref\.No\s*:\s*(\d+)/, text), find(/Voucher No\s*:\s*(\d+)/, text)];
+    rm.oda = find(/^\s*\d+\s+(.+?\d\+\d)\s+\d+\s*\+\s*\d+\s*\+\s*\d+/m, text);
+    rm.cikis = isoDate(find(/Çıkış Tarihi\s*:\s*(\d{2}\.\d{2}\.\d{4})/, text));
+    // Giriş değeri bazen bir alt satıra kayar (araya isim satırı girer)
+    rm.giris = isoDate(find(/Giriş Tarihi\s*:\s*(?:[^\n\d]*\n)?\s*(\d{2}\.\d{2}\.\d{4})/, text));
+    rm.gece = toInt(find(/Toplam Geceleme\s*:\s*(\d+)/, text));
+    for (const m of text.matchAll(/^(?:\s*\d+\s*\)\s*)?\s*\d+\.\s+(ADL|CHD|INF)\s+(.+?)\s+\d+,\d/gm)) rm.guests[m[1] === 'ADL' ? 'ADT' : m[1]].push(m[2]);
+    return { template: 'MTS Tur', keys, rooms: [rm] };
+  }
+
+  if (kt.includes('HOTELRESERVATIONFORM') || kt.includes('OTELREZERVASYONFISI')) { // TourPlus, Peninsula, CB Travel
+    const template = kt.includes('HOTELRESERVATIONFORM') ? 'TourPlus' : 'Peninsula / CB Travel';
+    const keys = [find(/Voucher N[or]\s*:\s*(\d+)/, text)];
+    const rooms = [];
+    for (const ch of text.split(/^(?=Toplam Pax\s*:)/m)) { // bir voucherda birden fazla oda olabilir
+      const rm = newRoom(ch, concepts), body = [];
+      for (let l of ch.split(/\r?\n/)) {
+        l = l.trim();
+        const m = TITLE.exec(l);
+        if (m) { // misafir satırı: tarih hesabına girmez (doğum tarihleri karışmasın)
+          const t = m[1].toLowerCase();
+          const typ = t.startsWith('inf') ? 'INF' : ['chd', 'child', 'mstr'].includes(t) ? 'CHD' : 'ADT';
+          rm.guests[typ].push(m[2].split(/\s+/).filter(x => x && !/\d/.test(x) && x !== 'Y').join(' '));
+        } else if (!/^(Tarih|Date)\s*:|Selling Date|Satış Tarihi/.test(l)) body.push(l);
+      }
+      if (!Object.values(rm.guests).some(g => g.length)) continue;
+      const b = body.join('\n');
+      const ds = [...new Set([...b.matchAll(/\b\d{2}\/\d{2}\/\d{4}\b/g)].map(x => isoDate(x[0])).filter(Boolean))].sort();
+      if (ds.length >= 2) { rm.giris = ds[0]; rm.cikis = ds[ds.length - 1]; }
+      rm.oda = [...b.matchAll(/\(([^)]+)\)/g)].map(x => x[1].trim())
+        .find(p => /[A-Za-z]/.test(p) && !OCC.has(key(p)) && !p.toUpperCase().includes('INCLUSIVE')) ?? null;
+      rooms.push(rm);
+    }
+    return rooms.length ? { template, keys, rooms } : null;
+  }
+  return null;
+}

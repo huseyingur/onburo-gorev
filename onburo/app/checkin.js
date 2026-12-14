@@ -1,0 +1,303 @@
+'use client';
+/* Check-in Kontrol (pilot): acenta voucher PDF'leri ile PMS (Elektraweb) Excel raporunu karşılaştırır.
+   Dosyalar yalnızca tarayıcıda işlenir; sunucuya ham dosya gitmez, kaydedilen yalnızca sonuç satırlarıdır. */
+import { useEffect, useMemo, useState } from 'react';
+import { supabase } from '../lib/supabase';
+import { readWorkbook } from '../lib/shiftplan';
+import { fmtDT } from '../lib/util';
+import { parsePms } from '../lib/checkin/pms';
+import { readPdfText } from '../lib/checkin/read';
+import { parseVoucher } from '../lib/checkin/vouchers';
+import { runCheck, summarize } from '../lib/checkin/compare';
+import { buildReportHtml } from '../lib/checkin/report';
+import { key } from '../lib/checkin/text';
+import { defaultSettings, DEFAULT_RETENTION_DAYS } from '../lib/checkin/defaults';
+import { KayitScreen } from './kayit';
+import { ask, toast, errText, Field, Msg, Segmented, SearchBox, Loading, Empty } from './ui';
+
+const XLSX = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const ICON = { err: '❌', warn: '⚠️', ok: '✅' };
+const CLS = { err: 'is-late', warn: 'is-info', ok: 'is-ok' };
+const TRACK = [['', '—'], ['bildirildi', 'Bildirildi'], ['duzeltildi', 'Düzeltildi'], ['onaylandi', 'Onaylandı']];
+const BAD = { err: { background: 'var(--late-bg)', color: 'var(--late)' }, warn: { background: 'var(--sap-soft)', color: 'var(--sap)' } };
+
+async function loadSettings() {
+  const d = defaultSettings();
+  const [cm, ra, st] = await Promise.all([
+    supabase.from('concept_map').select('voucher_key,pms_code,sort_order').order('sort_order').order('voucher_key'),
+    supabase.from('room_alias').select('voucher_key,pms_key').order('voucher_key'),
+    supabase.from('checkin_settings').select('key,value')
+  ]);
+  if (cm.error || ra.error || st.error) return { ...d, retentionDays: DEFAULT_RETENTION_DAYS, twoPerson: true, fallback: true };
+  const kv = Object.fromEntries(st.data.map(x => [x.key, x.value]));
+  return {
+    concepts: cm.data.length ? cm.data : d.concepts, aliases: ra.data,
+    excludedAgencies: Array.isArray(kv.excluded_agencies) ? kv.excluded_agencies : d.excludedAgencies,
+    retentionDays: Number(kv.retention_days) || DEFAULT_RETENTION_DAYS, twoPerson: kv.istisna_iki_kisi !== false
+  };
+}
+
+// Kontrol tarihi: PMS'te en çok görülen geliş tarihi
+const modeDate = pms => { const n = {}; pms.forEach(r => { if (r.arrival) n[r.arrival] = (n[r.arrival] || 0) + 1; }); return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || null; };
+
+function VoucherScreen({ c }) {
+  const [tab, setTab] = useState('check');
+  const [settings, setSettings] = useState(null);
+  const [res, setRes] = useState(null);
+  const reloadSettings = () => loadSettings().then(setSettings);
+  useEffect(() => { reloadSettings(); }, []);
+  return (<>
+    <div className="toolbar"><Segmented label="Bölüm" value={tab} onChange={setTab} options={[['check', 'Kontrol'], ['reports', 'Kayıtlı raporlar'], ['settings', 'Ayarlar']]} /></div>
+    {!settings ? <Loading /> : (<>
+      {settings.fallback && <div className="notice is-warn" role="alert">Ayar tabloları okunamadı (v43 çalıştırıldı mı?). Varsayılan ayarlar kullanılıyor.</div>}
+      {tab === 'check' && <CheckTab c={c} settings={settings} res={res} setRes={setRes} />}
+      {tab === 'reports' && <ReportsTab c={c} onOpen={r => { setRes(r); setTab('check'); }} />}
+      {tab === 'settings' && <SettingsTab c={c} settings={settings} reload={reloadSettings} />}
+    </>)}
+  </>);
+}
+
+function CheckTab({ c, settings, res, setRes }) {
+  const [xl, setXl] = useState(null); const [pdfs, setPdfs] = useState([]);
+  const [busy, setBusy] = useState(''); const [err, setErr] = useState('');
+  const [fileKey, setFileKey] = useState(0);
+
+  const run = async () => {
+    setBusy('Dosyalar okunuyor…'); setErr('');
+    try {
+      const { rows: pms } = parsePms(await readWorkbook(await xl.arrayBuffer()));
+      const vouchers = [];
+      for (const [i, f] of pdfs.entries()) {
+        setBusy(`PDF okunuyor ${i + 1}/${pdfs.length}…`);
+        try { vouchers.push({ name: f.name, text: await readPdfText(f) }); } catch (e) { vouchers.push({ name: f.name, error: e.message || String(e) }); }
+      }
+      const out = runCheck({ pms, vouchers, settings, parse: t => parseVoucher(t, settings.concepts) });
+      setRes({ ...out, date: modeDate(pms), track: {}, saved: null, createdAt: fmtDT(new Date().toISOString()), by: c.names[c.me.id] || '' });
+    } catch (e) { setErr(e.message || errText(e)); } finally { setBusy(''); }
+  };
+
+  return (<>
+    <div className="card">
+      <Field label="PMS Excel raporu (.xlsx)" hint="Sütunlar adına göre okunur; ilk sayfa kullanılır.">
+        <input key={'x' + fileKey} type="file" accept={XLSX} onChange={e => setXl(e.target.files[0] || null)} disabled={!!busy} />
+      </Field>
+      <Field label="Voucher PDF'leri (çoklu seçim)" hint="Cyprus Royal, MTS Tur, TourPlus, Peninsula, CB Travel. Dosyalar sunucuya yüklenmez.">
+        <input key={'p' + fileKey} type="file" accept="application/pdf,.pdf" multiple onChange={e => setPdfs([...e.target.files])} disabled={!!busy} />
+      </Field>
+      <Msg>{err}</Msg>
+      <div className="inline">
+        <button type="button" className="btn" disabled={!xl || !pdfs.length || !!busy} onClick={run}>{busy || 'Karşılaştır'}</button>
+        {res && <button type="button" className="btn ghost" disabled={!!busy} onClick={() => { setRes(null); setXl(null); setPdfs([]); setFileKey(k => k + 1); }}>Temizle</button>}
+      </div>
+    </div>
+    {res && <Results c={c} res={res} setRes={setRes} />}
+  </>);
+}
+
+function Results({ c, res, setRes }) {
+  const [all, setAll] = useState(false); const [q, setQ] = useState(''); const [f, setF] = useState('all');
+  const [open, setOpen] = useState(null); const [pm, setPm] = useState('issues'); const [saving, setSaving] = useState(false);
+  const s = res.summary;
+  const match = x => !q.trim() || [x.room_no, x.guests, x.voucher_no].some(v => String(v).toLowerCase().includes(q.trim().toLowerCase()));
+  const shown = useMemo(() => res.rows.filter(r => r.kind === 'match' && (all || r.status !== 'ok') && (f === 'all' || r.status === f) && match(r))
+    .sort((a, b) => ['err', 'warn', 'ok'].indexOf(a.status) - ['err', 'warn', 'ok'].indexOf(b.status)), [res, all, q, f]); // eslint-disable-line react-hooks/exhaustive-deps
+  const unm = res.rows.filter(r => r.kind === 'unmatched' && (all || r.status !== 'ok') && match(r));
+  const tr = r => res.track[r.id] || {};
+  const setTrack = (r, patch) => {
+    const next = { ...tr(r), ...patch };
+    setRes({ ...res, track: { ...res.track, [r.id]: next } });
+    return next;
+  };
+  const persist = async (r, next) => {
+    const dbId = res.saved?.[r.id];
+    if (!dbId) return;
+    const { data, error } = await supabase.from('checkin_report_rows').update({ takip_durumu: next.s || null, note: next.note || '' }).eq('id', dbId).select('id');
+    if (error || !data?.length) toast(error ? errText(error) : 'Takip bilgisi kaydedilemedi (yetki).', { error: true });
+  };
+  const withTrack = rows => rows.map(r => ({ ...r, track: tr(r).s, note: tr(r).note }));
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const { data: rep, error } = await supabase.from('checkin_reports').insert({ created_by: c.me.id, kontrol_tarihi: res.date, ozet: s }).select('id').single();
+      if (error) throw error;
+      const payload = res.rows.map((r, i) => ({
+        report_id: rep.id, sira: i, durum: r.status, kind: r.kind, oda_no: r.room_no || '', acenta: r.agency || '', voucher_no: r.voucher_no || '', misafirler: r.guests || '',
+        farklar: r.diffs, detay: { fields: r.fields, nameRows: r.nameRows, template: r.template || null }, takip_durumu: tr(r).s || null, note: tr(r).note || ''
+      }));
+      const saved = {};
+      for (let i = 0; i < payload.length; i += 200) {
+        const { data, error: e } = await supabase.from('checkin_report_rows').insert(payload.slice(i, i + 200)).select('id,sira');
+        if (e || data.length !== Math.min(200, payload.length - i)) { await supabase.from('checkin_reports').delete().eq('id', rep.id); throw e || new Error('Satırlar kaydedilemedi (yetki).'); }
+        data.forEach(x => { saved[x.sira] = x.id; });
+      }
+      setRes({ ...res, saved, reportId: rep.id });
+      toast('Rapor kaydedildi.');
+    } catch (e) { toast(errText(e), { error: true }); } finally { setSaving(false); }
+  };
+
+  const printPdf = () => {
+    const w = window.open('', '_blank');
+    if (!w) { toast('Açılır pencere engellendi. Tarayıcıda bu site için izin verin.', { error: true }); return; }
+    w.document.write(buildReportHtml({ date: res.date, createdAt: res.createdAt, user: res.by, summary: s, rows: withTrack(res.rows), mode: pm }));
+    w.document.close(); w.focus();
+    setTimeout(() => w.print(), 400); // Yazdır penceresinde "PDF olarak kaydet" seçilir
+  };
+
+  return (<>
+    <div className="notice">{res.date ? `Kontrol tarihi: ${res.date.split('-').reverse().join('.')} · ` : ''}Sistem şüpheli durumu işaretler; son karar sizindir.</div>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: "var(--s3)" }}>
+      {[['Uyuşan', s.ok, 'ok'], ['Kontrol et', s.warn, 'warn'], ['Uyuşmayan', s.err, 'err']].map(([l, n, k]) => <div key={k} className="card"><span className={`badge ${CLS[k]}`}>{ICON[k]} {l}</span><h2 style={{ margin: '6px 0 0' }}>{n}</h2></div>)}
+      <div className="card"><span className="badge">Toplam kayıt</span><h2 style={{ margin: '6px 0 0' }}>{s.total}</h2></div>
+    </div>
+    <div className="toolbar">
+      <SearchBox value={q} onChange={setQ} label="Oda no, isim, voucher no ara" />
+      <Segmented label="Durum" value={f} onChange={setF} options={[['all', 'Hepsi'], ['err', '❌'], ['warn', '⚠️'], ['ok', '✅']]} />
+      <label className="inline"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} /> Tümünü göster</label>
+      <Segmented label="Rapor kapsamı" value={pm} onChange={setPm} options={[['issues', 'Sadece uyuşmazlıklar'], ['all', 'Tümü']]} />
+      <button type="button" className="btn" onClick={printPdf}>PDF Rapor</button>
+      <button type="button" className="btn ghost" disabled={saving || !!res.reportId || !c.can('checkin', 'add')} onClick={save}>{res.reportId ? 'Kaydedildi' : saving ? 'Kaydediliyor…' : 'Raporu kaydet'}</button>
+    </div>
+    {res.reportId && <p className="meta">Kaydedildi; takip durumu ve notlar anında kaydedilir. Ham dosyalar saklanmaz.</p>}
+
+    <h2>Karşılaştırma</h2>
+    {!shown.length ? <Empty title={all ? 'Kayıt yok' : 'Uyuşmazlık yok'}>{all ? 'Filtreye uyan satır bulunamadı.' : 'Tüm eşleşen kayıtlar uyumlu. "Tümünü göster" ile hepsini görebilirsiniz.'}</Empty> : (
+      <table className="rtable"><thead><tr><th>Durum</th><th>Oda No</th><th>Acenta</th><th>Voucher No</th><th>Misafirler</th><th>Farklar</th><th>Takip</th></tr></thead><tbody>
+        {shown.map(r => (<RowView key={r.id} r={r} open={open === r.id} toggle={() => setOpen(open === r.id ? null : r.id)} t={tr(r)} onTrack={p => setTrack(r, p)} persist={n => persist(r, n)} />))}
+      </tbody></table>)}
+
+    <h2>Eşleşmeyenler</h2>
+    <p className="meta">PMS'te bulunamayan voucherlar ve voucher'ı yüklenmeyen PMS satırları.</p>
+    {!unm.length ? <p className="meta">Eşleşmeyen kayıt yok.</p> : (
+      <table className="rtable"><thead><tr><th>Durum</th><th>Oda No</th><th>Voucher No / Dosya</th><th>Misafirler</th><th>Açıklama</th><th>Takip</th></tr></thead><tbody>
+        {unm.map(r => (<tr key={r.id}><td data-label="Durum">{ICON[r.status]}</td><td data-label="Oda No">{r.room_no}</td><td data-label="Voucher">{r.voucher_no}</td><td data-label="Misafirler">{r.guests}</td><td data-label="Açıklama">{r.diffs.map(d => d.text).join(' | ')}{r.text && <details><summary>Voucher metni (sorun giderme)</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: '.85em' }}>{r.text}</pre></details>}</td><td className="act"><Track t={tr(r)} onTrack={p => setTrack(r, p)} persist={n => persist(r, n)} /></td></tr>))}
+      </tbody></table>)}
+  </>);
+}
+
+function Track({ t, onTrack, persist }) {
+  return (<span className="inline">
+    <select aria-label="Takip durumu" value={t.s || ''} onChange={e => persist(onTrack({ s: e.target.value }))}>{TRACK.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+    <input type="text" aria-label="Not" placeholder="Not" maxLength={300} value={t.note || ''} onChange={e => onTrack({ note: e.target.value })} onBlur={() => persist(t)} />
+  </span>);
+}
+
+function RowView({ r, open, toggle, t, onTrack, persist }) {
+  return (<>
+    <tr onClick={toggle} style={{ cursor: 'pointer' }} aria-expanded={open}>
+      <td data-label="Durum">{ICON[r.status]}</td><td data-label="Oda No">{r.room_no}</td><td data-label="Acenta">{r.agency}</td><td data-label="Voucher No">{r.voucher_no}</td>
+      <td data-label="Misafirler">{r.guests}</td><td data-label="Farklar">{r.diffs.map(d => d.text).join(' | ') || 'Uyumlu'}</td>
+      <td className="act" onClick={e => e.stopPropagation()}>{r.status !== 'ok' && <Track t={t} onTrack={onTrack} persist={persist} />}</td>
+    </tr>
+    {open && <tr><td colSpan={7}><Detail r={r} /></td></tr>}
+  </>);
+}
+
+function Detail({ r }) {
+  const cell = lv => (lv ? BAD[lv] : undefined);
+  return (<div className="card">
+    {r.template && <p className="meta">Şablon: {r.template}</p>}
+    {r.fields.length > 0 && <table><thead><tr><th>Alan</th><th>Voucher</th><th>PMS</th></tr></thead><tbody>
+      {r.fields.map((x, i) => <tr key={i}><td>{x.label}</td><td style={cell(x.level)}>{String(x.voucher)}</td><td style={cell(x.level)}>{String(x.pms)}</td></tr>)}
+    </tbody></table>}
+    {r.nameRows.length > 0 && <table style={{ marginTop: 8 }}><thead><tr><th>İsim (voucher)</th><th>İsim (PMS)</th></tr></thead><tbody>
+      {r.nameRows.map((x, i) => <tr key={i}><td style={cell(x.level)}>{x.voucher}</td><td style={cell(x.level)}>{x.pms}</td></tr>)}
+    </tbody></table>}
+    {r.text && <details style={{ marginTop: 8 }}><summary>Voucher metni (sorun giderme)</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: '.85em' }}>{r.text}</pre></details>}
+    {!r.fields.length && r.diffs.map((d, i) => <p key={i} className="meta">{d.text}</p>)}
+  </div>);
+}
+
+function ReportsTab({ c, onOpen }) {
+  const [list, setList] = useState(null); const [err, setErr] = useState('');
+  const load = () => supabase.from('checkin_reports').select('id,created_at,created_by,kontrol_tarihi,ozet').order('created_at', { ascending: false }).limit(100)
+    .then(({ data, error }) => { if (error) setErr(errText(error)); else setList(data); });
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const open = async rep => {
+    const { data, error } = await supabase.from('checkin_report_rows').select('*').eq('report_id', rep.id).order('sira');
+    if (error) { toast(errText(error), { error: true }); return; }
+    const saved = {}, track = {};
+    const rows = data.map(x => { saved[x.sira] = x.id; if (x.takip_durumu || x.note) track[x.sira] = { s: x.takip_durumu || '', note: x.note || '' };
+      return { id: x.sira, kind: x.kind, status: x.durum, room_no: x.oda_no, agency: x.acenta, voucher_no: x.voucher_no, guests: x.misafirler, diffs: x.farklar || [], fields: x.detay?.fields || [], nameRows: x.detay?.nameRows || [], template: x.detay?.template }; });
+    onOpen({ rows, summary: summarize(rows), date: rep.kontrol_tarihi, track, saved, reportId: rep.id, createdAt: fmtDT(rep.created_at), by: c.names[rep.created_by] || '' });
+  };
+  const del = async rep => {
+    if (!(await ask({ title: 'Rapor silinsin mi?', body: 'Bu raporun tüm satırları kalıcı olarak silinir.', confirm: 'Raporu sil', danger: true }))) return;
+    const { data, error } = await supabase.from('checkin_reports').delete().eq('id', rep.id).select('id');
+    if (error || !data?.length) { toast(error ? errText(error) : 'Silinemedi (yetki).', { error: true }); return; }
+    toast('Rapor silindi.'); load();
+  };
+  if (err) return <Msg>{err}</Msg>;
+  if (!list) return <Loading />;
+  if (!list.length) return <Empty title="Kayıtlı rapor yok">Karşılaştırma sonrası "Raporu kaydet" ile saklayabilirsiniz.</Empty>;
+  return (<table className="rtable"><thead><tr><th>Kontrol tarihi</th><th>Hazırlayan</th><th>Oluşturulma</th><th>Uyuşan</th><th>Kontrol</th><th>Hata</th><th /></tr></thead><tbody>
+    {list.map(r => (<tr key={r.id}><td data-label="Kontrol tarihi">{r.kontrol_tarihi ? r.kontrol_tarihi.split('-').reverse().join('.') : '—'}</td><td data-label="Hazırlayan">{c.names[r.created_by] || '—'}</td><td data-label="Oluşturulma">{fmtDT(r.created_at)}</td>
+      <td data-label="Uyuşan">{r.ozet?.ok}</td><td data-label="Kontrol">{r.ozet?.warn}</td><td data-label="Hata">{r.ozet?.err}</td>
+      <td className="act"><button type="button" className="btn sm" onClick={() => open(r)}>Aç</button> <button type="button" className="btn ghost sm" onClick={() => del(r)}>Raporu sil</button></td></tr>))}
+  </tbody></table>);
+}
+
+/* Ayarlar: konsept eşleme (sıra önemli) ve oda tipi alias tabloları Supabase'te; yalnızca yönetici / süpervizör düzenler */
+function SettingsTab({ c, settings, reload }) {
+  const edit = !!c.isMgr; // ayarları yalnızca yönetici / süpervizör değiştirir (RLS de aynısını zorlar)
+  const [cm, setCm] = useState(settings.concepts.map(x => ({ ...x })));
+  const [ra, setRa] = useState(settings.aliases.map(x => ({ ...x })));
+  const [ex, setEx] = useState(settings.excludedAgencies.join(', '));
+  const [days, setDays] = useState(String(settings.retentionDays));
+  const [two, setTwo] = useState(settings.twoPerson);
+  const [busy, setBusy] = useState(false);
+
+  async function sync(table, col, rows) { // upsert + silinenleri kaldır; RLS 0 satır döndürürse hata say
+    const { data: old, error: e0 } = await supabase.from(table).select(col);
+    if (e0) throw e0;
+    if (rows.length) { const { data, error } = await supabase.from(table).upsert(rows, { onConflict: col }).select(col); if (error || data.length !== rows.length) throw error || new Error('Kaydedilemedi (yetki).'); }
+    const gone = old.map(x => x[col]).filter(k => !rows.some(r => r[col] === k));
+    if (gone.length) { const { error } = await supabase.from(table).delete().in(col, gone).select(col); if (error) throw error; }
+  }
+  const save = async () => {
+    setBusy(true);
+    try {
+      const concepts = cm.filter(x => key(x.voucher_key) && key(x.pms_code)).map((x, i) => ({ voucher_key: key(x.voucher_key), pms_code: key(x.pms_code), sort_order: (i + 1) * 10 }));
+      const aliases = ra.filter(x => key(x.voucher_key) && key(x.pms_key)).map(x => ({ voucher_key: key(x.voucher_key), pms_key: key(x.pms_key) }));
+      const n = Math.max(1, Math.trunc(Number(days) || DEFAULT_RETENTION_DAYS));
+      await sync('concept_map', 'voucher_key', concepts);
+      await sync('room_alias', 'voucher_key', aliases);
+      const { data, error } = await supabase.from('checkin_settings').upsert([
+        { key: 'excluded_agencies', value: ex.split(',').map(x => x.trim()).filter(Boolean) }, { key: 'retention_days', value: n }, { key: 'istisna_iki_kisi', value: two }
+      ], { onConflict: 'key' }).select('key');
+      if (error || data.length !== 3) throw error || new Error('Kaydedilemedi (yetki).');
+      toast('Ayarlar kaydedildi.'); await reload();
+    } catch (e) { toast(errText(e), { error: true }); } finally { setBusy(false); }
+  };
+  const list = (rows, set, a, b, la, lb) => (<>
+    {rows.map((x, i) => (<div className="inline" key={i}>
+      <input aria-label={la} placeholder={la} value={x[a]} disabled={!edit} onChange={e => set(rows.map((y, j) => (j === i ? { ...y, [a]: e.target.value } : y)))} />
+      <input aria-label={lb} placeholder={lb} value={x[b]} disabled={!edit} onChange={e => set(rows.map((y, j) => (j === i ? { ...y, [b]: e.target.value } : y)))} />
+      {edit && <button type="button" className="btn ghost sm" onClick={() => set(rows.filter((_, j) => j !== i))}>Sil</button>}
+    </div>))}
+    {edit && <button type="button" className="btn ghost sm" onClick={() => set([...rows, { [a]: '', [b]: '' }])}>Satır ekle</button>}
+  </>);
+  return (<div className="card">
+    {!edit && <p className="meta">Ayarları yalnızca yönetici veya süpervizör değiştirebilir.</p>}
+    <h2>Konsept eşleme</h2>
+    <p className="meta">Voucher metninde aranan ifade (boşluksuz, büyük harf) → PMS "Pan Tipi" kodu. Sıra önemlidir: ilk eşleşen kazanır (ULTRAALLINCLUSIVE, ALLINCLUSIVE'den önce olmalı).</p>
+    {list(cm, setCm, 'voucher_key', 'pms_code', 'Voucher ifadesi', 'PMS kodu')}
+    <h2>Oda tipi alias</h2>
+    <p className="meta">Voucher oda anahtarı → PMS oda anahtarı. Örnekler tahmindir; PMS'teki gerçek oda adlarıyla doğrulayın.</p>
+    {list(ra, setRa, 'voucher_key', 'pms_key', 'Voucher oda anahtarı', 'PMS oda anahtarı')}
+    <h2>Diğer</h2>
+    <Field label="Voucher beklenmeyen acentalar" hint="Virgülle ayırın. Bu acentaların voucher'ı yüklenmediyse uyarı çıkmaz."><input value={ex} disabled={!edit} onChange={e => setEx(e.target.value)} /></Field>
+    <Field label="Rapor saklama süresi (gün)" hint="Süre dolan kayıtlı raporlar otomatik silinir."><input type="number" min="1" value={days} disabled={!edit} onChange={e => setDays(e.target.value)} /></Field>
+    <label className="inline"><input type="checkbox" checked={two} disabled={!edit} onChange={e => setTwo(e.target.checked)} /> Kayıt belgesi istisnasını, kaydı açan kişiden farklı bir kullanıcı kapatsın</label>
+    {edit && <button type="button" className="btn" disabled={busy} onClick={save}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</button>}
+  </div>);
+}
+
+/* Sayfa kabuğu: iki kontrol türü */
+export function CheckinPage({ c }) {
+  const [mode, setMode] = useState('kayit');
+  return (<>
+    <div className="toolbar"><Segmented label="Kontrol türü" value={mode} onChange={setMode} options={[['kayit', 'Kayıt belgesi kontrolü'], ['voucher', 'Voucher kontrolü']]} /></div>
+    {mode === 'kayit' ? <KayitScreen c={c} /> : <VoucherScreen c={c} />}
+  </>);
+}

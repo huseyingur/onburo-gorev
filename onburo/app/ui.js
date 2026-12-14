@@ -9,6 +9,7 @@ const ICONS = {
   shift: 'M12 7v5l3 2 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
   plan: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4 M8 14h2 M14 14h2',
   handover: 'M4 5h16v11H9l-5 4z M8 9h8 M8 12h5',
+  checkin: 'M9 4h6v3H9z M9 5H6v15h12V5h-3 M8.5 13.5l2.5 2.5 4.5-5',
   request: 'M6 10a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7 M10 20a2 2 0 0 0 4 0',
   groups: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M3 20a6 6 0 0 1 12 0 M16 5a3 3 0 0 1 0 6 M18 14a5 5 0 0 1 3 5',
   bilgi: 'M4 10v4h3l8 5V5L7 10z M18 9a4 4 0 0 1 0 6',
