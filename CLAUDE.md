@@ -5,7 +5,7 @@ Hotel front-office task app (Grand Sapphire, Cyprus). Next.js 14 App Router + pl
 ## Working rules (read first, saves tokens)
 
 - Read only what you need: use the map, `grep -n` the function, view that range. No whole files "to get context".
-- **Never open:** `migration_v33.sql`–`v38.sql` (dead training module, dropped in v39; ~190 KB), other old migrations, `*.diff` (already-applied patches), `docs/superpowers/` (finished plans), `onburo/README.md` (outdated).
+- **Never open:** old `migration_v*.sql` files, `onburo/README.md` (outdated).
 - **Open only when needed:** `globals.css` (styling), `schema.sql` (database work; `grep -n` the table or function).
 - Search code only: `grep -rn X onburo/app onburo/lib`.
 - Plain JavaScript; no TypeScript, linter or CI. Verify with `npm run build` only when asked or when touching build-sensitive code (imports, `'use client'`, routes).

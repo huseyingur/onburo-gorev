@@ -190,7 +190,7 @@ Module permissions (`role_permissions`, group × module → view / add / edit / 
 | `CRON_SECRET` | ✔ | Bearer token the cron endpoint checks |
 | `RESEND_API_KEY`, `MAIL_FROM`, `APP_URL` | optional | Morning reminder emails |
 
-**New install:** create a Supabase project → run `supabase/schema.sql` → run `migration_v29.sql` … `v32.sql` and `v44.sql` (v33–v38 added the training module that v39 drops again, so skip v33–v39; the court tables have no script yet, see §10) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
+**New install:** create a Supabase project → run `supabase/schema.sql` → run `migration_v29.sql` … `v32.sql` and `v44.sql` (skip v39, which only drops the removed training module; the court tables have no script yet, see §10) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
 
 **Schedule (`onburo/vercel.json`):** daily 07:00 Europe/Nicosia, `GET /api/cron`, checks `CRON_SECRET`. Generates today's tasks (with catch-up), runs auto-assignment, sends reminder emails, deletes old audit / login-attempt rows.
 
@@ -237,7 +237,7 @@ Severity is my judgement from the code. Items marked *verify* depend on settings
 - Every realtime change reloads each client's lists. Fine for this team size.
 - Recurrence logic exists in two places: the client inserts today's task when saving a recurring definition and the cron does the same, with `occursOn` / `dueFor` shared from `lib/util.js`.
 - **Few tests**: none yet for the riskiest pure logic (`occursOn`, `dueFor`, `zonedIso`, `parsePlan`, `parseBeo`, `dayStats`). `lib/shiftplan.js`, `lib/hotelimport.js`, `lib/hotelstats.js` are written as pure functions and are easy to test in Node.
-- Docs and SQL drift: `README.md` only covers v2; `schema.sql` stops at v28 + v40; migrations are not idempotent and not in `supabase/migrations`; v33–v38 add and v39 removes the training module, so they should be marked superseded; `meal_notes` and `beo_no` columns on `beo_groups` look unused.
+- Docs and SQL drift: `README.md` only covers v2; `schema.sql` stops at v28 + v40; migrations are not idempotent and not in `supabase/migrations`; `meal_notes` and `beo_no` columns on `beo_groups` look unused.
 - `vercel.json` uses a `schedules` block with `timezone` and `requestMethod` instead of the classic `crons` array (UTC only). *Verify* this is the intended Vercel feature and that the job actually runs at 07:00 Nicosia time.
 
 ## 11. Upcoming features
@@ -279,17 +279,11 @@ Related existing pieces: `handover.js` (shift handover notes), cash handover in 
 | 39 | görev saatleri |
 | 27 | rezervasyon modulu |
 
-## 13. Cleanup candidates (not deleted)
+## 13. Removed files (2026-12-14)
 
-| Files | Why unused |
-|---|---|
-| `onburo/app/page.js.diff`, `shell.js.diff` | Patches already applied to `page.js` and `shell.js` |
-| `test` (repo root) | 5-byte stray file (tests are in `onburo/test/`) |
-| `supabase/migration_v33.sql` … `v38.sql` | Training module dropped by v39; about 190 KB. Old draft content (v36, v37) stays in Git history |
-| `docs/superpowers/` | Plans and specs of finished work; reference only |
-| `onburo/README.md` | Outdated (v2); rewrite or remove |
+Deleted as unused: applied patch files (`page.js.diff`, `shell.js.diff`), the stray root `test` file, `docs/superpowers/` and `migration_v33.sql` … `v38.sql` (old training module, dropped by v39). The old draft training content (v36, v37) is in Git history: commit `13bdc7e`.
 
-All files under `onburo/app` and `onburo/lib` are imported or are Next.js entry files.
+`onburo/README.md` is still outdated (v2).
 
 ## 14. Suggested roadmap (technical)
 
