@@ -9,7 +9,10 @@ import { parsePms } from '../lib/checkin/pms';
 import { readPdfText } from '../lib/checkin/read';
 import { parseVoucher } from '../lib/checkin/vouchers';
 import { runCheck, summarize } from '../lib/checkin/compare';
-import { buildReportHtml } from '../lib/checkin/report';
+import { voucherReport } from '../lib/checkin/report';
+import { DURUM } from '../lib/onay';
+import { savePdf } from './pdfsave';
+import { OnayBar } from './onaybar';
 import { key } from '../lib/checkin/text';
 import { defaultSettings, DEFAULT_RETENTION_DAYS } from '../lib/checkin/defaults';
 import { KayitScreen } from './kayit';
@@ -72,7 +75,7 @@ function CheckTab({ c, settings, res, setRes }) {
         try { vouchers.push({ name: f.name, text: await readPdfText(f) }); } catch (e) { vouchers.push({ name: f.name, error: e.message || String(e) }); }
       }
       const out = runCheck({ pms, vouchers, settings, parse: t => parseVoucher(t, settings.concepts) });
-      setRes({ ...out, date: modeDate(pms), track: {}, saved: null, createdAt: fmtDT(new Date().toISOString()), by: c.names[c.me.id] || '' });
+      setRes({ ...out, date: modeDate(pms), track: {}, saved: null, meta: { status: 'taslak', created_by: c.me.id } });
     } catch (e) { setErr(e.message || errText(e)); } finally { setBusy(''); }
   };
 
@@ -98,6 +101,8 @@ function Results({ c, res, setRes }) {
   const [all, setAll] = useState(false); const [q, setQ] = useState(''); const [f, setF] = useState('all');
   const [open, setOpen] = useState(null); const [pm, setPm] = useState('issues'); const [saving, setSaving] = useState(false);
   const s = res.summary;
+  const meta = res.meta; const locked = meta.status === 'onaylandi';
+  const canSend = (meta.status === 'taslak' || meta.status === 'geri') && c.can('checkin', 'add') && (c.isMgr || meta.created_by === c.me.id);
   const match = x => !q.trim() || [x.room_no, x.guests, x.voucher_no].some(v => String(v).toLowerCase().includes(q.trim().toLowerCase()));
   const shown = useMemo(() => res.rows.filter(r => r.kind === 'match' && (all || r.status !== 'ok') && (f === 'all' || r.status === f) && match(r))
     .sort((a, b) => ['err', 'warn', 'ok'].indexOf(a.status) - ['err', 'warn', 'ok'].indexOf(b.status)), [res, all, q, f]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -116,9 +121,7 @@ function Results({ c, res, setRes }) {
   };
   const withTrack = rows => rows.map(r => ({ ...r, track: tr(r).s, note: tr(r).note }));
 
-  const save = async () => {
-    setSaving(true);
-    try {
+  const insertReport = async () => {
       const { data: rep, error } = await supabase.from('checkin_reports').insert({ created_by: c.me.id, kontrol_tarihi: res.date, ozet: s }).select('id').single();
       if (error) throw error;
       const payload = res.rows.map((r, i) => ({
@@ -131,17 +134,29 @@ function Results({ c, res, setRes }) {
         if (e || data.length !== Math.min(200, payload.length - i)) { await supabase.from('checkin_reports').delete().eq('id', rep.id); throw e || new Error('Satırlar kaydedilemedi (yetki).'); }
         data.forEach(x => { saved[x.sira] = x.id; });
       }
-      setRes({ ...res, saved, reportId: rep.id });
-      toast('Rapor kaydedildi.');
+      return { id: rep.id, saved };
+  };
+  const refreshMeta = async (id, saved) => {
+    const { data, error } = await supabase.from('checkin_reports').select('*').eq('id', id).single();
+    if (error) { toast(errText(error), { error: true }); return; }
+    setRes({ ...res, saved, reportId: id, meta: data });
+  };
+  const send = async () => {
+    setSaving(true);
+    try {
+      let { reportId: id, saved } = res;
+      if (!id) { ({ id, saved } = await insertReport()); setRes({ ...res, saved, reportId: id }); }
+      const { error } = await supabase.rpc('onaya_gonder', { p_tur: 'voucher', p_id: id });
+      if (error) throw error;
+      toast('Rapor kaydedildi ve onaya gönderildi.');
+      await refreshMeta(id, saved);
     } catch (e) { toast(errText(e), { error: true }); } finally { setSaving(false); }
   };
 
-  const printPdf = () => {
-    const w = window.open('', '_blank');
-    if (!w) { toast('Açılır pencere engellendi. Tarayıcıda bu site için izin verin.', { error: true }); return; }
-    w.document.write(buildReportHtml({ date: res.date, createdAt: res.createdAt, user: res.by, summary: s, rows: withTrack(res.rows), mode: pm }));
-    w.document.close(); w.focus();
-    setTimeout(() => w.print(), 400); // Yazdır penceresinde "PDF olarak kaydet" seçilir
+  const pdf = () => {
+    const stamp = (u, at) => `${c.names[u] || '—'}${at ? ` (${fmtDT(at)})` : ''}`;
+    savePdf(voucherReport({ date: res.date, now: fmtDT(new Date().toISOString()), summary: s, rows: withTrack(res.rows), mode: pm, status: meta.status,
+      who: stamp(meta.created_by, meta.created_at), approver: locked ? stamp(meta.decided_by, meta.decided_at) : '', note: meta.durum_notu }));
   };
 
   return (<>
@@ -155,39 +170,40 @@ function Results({ c, res, setRes }) {
       <Segmented label="Durum" value={f} onChange={setF} options={[['all', 'Hepsi'], ['err', '❌'], ['warn', '⚠️'], ['ok', '✅']]} />
       <label className="inline"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} /> Tümünü göster</label>
       <Segmented label="Rapor kapsamı" value={pm} onChange={setPm} options={[['issues', 'Sadece uyuşmazlıklar'], ['all', 'Tümü']]} />
-      <button type="button" className="btn" onClick={printPdf}>PDF Rapor</button>
-      <button type="button" className="btn ghost" disabled={saving || !!res.reportId || !c.can('checkin', 'add')} onClick={save}>{res.reportId ? 'Kaydedildi' : saving ? 'Kaydediliyor…' : 'Raporu kaydet'}</button>
+      {canSend && <button type="button" className="btn" disabled={saving} onClick={send}>{saving ? 'Gönderiliyor…' : res.reportId ? 'Onaya gönder' : 'Kaydet ve onaya gönder'}</button>}
+      <button type="button" className="btn ghost" onClick={pdf}>PDF indir</button>
     </div>
-    {res.reportId && <p className="meta">Kaydedildi; takip durumu ve notlar anında kaydedilir. Ham dosyalar saklanmaz.</p>}
+    {res.reportId && <p className="meta">{DURUM[meta.status]}. {locked ? 'Rapor kilitli.' : 'Takip durumu ve notlar anında kaydedilir.'} Ham dosyalar saklanmaz.</p>}
+    {res.reportId && <OnayBar c={c} tur="voucher" id={res.reportId} rec={meta} who={[meta.created_by, meta.submitted_by]} onDone={() => refreshMeta(res.reportId, res.saved)} />}
 
     <h2>Karşılaştırma</h2>
     {!shown.length ? <Empty title={all ? 'Kayıt yok' : 'Uyuşmazlık yok'}>{all ? 'Filtreye uyan satır bulunamadı.' : 'Tüm eşleşen kayıtlar uyumlu. "Tümünü göster" ile hepsini görebilirsiniz.'}</Empty> : (
       <table className="rtable"><thead><tr><th>Durum</th><th>Oda No</th><th>Acenta</th><th>Voucher No</th><th>Misafirler</th><th>Farklar</th><th>Takip</th></tr></thead><tbody>
-        {shown.map(r => (<RowView key={r.id} r={r} open={open === r.id} toggle={() => setOpen(open === r.id ? null : r.id)} t={tr(r)} onTrack={p => setTrack(r, p)} persist={n => persist(r, n)} />))}
+        {shown.map(r => (<RowView key={r.id} locked={locked} r={r} open={open === r.id} toggle={() => setOpen(open === r.id ? null : r.id)} t={tr(r)} onTrack={p => setTrack(r, p)} persist={n => persist(r, n)} />))}
       </tbody></table>)}
 
     <h2>Eşleşmeyenler</h2>
     <p className="meta">PMS'te bulunamayan voucherlar ve voucher'ı yüklenmeyen PMS satırları.</p>
     {!unm.length ? <p className="meta">Eşleşmeyen kayıt yok.</p> : (
       <table className="rtable"><thead><tr><th>Durum</th><th>Oda No</th><th>Voucher No / Dosya</th><th>Misafirler</th><th>Açıklama</th><th>Takip</th></tr></thead><tbody>
-        {unm.map(r => (<tr key={r.id}><td data-label="Durum">{ICON[r.status]}</td><td data-label="Oda No">{r.room_no}</td><td data-label="Voucher">{r.voucher_no}</td><td data-label="Misafirler">{r.guests}</td><td data-label="Açıklama">{r.diffs.map(d => d.text).join(' | ')}{r.text && <details><summary>Voucher metni (sorun giderme)</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: '.85em' }}>{r.text}</pre></details>}</td><td className="act"><Track t={tr(r)} onTrack={p => setTrack(r, p)} persist={n => persist(r, n)} /></td></tr>))}
+        {unm.map(r => (<tr key={r.id}><td data-label="Durum">{ICON[r.status]}</td><td data-label="Oda No">{r.room_no}</td><td data-label="Voucher">{r.voucher_no}</td><td data-label="Misafirler">{r.guests}</td><td data-label="Açıklama">{r.diffs.map(d => d.text).join(' | ')}{r.text && <details><summary>Voucher metni (sorun giderme)</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: '.85em' }}>{r.text}</pre></details>}</td><td className="act"><Track t={tr(r)} locked={locked} onTrack={p => setTrack(r, p)} persist={n => persist(r, n)} /></td></tr>))}
       </tbody></table>)}
   </>);
 }
 
-function Track({ t, onTrack, persist }) {
+function Track({ t, locked, onTrack, persist }) {
   return (<span className="inline">
-    <select aria-label="Takip durumu" value={t.s || ''} onChange={e => persist(onTrack({ s: e.target.value }))}>{TRACK.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-    <input type="text" aria-label="Not" placeholder="Not" maxLength={300} value={t.note || ''} onChange={e => onTrack({ note: e.target.value })} onBlur={() => persist(t)} />
+    <select aria-label="Takip durumu" disabled={locked} value={t.s || ''} onChange={e => persist(onTrack({ s: e.target.value }))}>{TRACK.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+    <input type="text" aria-label="Not" disabled={locked} placeholder="Not" maxLength={300} value={t.note || ''} onChange={e => onTrack({ note: e.target.value })} onBlur={() => persist(t)} />
   </span>);
 }
 
-function RowView({ r, open, toggle, t, onTrack, persist }) {
+function RowView({ r, open, toggle, t, locked, onTrack, persist }) {
   return (<>
     <tr onClick={toggle} style={{ cursor: 'pointer' }} aria-expanded={open}>
       <td data-label="Durum">{ICON[r.status]}</td><td data-label="Oda No">{r.room_no}</td><td data-label="Acenta">{r.agency}</td><td data-label="Voucher No">{r.voucher_no}</td>
       <td data-label="Misafirler">{r.guests}</td><td data-label="Farklar">{r.diffs.map(d => d.text).join(' | ') || 'Uyumlu'}</td>
-      <td className="act" onClick={e => e.stopPropagation()}>{r.status !== 'ok' && <Track t={t} onTrack={onTrack} persist={persist} />}</td>
+      <td className="act" onClick={e => e.stopPropagation()}>{r.status !== 'ok' && <Track t={t} locked={locked} onTrack={onTrack} persist={persist} />}</td>
     </tr>
     {open && <tr><td colSpan={7}><Detail r={r} /></td></tr>}
   </>);
@@ -210,7 +226,7 @@ function Detail({ r }) {
 
 function ReportsTab({ c, onOpen }) {
   const [list, setList] = useState(null); const [err, setErr] = useState('');
-  const load = () => supabase.from('checkin_reports').select('id,created_at,created_by,kontrol_tarihi,ozet').order('created_at', { ascending: false }).limit(100)
+  const load = () => supabase.from('checkin_reports').select('*').order('created_at', { ascending: false }).limit(100)
     .then(({ data, error }) => { if (error) setErr(errText(error)); else setList(data); });
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const open = async rep => {
@@ -219,7 +235,7 @@ function ReportsTab({ c, onOpen }) {
     const saved = {}, track = {};
     const rows = data.map(x => { saved[x.sira] = x.id; if (x.takip_durumu || x.note) track[x.sira] = { s: x.takip_durumu || '', note: x.note || '' };
       return { id: x.sira, kind: x.kind, status: x.durum, room_no: x.oda_no, agency: x.acenta, voucher_no: x.voucher_no, guests: x.misafirler, diffs: x.farklar || [], fields: x.detay?.fields || [], nameRows: x.detay?.nameRows || [], template: x.detay?.template }; });
-    onOpen({ rows, summary: summarize(rows), date: rep.kontrol_tarihi, track, saved, reportId: rep.id, createdAt: fmtDT(rep.created_at), by: c.names[rep.created_by] || '' });
+    onOpen({ rows, summary: summarize(rows), date: rep.kontrol_tarihi, track, saved, reportId: rep.id, meta: rep });
   };
   const del = async rep => {
     if (!(await ask({ title: 'Rapor silinsin mi?', body: 'Bu raporun tüm satırları kalıcı olarak silinir.', confirm: 'Raporu sil', danger: true }))) return;
@@ -229,11 +245,11 @@ function ReportsTab({ c, onOpen }) {
   };
   if (err) return <Msg>{err}</Msg>;
   if (!list) return <Loading />;
-  if (!list.length) return <Empty title="Kayıtlı rapor yok">Karşılaştırma sonrası "Raporu kaydet" ile saklayabilirsiniz.</Empty>;
-  return (<table className="rtable"><thead><tr><th>Kontrol tarihi</th><th>Hazırlayan</th><th>Oluşturulma</th><th>Uyuşan</th><th>Kontrol</th><th>Hata</th><th /></tr></thead><tbody>
-    {list.map(r => (<tr key={r.id}><td data-label="Kontrol tarihi">{r.kontrol_tarihi ? r.kontrol_tarihi.split('-').reverse().join('.') : '—'}</td><td data-label="Hazırlayan">{c.names[r.created_by] || '—'}</td><td data-label="Oluşturulma">{fmtDT(r.created_at)}</td>
+  if (!list.length) return <Empty title="Kayıtlı rapor yok">Karşılaştırma sonrası "Kaydet ve onaya gönder" ile saklayabilirsiniz.</Empty>;
+  return (<table className="rtable"><thead><tr><th>Kontrol tarihi</th><th>Hazırlayan</th><th>Oluşturulma</th><th>Durum</th><th>Uyuşan</th><th>Kontrol</th><th>Hata</th><th /></tr></thead><tbody>
+    {list.map(r => (<tr key={r.id}><td data-label="Kontrol tarihi">{r.kontrol_tarihi ? r.kontrol_tarihi.split('-').reverse().join('.') : '—'}</td><td data-label="Hazırlayan">{c.names[r.created_by] || '—'}</td><td data-label="Oluşturulma">{fmtDT(r.created_at)}</td><td data-label="Durum">{DURUM[r.status]}</td>
       <td data-label="Uyuşan">{r.ozet?.ok}</td><td data-label="Kontrol">{r.ozet?.warn}</td><td data-label="Hata">{r.ozet?.err}</td>
-      <td className="act"><button type="button" className="btn sm" onClick={() => open(r)}>Aç</button> <button type="button" className="btn ghost sm" onClick={() => del(r)}>Raporu sil</button></td></tr>))}
+      <td className="act"><button type="button" className="btn sm" onClick={() => open(r)}>Aç</button> {r.status !== 'onaylandi' && <button type="button" className="btn ghost sm" onClick={() => del(r)}>Raporu sil</button>}</td></tr>))}
   </tbody></table>);
 }
 
@@ -287,7 +303,7 @@ function SettingsTab({ c, settings, reload }) {
     {list(ra, setRa, 'voucher_key', 'pms_key', 'Voucher oda anahtarı', 'PMS oda anahtarı')}
     <h2>Diğer</h2>
     <Field label="Voucher beklenmeyen acentalar" hint="Virgülle ayırın. Bu acentaların voucher'ı yüklenmediyse uyarı çıkmaz."><input value={ex} disabled={!edit} onChange={e => setEx(e.target.value)} /></Field>
-    <Field label="Rapor saklama süresi (gün)" hint="Süre dolan kayıtlı raporlar otomatik silinir."><input type="number" min="1" value={days} disabled={!edit} onChange={e => setDays(e.target.value)} /></Field>
+    <Field label="Rapor saklama süresi (gün)" hint="Süresi dolan kayıtlar otomatik silinir. Onaylanan ve onay bekleyen raporlar 1 yıl saklanır."><input type="number" min="1" value={days} disabled={!edit} onChange={e => setDays(e.target.value)} /></Field>
     <label className="inline"><input type="checkbox" checked={two} disabled={!edit} onChange={e => setTwo(e.target.checked)} /> Kayıt belgesi istisnasını, kaydı açan kişiden farklı bir kullanıcı kapatsın</label>
     {edit && <button type="button" className="btn" disabled={busy} onClick={save}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</button>}
   </div>);

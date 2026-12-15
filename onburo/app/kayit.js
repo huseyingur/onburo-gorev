@@ -7,7 +7,10 @@ import { readWorkbook } from '../lib/shiftplan';
 import { fmtDT } from '../lib/util';
 import { parsePms } from '../lib/checkin/pms';
 import { verifyEntry, reconcile } from '../lib/kayit/verify';
-import { buildKayitReportHtml } from '../lib/kayit/report';
+import { kayitReport } from '../lib/kayit/report';
+import { DURUM } from '../lib/onay';
+import { savePdf } from './pdfsave';
+import { OnayBar } from './onaybar';
 import { ask, toast, errText, Field, Msg, Segmented, Loading, Empty } from './ui';
 
 const XLSX = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -20,7 +23,7 @@ export function KayitScreen({ c }) {
   const [sessions, setSessions] = useState(null); const [active, setActive] = useState(null); const [err, setErr] = useState('');
   const [twoPerson, setTwoPerson] = useState(true);
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from('kb_sessions').select('id,created_at,created_by,kontrol_tarihi,status').order('created_at', { ascending: false }).limit(20);
+    const { data, error } = await supabase.from('kb_sessions').select('id,created_at,created_by,kontrol_tarihi,status').order('created_at', { ascending: false }).limit(60);
     if (error) setErr(`${errText(error)} (migration_v46.sql çalıştırıldı mı?)`); else setSessions(data);
   }, []);
   useEffect(() => {
@@ -58,14 +61,15 @@ function Start({ c, sessions, onOpen }) {
     <h2>Oturumlar</h2>
     {!sessions.length ? <Empty title="Oturum yok">PMS listesini yükleyerek ilk oturumu başlatın.</Empty> : (
       <table className="rtable"><thead><tr><th>Tarih</th><th>Durum</th><th>Başlatan</th><th>Oluşturulma</th><th /></tr></thead><tbody>
-        {sessions.map(s => (<tr key={s.id}><td>{trDate(s.kontrol_tarihi)}</td><td>{s.status === 'acik' ? 'Açık' : 'Kapalı'}</td><td>{c.names[s.created_by] || '—'}</td><td>{fmtDT(s.created_at)}</td>
-          <td className="act"><button type="button" className="btn sm" onClick={() => onOpen(s.id)}>{s.status === 'acik' ? 'Devam et' : 'Görüntüle'}</button></td></tr>))}
+        {sessions.map(s => (<tr key={s.id}><td>{trDate(s.kontrol_tarihi)}</td><td>{DURUM[s.status]}</td><td>{c.names[s.created_by] || '—'}</td><td>{fmtDT(s.created_at)}</td>
+          <td className="act"><button type="button" className="btn sm" onClick={() => onOpen(s.id)}>{s.status === 'acik' || s.status === 'geri' ? 'Devam et' : 'Görüntüle'}</button></td></tr>))}
       </tbody></table>)}
   </>);
 }
 
 function Session({ c, id, twoPerson, onBack }) {
   const [sess, setSess] = useState(null); const [entries, setEntries] = useState([]); const [tab, setTab] = useState('kontrol');
+  const [why, setWhy] = useState(null); // iptal sebebi kutusu (null = kapalı)
   const refresh = useCallback(async () => {
     const [s, e] = await Promise.all([supabase.from('kb_sessions').select('*').eq('id', id).single(), supabase.from('kb_entries').select('*').eq('session_id', id).order('created_at', { ascending: false })]);
     if (s.error || e.error) { toast(errText(s.error || e.error), { error: true }); return; }
@@ -73,25 +77,48 @@ function Session({ c, id, twoPerson, onBack }) {
   }, [id]);
   useEffect(() => { refresh(); const t = setInterval(refresh, 15000); return () => clearInterval(t); }, [refresh]); // vardiyadaki diğer kullanıcıların kayıtları görünsün
   if (!sess) return <Loading />;
-  const closed = sess.status === 'kapali';
+  const closed = !['acik', 'geri'].includes(sess.status); // geri gönderilen oturum yeniden düzenlenir
   const rec = reconcile(sess.pms, entries);
-  const printPdf = () => {
-    const w = window.open('', '_blank');
-    if (!w) { toast('Açılır pencere engellendi. Tarayıcıda bu site için izin verin.', { error: true }); return; }
-    w.document.write(buildKayitReportHtml({ sess, entries, rec, preparedBy: c.names[c.me.id] || '', nameOf: id => c.names[id] || '—' }));
-    w.document.close(); w.focus();
-    setTimeout(() => w.print(), 400); // Yazdır penceresinde "PDF olarak kaydet" seçilir
+  const boss = !!c.isMgr; // yönetici, manager, süpervizör
+  const canFinish = (!closed || sess.status === 'kapali') && c.can('checkin', 'add') && (boss || sess.created_by === c.me.id);
+  const blocked = rec.openExceptions.length > 0;
+  const pdf = () => savePdf(kayitReport({ sess, entries, rec, nameOf: u => c.names[u] || '—' }));
+  const finish = async () => {
+    const body = rec.missing.length ? `${rec.missing.length} PMS odası için onaylı kayıt belgesi yok. Oturum yine de bitirilip onaya gönderilsin mi?` : 'Oturum kapanır ve yönetici onayına gider.';
+    if (!(await ask({ title: 'Oturum bitirilsin mi?', body, confirm: 'Bitir ve onaya gönder' }))) return;
+    const { error } = await supabase.rpc('onaya_gonder', { p_tur: 'kayit', p_id: sess.id });
+    if (error) { toast(errText(error), { error: true }); return; }
+    toast('Oturum onaya gönderildi.'); refresh();
+  };
+  const cancel = async () => {
+    if (!why.trim()) return;
+    const { error } = await supabase.rpc('kb_iptal', { p_id: sess.id, p_not: why.trim() });
+    if (error) { toast(errText(error), { error: true }); return; }
+    toast('Oturum iptal edildi.'); setWhy(null); refresh();
   };
   return (<>
     <div className="toolbar">
       <button type="button" className="btn ghost sm" onClick={onBack}>← Oturumlar</button>
       <strong>{trDate(sess.kontrol_tarihi)}</strong>
-      <span className="badge">{closed ? 'Kapalı' : 'Açık'}</span>
+      <span className="badge">{DURUM[sess.status]}</span>
       <span className="meta">{rec.confirmed}/{rec.total} oda onaylandı · {rec.openExceptions.length} açık istisna</span>
-      <Segmented label="Bölüm" value={tab} onChange={setTab} options={[['kontrol', 'Kontrol'], ['mutabakat', 'Mutabakat'], ['kayit', 'Kayıtlar']]} />
-      <button type="button" className="btn" onClick={printPdf}>PDF Rapor</button>
     </div>
-    {tab === 'kontrol' && (closed ? <div className="notice">Bu oturum kapalı; yeni kayıt eklenemez.</div> : <Check c={c} sess={sess} onSaved={refresh} />)}
+    <div className="toolbar">
+      {canFinish && <button type="button" className="btn" disabled={blocked} onClick={finish}>Bitir ve onaya gönder</button>}
+      {boss && !closed && why === null && <button type="button" className="btn ghost" onClick={() => setWhy('')}>Oturumu iptal et</button>}
+      <button type="button" className="btn ghost" onClick={pdf}>PDF indir</button>
+    </div>
+    {why !== null && !closed && (<div className="card inline">
+      <input autoFocus aria-label="İptal sebebi" placeholder="İptal sebebi (zorunlu)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} style={{ minWidth: 240 }} />
+      <button type="button" className="btn" disabled={!why.trim()} onClick={cancel}>İptali onayla</button>
+      <button type="button" className="btn ghost" onClick={() => setWhy(null)}>Vazgeç</button>
+    </div>)}
+    {canFinish && blocked && <p className="notice is-warn">Bitirmek için {rec.openExceptions.length} açık istisnayı kapatın. <button type="button" className="btn ghost sm" onClick={() => setTab('mutabakat')}>Göster</button></p>}
+    <OnayBar c={c} tur="kayit" id={sess.id} rec={sess} who={[sess.created_by, sess.submitted_by, ...entries.map(e => e.created_by)]} onDone={refresh} />
+    <div className="toolbar">
+      <Segmented label="Bölüm" value={tab} onChange={setTab} options={[['kontrol', 'Kontrol'], ['mutabakat', 'Mutabakat'], ['kayit', 'Kayıtlar']]} />
+    </div>
+    {tab === 'kontrol' && (closed ? <div className="notice">Bu oturum bitirilmiş veya iptal edilmiş; yeni kayıt eklenemez.</div> : <Check c={c} sess={sess} onSaved={refresh} />)}
     {tab === 'mutabakat' && <Reconcile c={c} sess={sess} rec={rec} closed={closed} twoPerson={twoPerson} onChanged={refresh} />}
     {tab === 'kayit' && <Log c={c} entries={entries} />}
   </>);
@@ -161,18 +188,9 @@ function Reconcile({ c, sess, rec, closed, twoPerson, onChanged }) {
     if (error || !data?.length) { toast(error ? errText(error) : 'Kapatılamadı.', { error: true }); return; }
     toast('İstisna kapatıldı.'); onChanged();
   };
-  const closeSession = async () => {
-    if (rec.missing.length && !(await ask({ title: 'Belgesi onaylanmamış odalar var', body: `${rec.missing.length} PMS odası için onaylı kayıt belgesi yok. Vardiya yine de kapatılsın mı?` }))) return;
-    const { data, error } = await supabase.from('kb_sessions').update({ status: 'kapali', closed_at: new Date().toISOString(), closed_by: c.me.id }).eq('id', sess.id).select('id');
-    if (error || !data?.length) { toast(error ? errText(error) : 'Kapatılamadı.', { error: true }); return; }
-    toast('Vardiya kapatıldı.'); onChanged();
-  };
-  const blocked = rec.openExceptions.length > 0;
   return (<>
     <div className="card">
       <p><b>{rec.confirmed}</b> / {rec.total} oda onaylandı. Belgesi onaylanmamış: <b>{rec.missing.length}</b>. Açık istisna: <b>{rec.openExceptions.length}</b>.</p>
-      {!closed && <button type="button" className="btn" disabled={blocked} onClick={closeSession}>Vardiyayı kapat</button>}
-      {blocked && !closed && <p className="meta">Açık istisnalar kapatılmadan vardiya kapatılamaz.</p>}
     </div>
     <h2>Açık istisnalar (belge var, PMS'te yok veya isim farklı)</h2>
     {!rec.openExceptions.length ? <p className="meta">Açık istisna yok.</p> : (

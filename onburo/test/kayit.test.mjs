@@ -98,15 +98,19 @@ test('mutabakat: onaysız PMS odaları ve açık istisnalar', () => {
   assert.equal(r.openExceptions.length, 1); assert.equal(r.closedExceptions.length, 1);
 });
 
-import { buildKayitReportHtml } from '../lib/kayit/report.js';
-test('PDF rapor: bölümler, Türkçe karakter ve kaçış', () => {
-  const sess = { kontrol_tarihi: '2026-12-13', created_by: 'u1', created_at: '2026-12-13T05:00:00Z', status: 'kapali', closed_by: 'u2', closed_at: '2026-12-13T12:00:00Z' };
+import { kayitReport } from '../lib/kayit/report.js';
+test('PDF rapor modeli: özet, kontrolü yapan, onaylayan', () => {
+  const sess = { kontrol_tarihi: '2026-12-13', created_by: 'u1', created_at: '2026-12-13T05:00:00Z', status: 'onaylandi', submitted_by: 'u1', submitted_at: '2026-12-13T12:00:00Z', decided_by: 'u2', decided_at: '2026-12-13T12:10:00Z', closed_by: 'u2', closed_at: '2026-12-13T12:00:00Z' };
   const entries = [
     { tur: 'onay', oda_no: '512', girilen_isim: 'Ahmet Gur', pms_isim: 'AHMET GUR', sonuc: 'uyumlu', created_by: 'u1', created_at: '2026-12-13T06:00:00Z' },
     { tur: 'istisna', oda_no: '999', girilen_isim: 'ŞÜKRÜ <b>', sonuc: 'listede_yok', anahtar_verildi: true, note: 'not', durum: 'kapandi', kapatma_notu: "PMS'te check-in yapıldı", closed_by: 'u2', closed_at: '2026-12-13T11:00:00Z', created_by: 'u1', created_at: '2026-12-13T07:00:00Z' }
   ];
   const rec = reconcile(pms, entries);
-  const h = buildKayitReportHtml({ sess, entries, rec, preparedBy: 'Bora', nameOf: id => ({ u1: 'Ayşe Şahin', u2: 'Bora' })[id], now: '2026-12-13T12:30:00Z' });
-  for (const x of ['Kayıt Belgesi Kontrol Raporu', '13.12.2026', 'ŞÜKRÜ &lt;b&gt;', 'KAPANDI', 'Verildi', 'Belgesi onaylanmamış PMS odaları', 'Onaylanan odalar', 'Yönetici onayı:', 'AHMET GUR', 'Ayşe Şahin']) assert.ok(h.includes(x), x);
-  assert.ok(h.includes('landscape'));
+  const m = kayitReport({ sess, entries, rec, nameOf: id => ({ u1: 'Ayşe Şahin', u2: 'Bora' })[id], now: '2026-12-13T12:30:00Z' });
+  const meta = Object.fromEntries(m.meta);
+  assert.equal(m.status, 'Onaylandı');
+  assert.deepEqual(m.summary.map(x => x[1]), [rec.total, rec.confirmed, 1, rec.missing.length, 0]);
+  assert.equal(meta['Kontrolü yapan'], 'Ayşe Şahin');
+  assert.match(meta['Onaylayan'], /^Bora /);
+  assert.equal(meta['Rapor tarihi ve saati'], '13.12.2026 14:30');
 });

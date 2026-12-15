@@ -41,13 +41,13 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `app/ui.js` | `Icon`, `Modal`, `ask()`, `toast()`, `Menu`, `Field`, `DateInput`, `TimeInput`, `Segmented`, `SearchBox`, `Loading`, `LoadError`, `Empty`, `Msg`, `errText` |
 | `app/checklist.js` | sub-items list / editor, cash handover form, `TASK_SELECT` |
 | `app/checkin.js` · `kayit.js` | Check-in Kontrol page (`CheckinPage`): voucher PDF ↔ PMS Excel control and registration-form (kayıt belgesi) shift control; module `checkin` in `perms.js` |
-| `lib/checkin/`, `lib/kayit/` | Check-in Kontrol pure engine: name / voucher parsing, comparison, PMS Excel reader, PDF report HTML (testable in Node) |
+| `lib/checkin/`, `lib/kayit/` | Check-in Kontrol pure engine: name / voucher parsing, comparison, PMS Excel reader, PDF report model (testable in Node); `lib/pdf.js` (jsPDF, fonts in `public/fonts`), `lib/onay.js` + `app/onaybar.js` (manager approval) |
 | `app/groups.js` · `plan.js` · `leave.js` · `ops.js` · `setup.js` · `announce.js` · `handover.js` · `audit.js` · `usage.js` · `settings.js` · `perms.js` · `roles.js` · `notify.js` | one screen or feature each |
 | `app/api/login`, `users`, `me`, `cron`, `kur` | server routes (service role only here) |
 | `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `LEVELS`, `powerOf`, `canTake` |
 | `lib/presence.js`, `shiftplan.js`, `hotelimport.js`, `hotelstats.js`, `beo.js` | pure parsers / calculators (testable in Node) |
 | `lib/prefs.js`, `supabase.js`, `nostore.js`, `image.js` | prefs, client, server fetch, JPEG compression |
-| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v46; no v4 or v41 file) |
+| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v47; no v4 or v41 file) |
 
 ## Code conventions
 
@@ -66,7 +66,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v47**.
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v48**.
 
 ## Domain gotchas
 
@@ -83,6 +83,8 @@ Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migratio
 - `profiles.email` and `notify_email` are not readable by the browser; use `/api/users` (admin) or `/api/me`.
 - Server routes must use `noStoreFetch` for Supabase clients (Next caches fetch otherwise).
 - Do not change `PIN_PEPPER`; do not log PINs.
+
+- Check-in reports: status changes only via `onaya_gonder`, `onay_karar`, `kb_iptal` (v47); keep the approver rank in `lib/onay.js` in step with `onay_sira()`.
 
 ## Open items and upcoming features
 

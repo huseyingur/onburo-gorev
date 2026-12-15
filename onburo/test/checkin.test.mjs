@@ -262,19 +262,19 @@ test('varsayılan konsept sırası: ULTRA ALL INCLUSIVE, ALL INCLUSIVE’den ön
   assert.deepEqual(DEFAULT_CONCEPTS.map(c => c.pms_code), ['UHD', 'UHD', 'AI', 'AI']);
 });
 
-import { buildReportHtml, esc } from '../lib/checkin/report.js';
-test('PDF rapor HTML: Türkçe karakter, kaçış, bölümler, kapsam', () => {
+import { voucherReport } from '../lib/checkin/report.js';
+test('PDF rapor modeli: özet, onay bilgisi, kapsam', () => {
   const rows = [
-    { kind: 'match', status: 'err', room_no: '1205', voucher_no: 'IN1', guests: 'ÇAĞLA ÖZ <b>', diffs: [{ text: 'Giriş: voucher 2026-12-05 / PMS 2026-12-06' }] },
+    { kind: 'match', status: 'err', room_no: '1205', voucher_no: 'IN1', guests: 'ÇAĞLA ÖZ', track: 'duzeltildi', diffs: [{ text: 'Giriş farklı' }] },
     { kind: 'match', status: 'ok', room_no: '1206', voucher_no: 'IN2', guests: 'ALI', diffs: [] },
     { kind: 'unmatched', status: 'warn', room_no: '9', voucher_no: '(yok)', guests: 'X', diffs: [{ text: 'Voucher yüklenmedi (X)' }] }
   ];
-  const opts = { date: '2026-12-05', createdAt: '09.12.2026 10:00', user: 'İpek Şahin', summary: { total: 3, ok: 1, warn: 1, err: 1 }, rows, };
-  const h = buildReportHtml(opts);
-  assert.match(h, /Check-in Kontrol Raporu/); assert.match(h, /05\.12\.2026/); assert.match(h, /İpek Şahin/); assert.match(h, /ÇAĞLA ÖZ &lt;b&gt;/);
-  assert.match(h, /Giriş: voucher 2026-12-05 \/ PMS 2026-12-06/); assert.match(h, /Voucher yüklenmedi/);
-  assert.match(h, /Hazırlayan:/); assert.match(h, /Yönetici onayı:/); assert.match(h, /thead\{display:table-header-group\}/); assert.match(h, /landscape/);
-  assert.ok(!h.includes('IN2'), 'uyumlu satır yalnızca "Tümü" kapsamında');
-  assert.ok(buildReportHtml({ ...opts, mode: 'all' }).includes('IN2'));
-  assert.equal(esc(`<&"'>`), '&lt;&amp;&quot;&#39;&gt;');
+  const opts = { date: '2026-12-05', now: '09.12.2026 10:00', summary: { total: 3, ok: 1, warn: 1, err: 1 }, rows, who: 'İpek Şahin' };
+  const m = voucherReport(opts);
+  assert.deepEqual(m.summary.map(x => x[1]), [3, 1, 1, 1, 1]);
+  assert.equal(m.status, 'Onaya gönderilmedi');
+  assert.equal(m.fileName, 'voucher-kontrol-2026-12-05.pdf');
+  assert.equal(m.sections[0].rows.length, 1);
+  assert.equal(voucherReport({ ...opts, mode: 'all' }).sections[0].rows.length, 2);
+  assert.ok(m.meta.some(([k, v]) => k === 'Kontrolü yapan' && v === 'İpek Şahin'));
 });
