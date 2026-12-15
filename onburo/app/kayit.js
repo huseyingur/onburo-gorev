@@ -120,10 +120,10 @@ function Check({ c, sess, onSaved }) {
     <form className="card" onSubmit={check}>
       <div className="inline" style={{ alignItems: 'flex-end' }}>
         <Field label="Oda no (belgedeki)"><input ref={roomRef} autoFocus value={room} onChange={e => { setRoom(e.target.value); setRes(null); }} style={{ width: 110 }} inputMode="text" /></Field>
-        <Field label="Misafir adı soyadı (belgedeki)"><input value={name} onChange={e => { setName(e.target.value); setRes(null); }} style={{ minWidth: 260 }} /></Field>
+        <Field label="Soyisim (belgedeki)"><input value={name} onChange={e => { setName(e.target.value); setRes(null); }} style={{ minWidth: 260 }} /></Field>
         <button className="btn" disabled={!room.trim() || !name.trim()}>Kontrol et</button>
       </div>
-      <p className="meta">Ad ve soyadı belgede yazdığı gibi tam girin. Yalnızca oda numarasına bakarak onay verilmez.</p>
+      <p className="meta">Oda numarası ve soyismi girin, odadaki tüm isimleri kontrol ederek onaylayın.</p>
       {res?.sonuc === 'hata' && <Msg>{res.message}</Msg>}
     </form>
     {r && (<div className="card" style={{ borderLeft: `6px solid ${COLOR[r.sonuc]}` }} aria-live="polite">
@@ -131,7 +131,7 @@ function Check({ c, sess, onSaved }) {
       <p>{r.message}</p>
       <table><thead><tr><th /><th>Belgedeki</th><th>PMS</th></tr></thead><tbody>
         <tr><td>Oda</td><td style={{ fontSize: '1.2em' }}><b>{room.trim()}</b></td><td style={{ fontSize: '1.2em' }}><b>{r.pmsRow ? r.pmsRow.room_no : '—'}</b></td></tr>
-        <tr><td>İsim</td><td style={{ fontSize: '1.2em' }}><b>{name.trim()}</b></td><td style={{ fontSize: '1.2em' }}><b>{r.pmsNames.length ? r.pmsNames.join(' / ') : '—'}</b></td></tr>
+        <tr><td>İsim</td><td style={{ fontSize: '1.2em' }}><b>{name.trim()}</b></td><td style={{ fontSize: '1.2em' }}><b>{r.pmsNames.length ? r.pmsNames.map((n, i) => <div key={i}>{n}</div>) : '—'}</b></td></tr>
       </tbody></table>
       {r.suggestions.length > 0 && (<p>PMS'te bu isme yakın kayıtlar: {r.suggestions.map((x, i) => (<button type="button" key={i} className="btn ghost sm" style={{ marginRight: 6 }} onClick={() => { setRoom(x.room_no); setRes(verifyEntry({ room: x.room_no, name }, sess.pms)); }}>{x.room_no} · {x.name}</button>))}</p>)}
       {r.sonuc === 'uyumlu' && <button type="button" className="btn" disabled={busy} onClick={() => save('onay')}>Onayla</button>}

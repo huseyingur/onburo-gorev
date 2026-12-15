@@ -5,17 +5,24 @@ import { key, norm, nameKey, ratio, TITLES } from '../checkin/text.js';
 const guestList = r => String(r.guests || '').split('/').map(x => x.trim()).filter(Boolean);
 const roomKey = s => key(s);
 
-const ordered = n => norm(n).replace(/-/g, ' ').split(/\s+/).filter(t => t && !TITLES.has(t));
+const ordered = n => norm(n).split(/[^A-Z0-9]+/).filter(t => t && !TITLES.has(t));
 const subset = (x, y) => x.every(t => y.includes(t));
+
+/* Soyisim uyumu: girilen kelimelerden biri misafirin soyadıdır. Tek kelime girildiyse misafirin adlarından herhangi biri de olabilir. */
+function surnameHit(input, guest) {
+  const ti = ordered(input), tg = ordered(guest);
+  return ti.length === 1 ? tg.includes(ti[0]) : ti.includes(tg[tg.length - 1]);
+}
 
 /* seviye 3: birebir (unvan / sıra / Türkçe karakter farkı yok sayılır).
    seviye 2: ad(lar) birebir aynı VE soyad aynı/çok benzer (yazım hatası) ya da yalnızca ek ad farkı (ikinci ad eksik/fazla).
-   Yalnızca soyadı uyuşan kayıt (aynı soyadlı aile bireyi) seviye 1'dir, yani onaylanamaz. */
+   Odadaki misafirlerden biriyle soyisim uyumu (surnameHit) da onay için yeterlidir. */
 function score(input, guest) {
   const ik = nameKey(input), gk = nameKey(guest);
   if (!ik || !gk) return { level: 1, ratio: 0 };
   if (ik === gk) return { level: 3, ratio: 1 };
   const r = ratio(ik, gk), ti = ordered(input), tg = ordered(guest);
+  if (ti.length === 1 && tg.length) return { level: ratio(ti[0], tg[tg.length - 1]) >= 0.8 ? 2 : 1, ratio: r };
   if (ti.length < 2 || tg.length < 2) return { level: 1, ratio: r };
   const gi = ti.slice(0, -1), gg = tg.slice(0, -1);
   const givenOk = subset(gi, gg) || subset(gg, gi);
@@ -30,7 +37,7 @@ export function verifyEntry({ room, name }, pms) {
   if (!nk) return { sonuc: 'hata', message: 'Belgedeki ismi girin.' };
   const others = everyGuest(pms, rk).map(g => ({ ...g, ...score(name, g.name) }));
   const exactElsewhere = others.filter(g => g.level === 3).map(({ room_no, name: n }) => ({ room_no, name: n }));
-  const similarElsewhere = others.filter(g => g.level === 2).sort((a, b) => b.ratio - a.ratio).slice(0, 3).map(({ room_no, name: n }) => ({ room_no, name: n }));
+  const similarElsewhere = others.filter(g => g.level === 2 || (g.level < 3 && surnameHit(name, g.name))).sort((a, b) => b.ratio - a.ratio).slice(0, 3).map(({ room_no, name: n }) => ({ room_no, name: n }));
   const rows = pms.filter(r => roomKey(r.room_no) === rk);
   const near = [...exactElsewhere, ...similarElsewhere].slice(0, 4);
   if (!rows.length) {
@@ -47,9 +54,10 @@ export function verifyEntry({ room, name }, pms) {
   const base = { pmsRow: best.row, pmsNames: rows.flatMap(guestList), matched: best.name, ratio: best.ratio };
   if (best.level === 3) return { ...base, sonuc: 'uyumlu', suggestions: [], message: 'Oda ve isim PMS ile birebir uyuyor.' };
   if (exactElsewhere.length) return { ...base, sonuc: 'farkli', suggestions: exactElsewhere, message: `Bu isim PMS'te ${exactElsewhere.map(x => x.room_no).join(', ')} odasında birebir eşleşiyor, girilen odada değil. Oda numarasını kontrol edin.` };
-  if (best.level === 2) return { ...base, sonuc: 'benzer', suggestions: [], message: 'Ad eşleşiyor ancak soyad yazımı veya ek ad farklı. İki ismi harf harf karşılaştırıp aynı kişi olduğundan emin olun.' };
-  const single = ordered(name).length < 2;
-  return { ...base, sonuc: 'farkli', suggestions: similarElsewhere, message: single ? 'Tek kelime girildi. Ad ve soyadı belgede yazdığı gibi tam girin; yalnızca soyadı uyuşması yeterli değildir.' : 'Bu odadaki misafir belgedeki isimle uyuşmuyor (yalnızca soyadı aynı olması yeterli değildir). Onaylanamaz.' };
+  const hit = rows.flatMap(r => guestList(r).map(g => ({ row: r, name: g }))).find(g => surnameHit(name, g.name));
+  if (hit) return { ...base, pmsRow: hit.row, matched: hit.name, sonuc: 'uyumlu', suggestions: [], message: 'Soyisim bu odayla uyumlu. Odadaki tüm isimleri kontrol edip onaylayın.' };
+  if (best.level === 2) return { ...base, sonuc: 'benzer', suggestions: [], message: 'İsim benzer ancak yazımı farklı. İki ismi harf harf karşılaştırıp aynı kişi olduğundan emin olun.' };
+  return { ...base, sonuc: 'farkli', suggestions: similarElsewhere, message: 'Girilen soyisim bu odadaki misafirlerin hiçbiriyle uyuşmuyor. Onaylanamaz.' };
 }
 
 /* Vardiya mutabakatı: pms giriş satırları + kayıt girdileri (kb_entries) */

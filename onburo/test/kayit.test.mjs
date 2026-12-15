@@ -35,19 +35,35 @@ test('hata 2: 512 Ahmet Gur ↔ 612 Ahmet Gursoy', () => {
   assert.equal(wrong2.suggestions[0].room_no, '612');
 });
 
-test('yalnızca soyadı uyuşan kayıt onaylanamaz (aynı soyadlı aile bireyi)', () => {
-  assert.equal(verifyEntry({ room: '612', name: 'Gursoy' }, pms).sonuc, 'farkli');            // tek kelime
-  assert.equal(verifyEntry({ room: '612', name: 'Mehmet Gursoy' }, pms).sonuc, 'farkli');     // ad farklı, soyad aynı
-  assert.equal(verifyEntry({ room: '710', name: 'Selim Yildiz' }, pms).sonuc, 'farkli');      // ad aynı, soyad farklı
-  assert.match(verifyEntry({ room: '612', name: 'Gursoy' }, pms).message, /Tek kelime/);
+test('soyisim girmek yeterli: odadaki misafirlerden biriyle uyuşursa uyarısız, tüm isimler döner', () => {
+  const p = [{ room_no: '101', guests: 'MEHMET KARAHAN / AYSE KARAHAN' }];
+  for (const name of ['karahan', 'KARAHAN', 'Karahan,', 'Fatma Karahan', 'Ayse']) {
+    const r = verifyEntry({ room: '101', name }, p);
+    assert.equal(r.sonuc, 'uyumlu', name);
+    assert.deepEqual(r.pmsNames, ['MEHMET KARAHAN', 'AYSE KARAHAN']);
+  }
+  assert.equal(verifyEntry({ room: '612', name: 'Gursoy' }, pms).sonuc, 'uyumlu');
 });
 
-test('sarı: ad birebir, soyadda yazım hatası veya ek ad farkı', () => {
+test('uyuşmayan soyisim onaylanamaz; yazım hatası sarı', () => {
+  assert.equal(verifyEntry({ room: '710', name: 'Yildiz' }, pms).sonuc, 'farkli');
+  assert.equal(verifyEntry({ room: '710', name: 'Selim Yildiz' }, pms).sonuc, 'farkli'); // yalnız ad aynı
+  assert.equal(verifyEntry({ room: '710', name: 'Celikk' }, pms).sonuc, 'benzer');
+});
+
+test('yalnız soyisimle yanlış / listede olmayan oda: doğru oda önerilir', () => {
+  for (const room of ['512', '999']) {
+    const r = verifyEntry({ room, name: 'Ozgenc' }, pms);
+    assert.equal(r.sonuc, 'farkli');
+    assert.equal(r.suggestions[0].room_no, '711');
+  }
+});
+
+test('sarı: soyadda yazım hatası; ek ad farkında soyisim uyduğu için yeşil', () => {
   assert.equal(verifyEntry({ room: '710', name: 'Selim Celi' }, pms).sonuc, 'benzer');
   assert.equal(verifyEntry({ room: '710', name: 'Selim Celikk' }, pms).sonuc, 'benzer');
   const p2 = [{ room_no: '1', guests: 'AHMET CAN GURSOY' }];
-  assert.equal(verifyEntry({ room: '1', name: 'Ahmet Gursoy' }, p2).sonuc, 'benzer'); // ikinci ad eksik
-  assert.equal(verifyEntry({ room: '1', name: 'Can Gursoy' }, p2).sonuc, 'benzer');
+  assert.equal(verifyEntry({ room: '1', name: 'Ahmet Gursoy' }, p2).sonuc, 'uyumlu'); // ikinci ad eksik
 });
 
 test('çok kişili odada herhangi bir misafir eşleşir', () => {
