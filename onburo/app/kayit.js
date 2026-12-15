@@ -11,7 +11,7 @@ import { kayitReport } from '../lib/kayit/report';
 import { DURUM } from '../lib/onay';
 import { savePdf } from './pdfsave';
 import { OnayBar } from './onaybar';
-import { ask, toast, errText, Field, Msg, Segmented, Loading, Empty } from './ui';
+import { ask, toast, errText, Field, Msg, Segmented, Loading, Empty, DateInput } from './ui';
 
 const XLSX = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const COLOR = { uyumlu: 'var(--ok)', benzer: 'var(--sap)', farkli: 'var(--late)', listede_yok: 'var(--late)' };
@@ -19,11 +19,14 @@ const LABEL = { uyumlu: '✅ Uyumlu', benzer: '⚠️ Benzer / kısmi', farkli: 
 const trDate = d => (d ? d.split('-').reverse().join('.') : '—');
 const modeDate = rows => { const n = {}; rows.forEach(r => { if (r.arrival) n[r.arrival] = (n[r.arrival] || 0) + 1; }); return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || null; };
 
+const LIST = 'id,created_at,created_by,kontrol_tarihi,status';
+const BADGE = { acik: 'is-info', bekliyor: 'is-new', geri: 'is-late', onaylandi: 'is-ok' };
+
 export function KayitScreen({ c }) {
   const [sessions, setSessions] = useState(null); const [active, setActive] = useState(null); const [err, setErr] = useState('');
   const [twoPerson, setTwoPerson] = useState(true);
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from('kb_sessions').select('id,created_at,created_by,kontrol_tarihi,status').order('created_at', { ascending: false }).limit(60);
+    const { data, error } = await supabase.from('kb_sessions').select(LIST).neq('status', 'iptal').order('created_at', { ascending: false }).limit(10); // iptaller yalnızca tarih aramasında görünür
     if (error) setErr(`${errText(error)} (migration_v46.sql çalıştırıldı mı?)`); else setSessions(data);
   }, []);
   useEffect(() => {
@@ -39,6 +42,16 @@ export function KayitScreen({ c }) {
 function Start({ c, sessions, onOpen }) {
   const [xl, setXl] = useState(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const open = sessions.filter(s => s.status === 'acik');
+  const [date, setDate] = useState(''); const [found, setFound] = useState(null);
+  useEffect(() => {
+    setFound(null);
+    if (!date) return;
+    let live = true;
+    supabase.from('kb_sessions').select(LIST).eq('kontrol_tarihi', date).order('created_at', { ascending: false })
+      .then(({ data, error }) => { if (!live) return; if (error) toast(errText(error), { error: true }); setFound(data || []); });
+    return () => { live = false; };
+  }, [date]);
+  const list = date ? found : sessions;
   const create = async () => {
     setBusy(true); setErr('');
     try {
@@ -59,9 +72,16 @@ function Start({ c, sessions, onOpen }) {
       <button type="button" className="btn" disabled={!xl || busy || !c.can('checkin', 'add')} onClick={create}>{busy ? 'Hazırlanıyor…' : 'Oturumu başlat'}</button>
     </div>
     <h2>Oturumlar</h2>
-    {!sessions.length ? <Empty title="Oturum yok">PMS listesini yükleyerek ilk oturumu başlatın.</Empty> : (
-      <table className="rtable"><thead><tr><th>Tarih</th><th>Durum</th><th>Başlatan</th><th>Oluşturulma</th><th /></tr></thead><tbody>
-        {sessions.map(s => (<tr key={s.id}><td>{trDate(s.kontrol_tarihi)}</td><td>{DURUM[s.status]}</td><td>{c.names[s.created_by] || '—'}</td><td>{fmtDT(s.created_at)}</td>
+    <div className="toolbar">
+      <DateInput aria-label="Tarihe göre ara" value={date} onChange={e => setDate(e.target.value)} />
+      {date ? <button type="button" className="btn ghost sm" onClick={() => setDate('')}>Son 10 oturuma dön</button> : <span className="meta">Son 10 oturum. Eskiler için tarih seçin.</span>}
+    </div>
+    {!list ? <Loading /> : !list.length ? (date
+      ? <Empty title="Oturum bulunamadı">{trDate(date)} tarihinde oturum yok.</Empty>
+      : <Empty title="Oturum yok">PMS listesini yükleyerek oturum başlatın.</Empty>) : (
+      <table className="rtable"><thead><tr><th>Tarih</th><th>Başlatan</th><th>Oluşturulma</th><th>Durum</th><th /></tr></thead><tbody>
+        {list.map(s => (<tr key={s.id}><td className="lead">{trDate(s.kontrol_tarihi)}</td><td data-label="Başlatan">{c.names[s.created_by] || '—'}</td><td data-label="Oluşturulma">{fmtDT(s.created_at)}</td>
+          <td data-label="Durum"><span className={`badge ${BADGE[s.status] || ''}`}>{DURUM[s.status]}</span></td>
           <td className="act"><button type="button" className="btn sm" onClick={() => onOpen(s.id)}>{s.status === 'acik' || s.status === 'geri' ? 'Devam et' : 'Görüntüle'}</button></td></tr>))}
       </tbody></table>)}
   </>);
