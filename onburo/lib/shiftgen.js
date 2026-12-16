@@ -97,6 +97,8 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
       }
     }
     // Minimumdan artan personel
+    // Rezidans'ta fazla personel her zaman D vardiyasında
+    for (const s of list.filter(x => !grid[x.id][d] && teamOf(x, cfg) === 'Rezidans')) set(s, 'D');
     for (const s of list.filter(x => !grid[x.id][d])) {
       const order = [fixedOf(s), first(prev(s)), usual(s), 'A', 'B'].filter(c => ['A', 'B', 'C'].includes(c));
       const code = order.find(c => !clash(s, c) && !(cfg.restRule && badRest(prev(s), c)) && (c !== 'C' || fixedOf(s) === 'C')) || 'B';

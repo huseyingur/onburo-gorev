@@ -116,6 +116,7 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
     </p>
     {warnings.length > 0 && <details open><summary>{warnings.length} uyarı</summary><ul>{warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></details>}
     {grid && <>
+      <h3 id="taslak-duzenle">Taslak plan · değiştirmek için hücreye tıklayın</h3>
       <p>{[['OFF', 'OFF'], ['izin', 'İzin'], ['A', 'A Blok'], ['B', 'B Blok'], ['C', 'C Blok']].map(([k, l]) => <span key={k} style={{ background: tint(COLORS[k]), border: '1px solid var(--line2)', borderRadius: 6, padding: '2px 10px', marginRight: 6, display: 'inline-block' }}>{l}</span>)}</p>
       <div style={{ overflowX: 'auto' }}><table><thead><tr><th style={sticky}>Personel</th>{days.map((x, i) => <th key={x}>{DAYS[i]} {x.slice(8)}</th>)}</tr></thead>
         <tbody>{TEAMS.map(team => {
@@ -146,7 +147,7 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
           </Fragment>;
         })}</tbody></table></div>
       <p>
-        <button type="button" className="btn" onClick={() => { setGrid(preview); setDirty(true); setPreview(null); }}>Onayla</button>{' '}
+        <button type="button" className="btn" onClick={() => { setGrid(preview); setDirty(true); setPreview(null); toast('Taslak aşağıdaki tabloya aktarıldı. Hücrelerden düzenleyebilirsiniz.'); setTimeout(() => document.getElementById('taslak-duzenle')?.scrollIntoView({ behavior: 'smooth' }), 150); }}>Onayla</button>{' '}
         <button type="button" className="btn ghost" onClick={() => setPreview(null)}>Vazgeç</button>
       </p>
     </Modal>}
