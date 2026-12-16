@@ -10,14 +10,16 @@ const CODES = ['', 'A', 'B', 'C', 'D', 'E', 'F', 'M', 'D-B', 'B-M', 'OFF', 'Y.I'
 const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const BLOCKS = [['', 'Blok seç'], ['A', 'A Blok'], ['B', 'B Blok'], ['C', 'C Blok']];
 const COLORS = { OFF: 'rgba(220,38,38,.28)', izin: 'rgba(245,158,11,.30)', A: '#1E3A8A', B: '#F59E0B', C: '#0F766E' };
+const SHIFT = { A: ['#BFDBFE', '#1E3A8A'], B: ['#FDBA74', '#7C2D12'], C: ['#475569', '#fff'], E: ['#BBF7D0', '#14532D'] };
 const FG = { A: '#fff', B: '#1a1a1a', C: '#fff' };
-const fgOf = (cell, rez) => (rez && /^[A-FM](-[A-FM])?$/.test(cell?.v || '') ? FG[cell.block] : undefined);
+const fgOf = (cell, rez) => (/^[A-FM](-[A-FM])?$/.test(cell?.v || '') ? (rez ? FG[cell.block] : SHIFT[cell.v[0]]?.[1]) : undefined);
 const tint = c => (c ? `linear-gradient(${c}, ${c}), var(--surface)` : 'var(--surface)');
 const colorOf = (cell, rez) => {
   const v = cell?.v;
+  if (!v) return null;
   if (v === 'OFF') return COLORS.OFF;
   if (v && !/^[A-FM](-[A-FM])?$/.test(v)) return COLORS.izin;
-  return rez && v ? COLORS[cell.block] : null;
+  return rez ? COLORS[cell.block] || null : SHIFT[v[0]]?.[0] || null;
 };
 const label = c => c || '-';
 const mini = { padding: '3px 6px', textAlign: 'center', verticalAlign: 'middle' };
@@ -119,7 +121,7 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
     {warnings.length > 0 && <details open><summary>{warnings.length} uyarı</summary><ul>{warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></details>}
     {grid && <>
       <h3 id="taslak-duzenle">Taslak plan · değiştirmek için hücreye tıklayın</h3>
-      <p>{[['OFF', 'OFF'], ['izin', 'İzin'], ['A', 'A Blok'], ['B', 'B Blok'], ['C', 'C Blok']].map(([k, l]) => <span key={k} style={{ background: tint(COLORS[k]), color: FG[k], border: '1px solid var(--line2)', borderRadius: 6, padding: '2px 10px', marginRight: 6, display: 'inline-block' }}>{l}</span>)}</p>
+      <p>{[['OFF', COLORS.OFF], ['İzin', COLORS.izin], ['Rezidans A Blok', COLORS.A, FG.A], ['Rezidans B Blok', COLORS.B, FG.B], ['Rezidans C Blok', COLORS.C, FG.C], ['A vardiya', ...SHIFT.A], ['B vardiya', ...SHIFT.B], ['C gece', ...SHIFT.C], ['E', ...SHIFT.E]].map(([l, bg, fg]) => <span key={l} style={{ background: tint(bg), color: fg, border: '1px solid var(--line2)', borderRadius: 6, padding: '2px 10px', margin: '0 6px 6px 0', display: 'inline-block' }}>{l}</span>)}</p>
       <div style={{ overflowX: 'auto' }}><table><thead><tr><th style={sticky}>Personel</th>{days.map((x, i) => <th key={x}>{DAYS[i]} {x.slice(8)}</th>)}</tr></thead>
         <tbody>{TEAMS.map(team => {
           const members = d.staff.filter(s => grid[s.id] && teamOf(s, cfg) === team);
