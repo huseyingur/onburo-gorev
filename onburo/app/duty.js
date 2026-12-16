@@ -26,6 +26,9 @@ export async function notifyDuty(l, meId) {
 
 export const DUTY_GROUPS = ['receptionist', 'santralist', 'supervisor'];
 
+// Ad(lar) üst satırda, soyadı alt satırda
+const nameLines = full => { const p = full.trim().split(/\s+/); return p.length > 1 ? [p.slice(0, -1).join(' '), p[p.length - 1]] : p; };
+
 export function DutyCard({ c, date = opDayStr(), shift, editable }) {
   const sh = shift || (date === opDayStr() ? nowShift() : 'A');
   const show = c.isMgr || DUTY_GROUPS.includes(c.me.user_group);
@@ -100,7 +103,7 @@ export function DutyCard({ c, date = opDayStr(), shift, editable }) {
             <li key={ch.id} className={mine ? 'is-mine' : undefined}>
               <span className="duty-name"><b>{ch.name}</b><span className="meta">{KINDS[ch.kind]}{c.isMgr && ` · ağırlık ${ch.weight}`}</span></span>
               {owner
-                ? <span className="duty-who">{who(owner)}{mine && <span className="badge is-info">Sizde</span>}</span>
+                ? <span className="duty-who">{nameLines(who(owner)).map(n => <span key={n}>{n}</span>)}{mine && <span className="badge is-info">Sizde</span>}</span>
                 : <span className="badge is-urgent">Sorumlusu yok</span>}
               {canAssign && (
                 <select className="auto" aria-label={`${ch.name} sorumlusunu değiştir`} value="" onChange={e => assign(ch, e.target.value === 'auto' ? null : e.target.value)}>
