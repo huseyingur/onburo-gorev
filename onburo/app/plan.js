@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase';
 import { todayStr, addDays, monday, fmtD, zonedIso } from '../lib/util';
 import { readWorkbook, parseWorkbook, rangeText, fmtClock, slotOf } from '../lib/shiftplan';
 import { useLeaves, LeaveTab, covers } from './leave';
+import { ShiftGen } from './shiftgen';
 import { Modal, Segmented, Field, Msg, Loading, LoadError, Empty, toast, ask, errText, useModalClean } from './ui';
 
 const DAY = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
@@ -88,11 +89,13 @@ export function PlanScreen({ c, Head }) {
     <Head page="plan" sub="Haftalık çalışma planı">
       {c.isMgr && <button type="button" className="btn ghost" onClick={() => setDlg('auto')}>Otomatik atama</button>}
       {c.isMgr && <button type="button" className="btn ghost" onClick={() => setDlg('staff')}>Personel</button>}
+      {c.isMgr && <button type="button" className="btn ghost" onClick={() => setDlg('gen')}>Otomatik plan</button>}
       {c.isMgr && <button type="button" className="btn ghost" onClick={() => setDlg('import')}>Excel yükle</button>}
       {tab === 'leave'
         ? <button type="button" className="btn ghost" onClick={() => setTab('today')}>‹ Plana dön</button>
         : <button type="button" className="btn" onClick={() => setTab('leave')}>{c.isAdmin ? `İzin talepleri${waiting ? ` (${waiting})` : ''}` : '+ İzin talebi'}</button>}
     </Head>
+    {dlg === 'gen' && c.isMgr && <ShiftGen ws={ws} onClose={() => setDlg(null)} onPublished={w => { setDlg(null); setDate(w); c.bump(); }} />}
 
     <div className="toolbar">
       <Segmented label="Görünüm" value={tab} onChange={setTab} options={[['today', 'Gün'], ['mine', 'Planım'], ['week', 'Hafta']]} />

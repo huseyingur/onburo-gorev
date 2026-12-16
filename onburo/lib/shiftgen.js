@@ -1,0 +1,138 @@
+// Kural tabanlı haftalık vardiya üretici (saf fonksiyonlar)
+import { addDays } from './util';
+
+export const TEAMS = ['Resepsiyon', 'Santral', 'Bell', 'Buggy', 'Rezidans'];
+export const DEFAULTS = {
+  restRule: true, maxDays: 6, busyAt: 150, busyExtra: 1, nightCAt: 300, people: {},
+  min: { 'Resepsiyon||A': 2, 'Resepsiyon||B': 2, 'Resepsiyon||C': 1, 'Santral||A': 1, 'Santral||B': 1,
+    'Bell||A': 2, 'Bell||B': 2, 'Bell||C': 1, 'Buggy||A': 1, 'Buggy||B': 1,
+    'Rezidans|A|A': 1, 'Rezidans|A|B': 1, 'Rezidans|A|C': 1, 'Rezidans|B|A': 1, 'Rezidans|B|B': 1,
+    'Rezidans|B|C': 1, 'Rezidans|C|A': 1, 'Rezidans|C|B': 1, 'Rezidans|C|C': 0 }
+};
+
+const T = s => (s.title || '').toLocaleUpperCase('tr');
+export const teamOf = (s, cfg) => cfg.people[s.id]?.team ||
+  (T(s).includes('BUGGY') ? 'Buggy' : T(s).includes('SANTRAL') ? 'Santral' :
+    s.department === 'Rezidans' ? 'Rezidans' : /BELL|INCHARGE/.test(T(s)) ? 'Bell' : 'Resepsiyon');
+const isFom = s => T(s) === 'FOM';
+const isSup = s => T(s).includes('SUPERVISOR');
+const isLead = s => T(s).includes('SHIFT LEADER');
+
+const first = v => v?.split('-')[0];
+const last = v => v?.split('-').pop();
+const works = v => v && /^[A-FM](-[A-FM])?$/.test(v);
+export const badRest = (prev, next) =>
+  (last(prev) === 'B' && ['A', 'E'].includes(first(next))) || (last(prev) === 'C' && first(next) === 'B');
+
+export function needs(cfg, stat) {
+  const need = { ...cfg.min };
+  if (!stat) return need;
+  if (stat.moves >= cfg.busyAt) for (const k of ['Resepsiyon||A', 'Resepsiyon||B', 'Bell||A', 'Bell||B']) need[k] = (need[k] || 0) + cfg.busyExtra;
+  if (stat.occupied >= cfg.nightCAt) need['Rezidans|C|C'] = Math.max(1, need['Rezidans|C|C'] || 0);
+  return need;
+}
+
+/* history: { staffId: { tarih: kod } }, leave: { staffId: { tarih: izinKodu } } */
+export function generate({ ws, staff, cfg, history, leave, stats }) {
+  const days = [...Array(7)].map((_, i) => addDays(ws, i));
+  const grid = {}, offCount = {};
+  const list = staff.filter(s => s.active);
+  const past = (id, code) => Object.values(history[id] || {}).filter(v => first(v) === code).length;
+
+  // 1) İzinler ve haftalık OFF
+  for (const s of list) {
+    const g = grid[s.id] = {}, p = cfg.people[s.id] || {}, team = teamOf(s, cfg);
+    days.forEach(d => { if (leave[s.id]?.[d]) g[d] = { v: leave[s.id][d] }; });
+    if (days.some(d => g[d]?.v === 'OFF')) continue;
+    let run = 0;
+    for (let i = 1; i <= 7 && works(history[s.id]?.[addDays(ws, -i)]); i++) run++;
+    const limit = Math.max(0, cfg.maxDays - run);
+    const free = days.filter(d => !g[d]);
+    if (!free.length) continue;
+    const cost = d => (offCount[team + d] || 0) * 10 + (stats[d]?.moves || 0) / 100 + (days.indexOf(d) > limit ? 100 : 0);
+    const pref = p.off !== undefined && p.off !== '' ? days[+p.off] : null;
+    const off = free.includes(pref) ? pref : [...free].sort((a, b) => cost(a) - cost(b))[0];
+    g[off] = { v: 'OFF' };
+    offCount[team + off] = (offCount[team + off] || 0) + 1;
+  }
+
+  // 2) Bell gece sırası: en az C çalışmış kişi bu haftayı alır
+  const night = list.filter(s => teamOf(s, cfg) === 'Bell' && !cfg.people[s.id]?.fixed)
+    .sort((a, b) => past(a.id, 'C') - past(b.id, 'C'))[0];
+
+  // 3) Gün gün vardiya dağıtımı
+  days.forEach(d => {
+    const need = needs(cfg, stats[d]);
+    const prev = s => grid[s.id][addDays(d, -1)]?.v ?? history[s.id]?.[addDays(d, -1)];
+    const fom = list.find(isFom), sup = list.find(isSup);
+    const set = (s, v, block) => { grid[s.id][d] = block ? { v, block } : { v }; };
+    if (fom && !grid[fom.id][d]) set(fom, 'E');
+    else if (fom && sup && !grid[sup.id][d]) set(sup, 'E');
+    const clash = (s, code) => (isSup(s) && code === 'C') || ((isSup(s) || isLead(s)) &&
+      list.some(o => o !== s && (isSup(o) || isLead(o)) && grid[o.id][d]?.v === code));
+    const fixedOf = s => cfg.people[s.id]?.fixed || (s === night ? 'C' : '');
+    const usual = s => ['A', 'B', 'C'].sort((a, b) => past(s.id, b) - past(s.id, a))[0];
+
+    // Santralist izinli/OFF ise çalışan tek kişi D vardiyasında
+    const santral = list.filter(s => teamOf(s, cfg) === 'Santral');
+    const here = santral.filter(s => !grid[s.id][d]);
+    if (santral.length > 1 && here.length === 1) set(here[0], 'D');
+
+    // Sabit E olanlar doğrudan E vardiyasına
+    for (const s of list) if (cfg.people[s.id]?.fixed === 'E' && !grid[s.id][d])
+      set(s, 'E', teamOf(s, cfg) === 'Rezidans' ? cfg.people[s.id]?.block || 'A' : undefined);
+
+    const slots = Object.entries(need).sort((a, b) => 'CBA'.indexOf(a[0].slice(-1)) - 'CBA'.indexOf(b[0].slice(-1)));
+    for (const [key, n] of slots) {
+      const [team, block, code] = key.split('|');
+      if (team === 'Santral' && santral.some(s => grid[s.id][d]?.v === 'D')) continue;
+      for (let i = 0; i < n; i++) {
+        const score = s => (cfg.people[s.id]?.fixed === code ? 100 : 0) + (s === night && code === 'C' ? 80 : 0) +
+          (first(prev(s)) === code ? 20 : 0) + (usual(s) === code ? 10 : 0) +
+          (block && cfg.people[s.id]?.block === block ? 15 : 0) - past(s.id, code) * (code === 'C' && team === 'Bell' ? 2 : 0);
+        const pick = list.filter(s => !grid[s.id][d] && teamOf(s, cfg) === team && !clash(s, code) &&
+          (!cfg.people[s.id]?.fixed || cfg.people[s.id].fixed === code) && !(cfg.restRule && badRest(prev(s), code)))
+          .sort((a, b) => score(b) - score(a))[0];
+        if (pick) set(pick, code, block);
+      }
+    }
+    // Minimumdan artan personel
+    for (const s of list.filter(x => !grid[x.id][d])) {
+      const order = [fixedOf(s), first(prev(s)), usual(s), 'A', 'B'].filter(c => ['A', 'B', 'C'].includes(c));
+      const code = order.find(c => !clash(s, c) && !(cfg.restRule && badRest(prev(s), c)) && (c !== 'C' || fixedOf(s) === 'C')) || 'B';
+      set(s, code, teamOf(s, cfg) === 'Rezidans' ? cfg.people[s.id]?.block || 'A' : undefined);
+    }
+  });
+  return grid;
+}
+
+export function check({ ws, staff, cfg, grid, history, pending, stats }) {
+  const out = [];
+  const list = staff.filter(s => grid[s.id]);
+  [...Array(7)].forEach((_, i) => {
+    const d = addDays(ws, i), day = d.slice(8) + '.' + d.slice(5, 7);
+    for (const [key, n] of Object.entries(needs(cfg, stats[d]))) {
+      const [team, block, code] = key.split('|');
+      const have = list.filter(s => { const c = grid[s.id][d]; return teamOf(s, cfg) === team && (!block || c?.block === block) && c?.v.split('-').includes(code); }).length;
+      if (team === 'Santral' && list.some(s => teamOf(s, cfg) === team && grid[s.id][d]?.v === 'D')) continue;
+      if (have < n) out.push(`${day}: ${team}${block ? ' ' + block + ' blok' : ''} ${code} vardiyasında ${n - have} kişi eksik`);
+    }
+    const heads = list.filter(s => isSup(s) || isLead(s)).map(s => grid[s.id][d]?.v).filter(works);
+    if (new Set(heads).size < heads.length) out.push(`${day}: Supervisor ve Shift Leader aynı vardiyada`);
+    for (const s of list) {
+      const v = grid[s.id][d]?.v;
+      if (isSup(s) && v?.split('-').includes('C')) out.push(`${day}: ${s.full_name} supervisor gece vardiyasında olamaz`);
+      if (badRest(grid[s.id][addDays(d, -1)]?.v ?? history[s.id]?.[addDays(d, -1)], v)) out.push(`${day}: ${s.full_name} kısa dinlenme`);
+      if (pending[s.id]?.[d]) out.push(`${day}: ${s.full_name} için bekleyen izin talebi (${pending[s.id][d]})`);
+    }
+  });
+  for (const s of list) {
+    let run = 0;
+    for (let i = -7; i < 7; i++) {
+      const d = addDays(ws, i);
+      run = works(i < 0 ? history[s.id]?.[d] : grid[s.id][d]?.v) ? run + 1 : 0;
+      if (i >= 0 && run === cfg.maxDays + 1) out.push(`${s.full_name}: ${cfg.maxDays} günden fazla kesintisiz çalışma`);
+    }
+  }
+  return out;
+}

@@ -321,6 +321,7 @@ td.is-late{color:var(--late);font-weight:700}
 .modal{position:fixed;inset:0;background:rgba(10,18,34,.55);display:flex;align-items:flex-start;justify-content:center;padding:5vh var(--s3);overflow:auto;z-index:20}
 .dialog{background:var(--surface);border:1px solid var(--line);border-radius:14px;width:100%;max-width:640px;box-shadow:var(--shadow-lg)}
 .dialog-sm{max-width:420px}
+.dialog-wide{max-width:1000px}
 .dialog:focus{outline:0}
 .dialog-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--s3);padding:var(--s4) var(--s4) var(--s3) var(--s5);border-bottom:1px solid var(--line);position:sticky;top:-5vh;background:var(--surface);border-radius:14px 14px 0 0;z-index:2}
 .dialog-head h2{margin:0}
