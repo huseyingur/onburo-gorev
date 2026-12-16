@@ -1,4 +1,4 @@
-# Önbüro Görevler — Project Brief & Codebase Analysis
+# Önbüro Görevler — Project Brief & Codebase Analysis 
 
 - **Repo:** https://github.com/huseyingur/onburo-gorev (MIT license; moved from `hgfom2/onburo-gorev`)
 - **Live:** https://onburo-gorev.vercel.app
