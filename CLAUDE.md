@@ -36,6 +36,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `app/taskform.js` | TaskForm, CancelForm, NotesPanel, PresetForm |
 | `app/report.js` · `manage.js` · `users.js` | Report · Manage · Users |
 | `app/bulkusers.js`, `lib/bulkusers.js` | bulk user add (paste from Excel) |
+| `app/duty.js` | channel duty card on Görevlerim / Vardiya Görevleri, channel editor, take-over notification |
 | `app/court.js` | Kort Rezervasyon (padel / tennis); self-contained, own theme, double quotes |
 | `app/shell.js` | `PAGES` map (add new pages here), sidebar / bottom bar, hash routing |
 | `app/ui.js` | `Icon`, `Modal`, `ask()`, `toast()`, `Menu`, `Field`, `DateInput`, `TimeInput`, `Segmented`, `SearchBox`, `Loading`, `LoadError`, `Empty`, `Msg`, `errText` |

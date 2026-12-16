@@ -13,6 +13,7 @@ import { SetupScreen } from './setup';
 import { OpsScreen } from './ops';
 import { useAnnouncements, AnnouncementsScreen, UrgentPopup } from './announce';
 import { NotifyPrompt, notifyAssigned } from './notify';
+import { notifyDuty } from './duty';
 import { SettingsScreen } from './settings';
 import { useAccountPrefs, useAutoLogout } from '../lib/prefs';
 import { CashForm } from './checklist';
@@ -96,6 +97,9 @@ function Main() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'duty_managers' }, kick)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'hotel_events' }, kick)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'hotel_vip_rules' }, kick)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'duty_channels' }, kick)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'duty_assignments' }, kick)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'duty_log' }, p => { notifyDuty(p.new, session.user.id); kick(); })
       .subscribe();
     const onVis = () => { if (document.visibilityState === 'visible') kick(); };
     document.addEventListener('visibilitychange', onVis);

@@ -8,6 +8,7 @@ import { Icon, Field, Segmented, SearchBox, Msg, Empty, toast, errText, DateInpu
 import { SHIFTS, lower, byDue } from './common';
 import { fetchAll, Loaded, useTaskScreen, PageHead } from './data';
 import { Task, Sections, ShiftGroups } from './task';
+import { DutyCard } from './duty';
 
 /* ---------- Ekranlar ---------- */
 /* Geniş ekranda yan sütun açık, dar ekranda kapalı başlar */
@@ -65,6 +66,7 @@ export function Mine({ c: base }) {
         <a className="btn sm push" href="#bilgi">Duyuru Merkezi'ne git</a>
       </div>
     )}
+    <DutyCard c={base} />
     <div className="split">
       <div className="split-main">
         {(late > 0 || soon > 0) && <div className="notice is-warn">{late > 0 && <b>{late} görev gecikti</b>}{late > 0 && soon > 0 && ' · '}{soon > 0 && <span>{soon} görev 2 saat içinde bitiyor</span>}</div>}
@@ -122,6 +124,7 @@ export function ShiftView({ c: base }) {
       <SearchBox value={find} onChange={setFind} label="Görev veya kişi ara" />
       <Segmented label="Durum" value={status} onChange={setStatus} options={[['', 'Hepsi'], ['open', 'Açık'], ['closed', 'Kapalı']]} />
     </div>
+    <DutyCard c={base} date={date} shift={shift} />
     <div className="split">
       <div className="split-main">
     <Loaded s={s}>
