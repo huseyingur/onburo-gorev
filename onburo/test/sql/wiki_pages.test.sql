@@ -1,5 +1,5 @@
 -- wiki_pages / wiki_drafts / wiki_page_versions / wiki_publish yetki ve davranış denemeleri.
--- run.sh bu dosyayı `begin; … rollback;` içinde çalıştırır. Denetim satırı denemeleri wiki_pages_audit.test.sql'dedir (Görev 3).
+-- run.sh bu dosyayı `begin; … rollback;` içinde çalıştırır. Denetim satırı denemeleri wiki_audit.test.sql'dedir (Görev 3).
 select tests.reset();
 
 -- Tohum (süper kullanıcı olarak): yayında iki sayfa, arşivde bir sayfa, acil kategorisinde sort_order 3'te bir sayfa

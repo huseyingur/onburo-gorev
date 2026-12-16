@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Bilgi Merkezi SQL testleri: geçici bir yerel PostgreSQL 16 kümesi kurar, stub.sql → migration → testleri çalıştırır,
 # kümeyi her durumda siler. CANLI VERİTABANINA BAĞLANMAZ (yalnızca unix soket, ağ dinlemez).
-# Kullanım (onburo/ içinde): bash test/sql/run.sh
+# Kullanım (onburo/ içinde): bash test/sql/run.sh   (tek dosya için: WIKI_TEST_FILTER=wiki_feedback bash test/sql/run.sh)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -52,7 +52,7 @@ node "$HERE/gen_block_cases.mjs" > "$WORK/blocks.sql"
 run_sql "wiki-blocks.json örnekleri" "$WORK/blocks.sql"
 
 # Her test dosyası kendi işleminde çalışır ve geri alınır; dosyalar birbirinin verisini görmez
-for f in "$HERE"/*.test.sql; do
+for f in "$HERE"/${WIKI_TEST_FILTER:-*}.test.sql; do
   [ -e "$f" ] || continue
   echo "# $(basename "$f")" | tee -a "$LOG"
   { echo "begin;"; cat "$f"; echo "rollback;"; } | psqlq 2>&1 | sed "/^$/d" | tee -a "$LOG"

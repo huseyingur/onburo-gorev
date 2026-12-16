@@ -179,4 +179,76 @@ end $$;
 revoke execute on function public.wiki_publish(uuid, timestamptz) from public, anon;
 grant execute on function public.wiki_publish(uuid, timestamptz) to authenticated, service_role;
 
+-- Bildirimler: "Bu bilgi yanlış / anlamadım". Personel ekler ama okuyamaz; yalnızca Yönetici ve Manager okur ve çözer.
+-- created_by tarayıcıdan yazılamaz (sütun yetkisi yok), varsayılan auth.uid().
+create table public.wiki_feedback (
+  id uuid primary key default gen_random_uuid(),
+  page_id uuid not null references public.wiki_pages(id) on delete cascade,
+  kind text not null check (kind in ('yanlis', 'anlamadim')),
+  note text not null default '' check (char_length(note) <= 1000),
+  created_by uuid not null default auth.uid() references public.profiles(id),
+  created_at timestamptz not null default now(),
+  resolved_at timestamptz,
+  resolved_by uuid references public.profiles(id)
+);
+create index wiki_feedback_page_idx on public.wiki_feedback (page_id);
+create index wiki_feedback_open_idx on public.wiki_feedback (created_at desc) where resolved_at is null;
+
+-- Çözüldü damgası veritabanından gelir: tarayıcı yalnızca boş / dolu arasında geçiş yapar, zamanı ve kişiyi yazamaz.
+create function public.wiki_feedback_stamp() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.resolved_at is null then
+    new.resolved_by := null;
+  elsif old.resolved_at is not null then
+    new.resolved_at := old.resolved_at;
+    new.resolved_by := old.resolved_by;
+  else
+    new.resolved_at := now();
+    new.resolved_by := auth.uid();
+  end if;
+  return new;
+end $$;
+revoke execute on function public.wiki_feedback_stamp() from public, anon, authenticated;
+create trigger wiki_feedback_stamp before update on public.wiki_feedback
+  for each row execute function public.wiki_feedback_stamp();
+
+alter table public.wiki_feedback enable row level security;
+revoke all on public.wiki_feedback from public, anon, authenticated;
+grant select on public.wiki_feedback to authenticated;
+grant insert (page_id, kind, note) on public.wiki_feedback to authenticated;
+grant update (resolved_at) on public.wiki_feedback to authenticated;
+grant all on public.wiki_feedback to service_role;
+create policy wiki_feedback_add on public.wiki_feedback for insert to authenticated
+  with check (my_role() is not null and created_by = auth.uid()
+    and exists (select 1 from public.wiki_pages p where p.id = page_id and p.archived_at is null));
+create policy wiki_feedback_read on public.wiki_feedback for select to authenticated using (wiki_is_editor());
+create policy wiki_feedback_upd on public.wiki_feedback for update to authenticated
+  using (wiki_is_editor()) with check (wiki_is_editor());
+
+-- Fotoğraf deposu: özel, en çok 2 MB, yalnızca JPEG (tarayıcı yüklemeden önce sıkıştırır: lib/image.js).
+-- Her politika bucket_id'yi açıkça süzer; başka depoları etkilemez.
+-- Personel yalnızca arşivlenmemiş bir sayfada kullanılan fotoğrafı okur (yalnız taslakta olan görünmez); yazma ve silme yalnız Yönetici + Manager.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('wiki-foto', 'wiki-foto', false, 2097152, array['image/jpeg'])
+on conflict (id) do nothing;
+
+create policy "wiki_foto_read" on storage.objects for select to authenticated
+  using (bucket_id = 'wiki-foto' and public.my_role() is not null and (
+    public.wiki_is_editor()
+    or exists (
+      select 1 from public.wiki_pages p
+      where p.archived_at is null
+        and p.blocks @> jsonb_build_array(jsonb_build_object('type', 'image', 'path', objects.name))
+    )
+  ));
+create policy "wiki_foto_insert" on storage.objects for insert to authenticated
+  with check (bucket_id = 'wiki-foto' and public.wiki_is_editor());
+create policy "wiki_foto_delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'wiki-foto' and public.wiki_is_editor());
+
+-- Denetim: yalnızca wiki_pages (içerik değişince eski ve yeni içerik [eski, yeni] olarak kalır).
+-- Taslak, bildirim ve sürüm tablolarına denetim tetikleyicisi bilerek konmadı.
+create trigger audit_wiki_pages after insert or update or delete on public.wiki_pages
+  for each row execute function audit_row();
+
 commit;
