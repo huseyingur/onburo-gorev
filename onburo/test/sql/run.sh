@@ -42,7 +42,7 @@ LOG="$WORK/out.log"
 : > "$LOG"
 run_sql() { # run_sql <başlık> <dosya>
   echo "# $1" | tee -a "$LOG"
-  psqlq -f "$2" 2>&1 | tee -a "$LOG"
+  psqlq -f "$2" 2>&1 | sed "/^$/d" | tee -a "$LOG"
 }
 
 run_sql "stub.sql" "$HERE/stub.sql"
@@ -55,7 +55,7 @@ run_sql "wiki-blocks.json örnekleri" "$WORK/blocks.sql"
 for f in "$HERE"/*.test.sql; do
   [ -e "$f" ] || continue
   echo "# $(basename "$f")" | tee -a "$LOG"
-  { echo "begin;"; cat "$f"; echo "rollback;"; } | psqlq 2>&1 | tee -a "$LOG"
+  { echo "begin;"; cat "$f"; echo "rollback;"; } | psqlq 2>&1 | sed "/^$/d" | tee -a "$LOG"
 done
 
 echo "TÜM SQL TESTLERİ GEÇTİ: $(grep -c '^ok - ' "$LOG") deneme"
