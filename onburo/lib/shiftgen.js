@@ -121,13 +121,26 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
       if (!pick) break;
       set(pick, code);
     }
-    // Rezidans'ta fazla personel her zaman D vardiyasında
-    for (const s of list.filter(x => !grid[x.id][d] && teamOf(x, cfg) === 'Rezidans')) set(s, hardRest(prev(s), 'D') ? 'B' : 'D', hardRest(prev(s), 'D') ? cfg.people[s.id]?.block || 'A' : undefined);
+    // Rezidans ve Buggy'de fazla personel her zaman D vardiyasında (C'den sonra D olamaz, o zaman B)
+    for (const s of list.filter(x => !grid[x.id][d] && ['Rezidans', 'Buggy'].includes(teamOf(x, cfg)))) {
+      const bad = hardRest(prev(s), 'D');
+      set(s, bad ? 'B' : 'D', bad && teamOf(s, cfg) === 'Rezidans' ? cfg.people[s.id]?.block || 'A' : undefined);
+    }
     for (const s of list.filter(x => !grid[x.id][d])) {
       const order = [fixedOf(s), first(prev(s)), usual(s), 'A', 'B'].filter(c => ['A', 'B', 'C'].includes(c));
       const okC = c => !clash(s, c) && !hardRest(prev(s), c) && (c !== 'C' || fixedOf(s) === 'C');
       const code = order.find(c => okC(c) && !(cfg.restRule && badRest(prev(s), c))) || order.find(okC) || 'B';
       set(s, code, teamOf(s, cfg) === 'Rezidans' ? cfg.people[s.id]?.block || 'A' : undefined);
+    }
+    // Gün sonu: akşam sabahtan fazlaysa fazla kişiyi sabaha, olmazsa D'ye kaydır
+    for (const team of ['Resepsiyon', 'Bell']) for (let g = 0; g < 5 && cnt(team, 'A') < cnt(team, 'B'); g++) {
+      const movers = list.filter(s => teamOf(s, cfg) === team && grid[s.id][d]?.v === 'B' && !cfg.people[s.id]?.fixed)
+        .sort((a, b) => (first(prev(b)) === 'A') - (first(prev(a)) === 'A'));
+      const toA = movers.find(s => !clash(s, 'A') && !hardRest(prev(s), 'A'));
+      if (toA) { set(toA, 'A'); continue; }
+      const toD = cnt(team, 'B') > (cfg.min[team + '||B'] || 2) && movers.find(s => !clash(s, 'D') && !hardRest(prev(s), 'D'));
+      if (!toD) break;
+      set(toD, 'D');
     }
   });
   return grid;
