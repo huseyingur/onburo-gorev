@@ -24,9 +24,11 @@ export async function notifyDuty(l, meId) {
   sysNotify(`${ch.data?.name || 'Kanal'} sizden alındı`, body, `duty-${l.id}`, 'shift');
 }
 
+export const DUTY_GROUPS = ['receptionist', 'santralist', 'supervisor'];
+
 export function DutyCard({ c, date = opDayStr(), shift, editable }) {
   const sh = shift || (date === opDayStr() ? nowShift() : 'A');
-  const show = c.isMgr || c.me.user_group === 'receptionist';
+  const show = c.isMgr || DUTY_GROUPS.includes(c.me.user_group);
   const [manage, setManage] = useState(false);
   const s = useLoad(async () => {
     if (!show) return null;
@@ -63,7 +65,7 @@ export function DutyCard({ c, date = opDayStr(), shift, editable }) {
   // Kendi kanallarım en üstte; her iki grupta da ağır olan önce
   const mineFirst = x => (by[x.id]?.user_id === c.me.id ? 0 : 1);
   active.sort((a, b) => mineFirst(a) - mineFirst(b)); // sıralama kararlı: ağırlık sırası korunur
-  const canClaim = !c.preview && c.me.user_group === 'receptionist' && !ended(date, sh);
+  const canClaim = !c.preview && DUTY_GROUPS.includes(c.me.user_group) && !ended(date, sh);
   const who = id => (id ? c.names[id] || '—' : 'sorumlusu yok');
   const empty = active.filter(x => !by[x.id]?.user_id).length;
 

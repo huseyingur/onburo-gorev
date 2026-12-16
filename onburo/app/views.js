@@ -8,7 +8,7 @@ import { Icon, Segmented, SearchBox, Empty, DateInput } from './ui';
 import { SHIFTS, lower, byDue } from './common';
 import { fetchAll, Loaded, useTaskScreen, PageHead } from './data';
 import { Task, Sections, ShiftGroups } from './task';
-import { DutyCard } from './duty';
+import { DutyCard, DUTY_GROUPS } from './duty';
 import { DaySummary, QuickTask } from './home';
 
 /* ---------- Ekranlar ---------- */
@@ -58,7 +58,7 @@ export function Mine({ c: base }) {
   const soon = open.filter(t => new Date(t.due_at) >= now && new Date(t.due_at) < new Date(now.getTime() + 2 * 3600e3)).length;
   const openCount = tasks.filter(t => t.status === 'open').length;
   const [adding, setAdding] = useState(false);
-  const duty = me.user_group === 'receptionist' || base.isMgr;
+  const duty = DUTY_GROUPS.includes(me.user_group) || base.isMgr;
   return (<>
     <PageHead page="mine" sub={s.ok ? (openCount ? `${openCount} açık göreviniz var` : 'Açık göreviniz yok') : undefined}>
       {!base.preview && <button type="button" className="btn" onClick={() => setAdding(true)}><Icon name="manage" size={16} />Görev ekle</button>}

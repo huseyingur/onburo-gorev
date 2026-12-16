@@ -518,12 +518,19 @@ select option{background:var(--surface);color:var(--ink)}
 .duty-log summary{cursor:pointer;font-size:var(--fs-sm)}
 
 /* Ana sayfa: telefonda görevler, sorumlular, notlar, özet; geniş ekranda üç sütun + altta notlar */
-.home{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"tasks" "duty" "notes" "sum";gap:var(--s3) var(--s5);align-items:start}
+.home{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"tasks" "duty" "notes" "sum";gap:var(--s3) var(--s4);align-items:start}
 .home.no-duty{grid-template-areas:"tasks" "notes" "sum"}
 .home-sum{grid-area:sum}.home-tasks{grid-area:tasks}.home-duty{grid-area:duty}.home-notes{grid-area:notes}
 .home-sum dl div{display:flex;justify-content:space-between;gap:var(--s3);padding:var(--s2) 0;border-top:1px solid var(--line)}
 .home-sum dd{margin:0;font-weight:600;text-align:right}
-@media (min-width:1200px){
-  .home{grid-template-columns:240px minmax(0,1fr) 300px;grid-template-areas:"sum tasks duty" "notes notes notes"}
-  .home.no-duty{grid-template-columns:240px minmax(0,1fr);grid-template-areas:"sum tasks" "notes notes"}
+@media (min-width:900px){
+  .home{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"tasks tasks" "notes duty" "sum sum"}
+  .home.no-duty{grid-template-areas:"tasks tasks" "notes sum"}
 }
+@media (min-width:1400px){
+  .shell>main:has(.home){max-width:calc(var(--side-w) + 1440px)}
+  .home{grid-template-columns:210px minmax(0,1fr) 270px 270px;grid-template-areas:"sum tasks notes duty"}
+  .home.no-duty{grid-template-columns:210px minmax(0,1fr) 270px;grid-template-areas:"sum tasks notes"}
+}
+/* İletişim sorumluları sayfasında liste dar tutulur */
+.duty{max-width:560px}
