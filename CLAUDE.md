@@ -47,7 +47,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `LEVELS`, `powerOf`, `canTake` |
 | `lib/presence.js`, `shiftplan.js`, `hotelimport.js`, `hotelstats.js`, `beo.js` | pure parsers / calculators (testable in Node) |
 | `lib/prefs.js`, `supabase.js`, `nostore.js`, `image.js` | prefs, client, server fetch, JPEG compression |
-| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v47; no v4 or v41 file) |
+| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v48; no v4 or v41 file) |
 
 ## Code conventions
 
@@ -66,7 +66,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v48**.
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v49**.
 
 ## Domain gotchas
 
@@ -84,6 +84,7 @@ Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migratio
 - Server routes must use `noStoreFetch` for Supabase clients (Next caches fetch otherwise).
 - Do not change `PIN_PEPPER`; do not log PINs.
 
+- Channel duty (v48): `duty_assignments` is written only by `apply_channel_assignments()` / `claim_channel()`; receptionists only; not tasks.
 - Check-in reports: status changes only via `onaya_gonder`, `onay_karar`, `kb_iptal` (v47); keep the approver rank in `lib/onay.js` in step with `onay_sira()`.
 
 ## Open items and upcoming features
