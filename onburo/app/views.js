@@ -31,7 +31,7 @@ function FollowBanner({ c }) {
       <summary><b>Açık takipler ({list.length})</b><span className="preview">{list[0].title}</span></summary>
       {list.slice(0, 5).map(t => <div key={t.id} className="hn">{t.title}<div className="meta">{fmtD(t.due_date)} – {fmtD(t.due_at ? dateOf(t.due_at) : t.due_date)}</div></div>)}
       {list.length > 5 && <div className="meta">… ve {list.length - 5} takip daha</div>}
-      <a className="more" href="#shift">Tümünü gör</a>
+      {c.can('vardiya', 'view') && <a className="more" href="#shift">Tümünü gör</a>}
     </details>
   );
 }
@@ -75,7 +75,7 @@ export function Mine({ c: base }) {
       <div className="home-tasks">
         <FollowBanner c={base} />
         <Loaded s={s}>
-          {!tasks.length && <Empty title="Size atanmış görev yok" action={<a className="btn ghost" href="#shift">Vardiyanın tüm görevlerine bak</a>} />}
+          {!tasks.length && <Empty title="Size atanmış görev yok" action={base.can('vardiya', 'view') && <a className="btn ghost" href="#shift">Vardiyanın tüm görevlerine bak</a>} />}
           <Sections list={tasks} c={c} />
         </Loaded>
       </div>

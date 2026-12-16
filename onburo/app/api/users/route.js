@@ -4,7 +4,7 @@ import { noStoreFetch } from '../../../lib/nostore';
 export const dynamic = 'force-dynamic';
 
 const db = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: noStoreFetch } });
-const GROUPS = { admin: { role: 'admin', power: 5 }, manager: { role: 'admin', power: 5 }, rezidans: { role: 'receptionist', power: 2 }, bellboy: { role: 'receptionist', power: 2 }, bellcaptain: { role: 'receptionist', power: 3 }, buggy: { role: 'receptionist', power: 2 }, supervisor: { role: 'supervisor', power: 5 }, receptionist: { role: 'receptionist', power: 3 }, santralist: { role: 'receptionist', power: 2 }, trainee: { role: 'receptionist', power: 1 } };
+const GROUPS = { admin: { role: 'admin', power: 5 }, manager: { role: 'admin', power: 5 }, rezidans: { role: 'receptionist', power: 2 }, bellboy: { role: 'receptionist', power: 2 }, bellcaptain: { role: 'receptionist', power: 3 }, buggy: { role: 'receptionist', power: 2 }, supervisor: { role: 'supervisor', power: 5 }, receptionist: { role: 'receptionist', power: 3 }, santralist: { role: 'receptionist', power: 2 }, trainee: { role: 'receptionist', power: 1 }, gr: { role: 'receptionist', power: 2 } };
 const powerOk = n => Number.isInteger(n) && n >= 1 && n <= 5;
 const userOk = u => /^[a-z0-9._-]{3,30}$/.test(u);
 const pinOk = p => /^\d{4,6}$/.test(p);

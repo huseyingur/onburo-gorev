@@ -66,7 +66,8 @@ export const GROUPS = {
   bellboy: { label: 'Bellboy', role: 'receptionist', power: 2 },
   bellcaptain: { label: 'Bellcaptain', role: 'receptionist', power: 3 },
   buggy: { label: 'Buggy Driver', role: 'receptionist', power: 2 },
-  trainee: { label: 'Trainee', role: 'receptionist', power: 1 }
+  trainee: { label: 'Trainee', role: 'receptionist', power: 1 },
+  gr: { label: 'GR', role: 'receptionist', power: 2 }
 };
 // Görev görünürlüğü için ekipler: görevin `audience` alanı boşsa (null) herkes görür; doluysa yalnızca seçili ekipler.
 // Yönetici, Manager ve Süpervizör her zaman tüm görevleri görür.
