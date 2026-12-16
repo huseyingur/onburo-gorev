@@ -36,7 +36,7 @@ export const PAGES = {
 const ICONS = { kort: 'plan', presets: 'manage', rec: 'manage', duty: 'users', auto: 'settings', leave: 'plan', gen: 'plan' };
 const BOTTOM = ['mine', 'bilgi', 'shift', 'handover'];
 // Kort Rezervasyon yalnızca bu gruplara açıktır (asıl güvenlik veritabanındaki court_can() / court_admin() fonksiyonlarındadır)
-export const KORT_GROUPS = ['rezidans', 'supervisor', 'manager', 'admin'];
+export const KORT_GROUPS = ['rezidans', 'santralist', 'supervisor', 'manager', 'admin'];
 export const allowed = (key, isMgr, isAdmin, can, group) => {
   const p = PAGES[key];
   if (!p) return false;

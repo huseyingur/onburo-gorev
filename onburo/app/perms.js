@@ -12,7 +12,7 @@ export const MODULES = {
   devir: { label: 'Vardiya Devir Notları', page: 'handover', acts: ['add', 'delete'] },
   gruplar: { label: 'Grup Operasyonları', page: 'groups', acts: ['add', 'edit', 'delete'] },
   checkin: { label: 'Vardiya Kontrolleri', page: 'checkin', acts: ['add', 'edit', 'delete'] },
-  kort: { label: 'Kort Rezervasyon', page: 'kort', only: ['supervisor', 'rezidans'] },
+  kort: { label: 'Kort Rezervasyon', page: 'kort', only: ['supervisor', 'rezidans', 'santralist'] },
   bilgilendirmeler: { label: 'Duyuru Merkezi', page: 'bilgi', acts: ['add', 'edit', 'delete'] },
 };
 const ACTS = { view: 'Gör', add: 'Ekle', edit: 'Değiştir', delete: 'Sil' };
