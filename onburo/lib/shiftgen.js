@@ -23,6 +23,8 @@ const last = v => v?.split('-').pop();
 const works = v => v && /^[A-FM](-[A-FM])?$/.test(v);
 export const badRest = (prev, next) =>
   (last(prev) === 'B' && ['A', 'E'].includes(first(next))) || (last(prev) === 'C' && first(next) === 'B');
+// C vardiyası ertesi günün 00:00-08:00 saatleridir: ardından yalnızca C, OFF ya da (en kötü ihtimalle) B gelebilir
+export const hardRest = (prev, next) => last(prev) === 'C' && works(next) && !['B', 'C'].includes(first(next));
 
 export function needs(cfg, stat) {
   const need = { ...cfg.min };
@@ -49,7 +51,7 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
     const limit = Math.max(0, cfg.maxDays - run);
     const free = days.filter(d => !g[d]);
     if (!free.length) continue;
-    const cost = d => (offCount[team + d] || 0) * 10 + (stats[d]?.moves || 0) / 100 + (days.indexOf(d) > limit ? 100 : 0);
+    const cost = d => (offCount[team + d] || 0) * 10 + (stats[d]?.moves || 0) / 100 + (days.indexOf(d) > limit ? 100 : 0) - (last(history[s.id]?.[addDays(ws, -1)]) === 'C' && d === days[0] ? 50 : 0);
     const pref = p.off !== undefined && p.off !== '' ? days[+p.off] : null;
     const off = free.includes(pref) ? pref : [...free].sort((a, b) => cost(a) - cost(b))[0];
     g[off] = { v: 'OFF' };
@@ -90,18 +92,21 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
         const score = s => (cfg.people[s.id]?.fixed === code ? 100 : 0) + (s === night && code === 'C' ? 80 : 0) +
           (first(prev(s)) === code ? 20 : 0) + (usual(s) === code ? 10 : 0) +
           (block && cfg.people[s.id]?.block === block ? 15 : 0) - past(s.id, code) * (code === 'C' && team === 'Bell' ? 2 : 0);
-        const pick = list.filter(s => !grid[s.id][d] && teamOf(s, cfg) === team && !clash(s, code) &&
-          (!cfg.people[s.id]?.fixed || cfg.people[s.id].fixed === code) && !(cfg.restRule && badRest(prev(s), code)))
+        const find = soft => list.filter(s => !grid[s.id][d] && teamOf(s, cfg) === team && !clash(s, code) &&
+          (!cfg.people[s.id]?.fixed || cfg.people[s.id].fixed === code) && !hardRest(prev(s), code) &&
+          (!(cfg.restRule && badRest(prev(s), code)) || (soft && last(prev(s)) === 'C' && code === 'B')))
           .sort((a, b) => score(b) - score(a))[0];
+        const pick = find(false) || find(true);
         if (pick) set(pick, code, block);
       }
     }
     // Minimumdan artan personel
     // Rezidans'ta fazla personel her zaman D vardiyasında
-    for (const s of list.filter(x => !grid[x.id][d] && teamOf(x, cfg) === 'Rezidans')) set(s, 'D');
+    for (const s of list.filter(x => !grid[x.id][d] && teamOf(x, cfg) === 'Rezidans')) set(s, hardRest(prev(s), 'D') ? 'B' : 'D', hardRest(prev(s), 'D') ? cfg.people[s.id]?.block || 'A' : undefined);
     for (const s of list.filter(x => !grid[x.id][d])) {
       const order = [fixedOf(s), first(prev(s)), usual(s), 'A', 'B'].filter(c => ['A', 'B', 'C'].includes(c));
-      const code = order.find(c => !clash(s, c) && !(cfg.restRule && badRest(prev(s), c)) && (c !== 'C' || fixedOf(s) === 'C')) || 'B';
+      const okC = c => !clash(s, c) && !hardRest(prev(s), c) && (c !== 'C' || fixedOf(s) === 'C');
+      const code = order.find(c => okC(c) && !(cfg.restRule && badRest(prev(s), c))) || order.find(okC) || 'B';
       set(s, code, teamOf(s, cfg) === 'Rezidans' ? cfg.people[s.id]?.block || 'A' : undefined);
     }
   });
@@ -124,7 +129,9 @@ export function check({ ws, staff, cfg, grid, history, pending, stats }) {
     for (const s of list) {
       const v = grid[s.id][d]?.v;
       if (isSup(s) && v?.split('-').includes('C')) out.push(`${day}: ${s.full_name} supervisor gece vardiyasında olamaz`);
-      if (badRest(grid[s.id][addDays(d, -1)]?.v ?? history[s.id]?.[addDays(d, -1)], v)) out.push(`${day}: ${s.full_name} kısa dinlenme`);
+      const pv = grid[s.id][addDays(d, -1)]?.v ?? history[s.id]?.[addDays(d, -1)];
+      if (hardRest(pv, v)) out.push(`${day}: ${s.full_name} C vardiyasından sonra ${v} olamaz (00-08 çalıştı)`);
+      else if (badRest(pv, v)) out.push(`${day}: ${s.full_name} kısa dinlenme`);
       if (pending[s.id]?.[d]) out.push(`${day}: ${s.full_name} için bekleyen izin talebi (${pending[s.id][d]})`);
     }
   });

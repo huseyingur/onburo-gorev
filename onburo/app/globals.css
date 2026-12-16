@@ -493,6 +493,8 @@ td.is-late{color:var(--late);font-weight:700}
 .ops-day dl>div{display:flex;justify-content:space-between;gap:var(--s2);padding:3px 0;border-bottom:1px solid var(--line)}
 .ops-day dd{margin:0;font-weight:650}
 .ops-chip{background:var(--sap-soft);border-radius:var(--r-sm);padding:var(--s1) var(--s2)}
+.ops-day-wx{display:flex;align-items:center;gap:var(--s1);margin-top:auto;padding-top:var(--s2);border-top:1px solid var(--line);color:var(--mute)}
+.ops-day-wx .ic{color:var(--sap);flex-shrink:0}
 @media (max-width:1199px){.ops-week{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
 
 /* ---------- Operasyon panosu: nöbetçi müdür + hava durumu ---------- */
