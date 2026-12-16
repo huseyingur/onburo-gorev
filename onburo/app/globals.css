@@ -504,3 +504,5 @@ td.is-late{color:var(--late);font-weight:700}
 /* 400px sütunun yanında "Doluluk ve hareket" daralınca Giriş / Çıkış alt alta dizilir (kart taşmasın) */
 .ops-flow{container-type:inline-size}
 @container (max-width:34em){.ops-two{grid-template-columns:minmax(0,1fr)}}
+
+select option{background:var(--surface);color:var(--ink)}
