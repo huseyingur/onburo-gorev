@@ -7,9 +7,11 @@ import { SHIFT_NAME, catColor, repeatText } from './common';
 import { useLoad, Loaded, PageHead } from './data';
 import { TaskForm } from './taskform';
 
-export function Manage({ c }) {
-  const [view, setView] = useState('new');
-  const [use, setUse] = useState(null); const [key, setKey] = useState(0);
+let picked = null; // "Kullan" ile seçilen hızlı şablon, yeni görev sayfasına taşınır
+
+export function Manage({ c, page = 'manage' }) {
+  const view = { manage: 'new', presets: 'presets', rec: 'rec' }[page];
+  const [use, setUse] = useState(() => { const p = page === 'manage' ? picked : null; if (p) picked = null; return p; }); const [key, setKey] = useState(0);
   const query = async q => { const { data, error } = await q; if (error) throw error; return data || []; };
   const [bumpT, setBumpT] = useState(0); const [bumpP, setBumpP] = useState(0);
   const tplS = useLoad(() => query(supabase.from('templates').select('*').eq('active', true).order('title')), `${c.ver}.${bumpT}`, []);
@@ -52,10 +54,7 @@ export function Manage({ c }) {
   const initial = use ? { title: use.title, description: use.description, category_id: use.category_id, shift: use.shift || 'A', assignee: use.assignee, level: use.level,
     dmode: use.due_n ? 'rel' : 'exact', rel_n: use.due_n || 2, rel_unit: use.due_unit || 'saat' } : undefined;
   return (<>
-    <PageHead page="manage" />
-    <div className="tabs">
-      <Segmented label="Görev ekle bölümleri" value={view} onChange={setView} options={[['new', 'Yeni görev'], ['presets', `Hızlı şablonlar${preS.ok ? ` (${presets.length})` : ''}`], ['rec', `Tekrarlayan${tplS.ok ? ` (${tpls.length})` : ''}`]]} />
-    </div>
+    <PageHead page={page} />
     <div hidden={view !== 'new'}>
       {presets.length > 0 && (
         <Field label="Hızlı şablondan başla" optional>
@@ -79,7 +78,7 @@ export function Manage({ c }) {
             <div className="row-body"><div className="t">{p.name}</div>
               <div className="meta">{p.title}{p.shift ? ` · ${SHIFT_NAME(p.shift)}` : ''}{p.due_n ? ` · Süre: ${p.due_n} ${p.due_unit}` : ''}{p.assignee ? ` · ${c.names[p.assignee] || ''}` : ''}</div></div>
             <div className="acts">
-              <button type="button" className="btn ghost sm" onClick={() => { setUse(p); setView('new'); window.scrollTo({ top: 0 }); }}>Kullan</button>
+              <button type="button" className="btn ghost sm" onClick={() => { picked = p; window.location.hash = 'manage'; }}>Kullan</button>
               <Menu label={`${p.name} işlemleri`} items={[{ label: 'Düzenle', onClick: () => c.edit({ kind: 'preset', data: p }) }, { label: 'Sil', danger: true, onClick: () => delPreset(p) }]} />
             </div>
           </div>))}
@@ -87,7 +86,7 @@ export function Manage({ c }) {
       </Loaded>
     </div>
     <div hidden={view !== 'rec'}>
-      <p className="meta">Yeni bir tekrarlayan görev eklemek için "Yeni görev" formunda "Tekrar" seçin.</p>
+      <p className="meta">Yeni bir tekrarlayan görev eklemek için "Yeni görev ekle" sayfasında "Tekrar" seçin.</p>
       <Loaded s={tplS}>
         {!tpls.length && <Empty title="Tekrarlayan görev yok" />}
         <div className="list">{tpls.map(t => (

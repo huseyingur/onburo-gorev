@@ -6,7 +6,6 @@ import { supabase } from '../lib/supabase';
 import { todayStr, addDays, monday, fmtD, zonedIso } from '../lib/util';
 import { readWorkbook, parseWorkbook, rangeText, fmtClock, slotOf } from '../lib/shiftplan';
 import { useLeaves, LeaveTab, covers } from './leave';
-import { ShiftGen } from './shiftgen';
 import { Modal, Segmented, Field, Msg, Loading, LoadError, Empty, toast, ask, errText, useModalClean } from './ui';
 
 const DAY = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
@@ -73,7 +72,6 @@ export function PlanScreen({ c, Head }) {
   const ws = monday(date);
   const [d, retry] = usePlan(ws, c.ver, c.isMgr);
   const leaves = useLeaves(c.me.id, c.ver);
-  const waiting = c.isAdmin ? (leaves.list || []).filter(r => r.status === 'pending').length : 0;
   const step = tab === 'today' ? 1 : 7;
   const today = todayStr();
 
@@ -87,15 +85,12 @@ export function PlanScreen({ c, Head }) {
 
   return (<>
     <Head page="plan" sub="Haftalık çalışma planı">
-      {c.isMgr && <button type="button" className="btn ghost" onClick={() => setDlg('auto')}>Otomatik atama</button>}
       {c.isMgr && <button type="button" className="btn ghost" onClick={() => setDlg('staff')}>Personel</button>}
-      {c.isMgr && <button type="button" className="btn ghost" onClick={() => setDlg('gen')}>Otomatik plan</button>}
       {c.isMgr && <button type="button" className="btn ghost" onClick={() => setDlg('import')}>Excel yükle</button>}
-      {tab === 'leave'
+      {!c.isAdmin && (tab === 'leave'
         ? <button type="button" className="btn ghost" onClick={() => setTab('today')}>‹ Plana dön</button>
-        : <button type="button" className="btn" onClick={() => setTab('leave')}>{c.isAdmin ? `İzin talepleri${waiting ? ` (${waiting})` : ''}` : '+ İzin talebi'}</button>}
+        : <button type="button" className="btn" onClick={() => setTab('leave')}>+ İzin talebi</button>)}
     </Head>
-    {dlg === 'gen' && c.isMgr && <ShiftGen ws={ws} onClose={() => setDlg(null)} onPublished={w => { setDlg(null); setDate(w); c.bump(); }} />}
 
     <div className="toolbar">
       <Segmented label="Görünüm" value={tab} onChange={setTab} options={[['today', 'Gün'], ['mine', 'Planım'], ['week', 'Hafta']]} />
@@ -127,7 +122,6 @@ export function PlanScreen({ c, Head }) {
 
     {dlg === 'import' && <ImportDialog types={d.types || {}} onClose={() => setDlg(null)} onDone={wk => { setDlg(null); if (wk) setDate(wk); c.bump(); }} />}
     {dlg === 'staff' && <StaffDialog c={c} onClose={() => setDlg(null)} />}
-    {dlg === 'auto' && <AutoDialog staff={d.staff || []} onClose={() => setDlg(null)} onDone={() => { setDlg(null); c.bump(); }} />}
   </>);
 }
 
@@ -417,7 +411,7 @@ function StaffDialog({ c, onClose }) {
 }
 
 /* ---------- Otomatik görev atama ayarı (admin / süpervizör) ---------- */
-function AutoDialog({ staff, onClose, onDone }) {
+export function AutoDialog({ staff, onDone }) {
   const [cfg, setCfg] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   useEffect(() => {
     supabase.from('assign_settings').select('enabled,departments').eq('id', 1).maybeSingle().then(({ data, error }) => {
@@ -445,11 +439,12 @@ function AutoDialog({ staff, onClose, onDone }) {
   };
 
   return (
-    <Modal title="Otomatik görev atama" subtitle="Atanmamış tekrarlayan görevler ve checklist maddeleri, o günkü shift planındaki kişilere dengeli dağıtılır." onClose={onClose}>
+    <div className="card">
+      <p className="meta">Atanmamış tekrarlayan görevler ve checklist maddeleri, o günkü shift planındaki kişilere dengeli dağıtılır.</p>
       <Msg>{err}</Msg>
       {!cfg && !err && <Loading rows={2} />}
       {cfg && (<>
-        <label className="toggle"><input type="checkbox" checked={cfg.enabled} onChange={e => set({ enabled: e.target.checked })} data-autofocus /><b>Shift planına göre otomatik ata</b></label>
+        <label className="toggle"><input type="checkbox" checked={cfg.enabled} onChange={e => set({ enabled: e.target.checked })} /><b>Shift planına göre otomatik ata</b></label>
         <div className="field">
           <span className="label">Hangi bölümlerin personeline atansın?</span>
           <div className="pills" role="group" aria-label="Bölümler">
@@ -465,13 +460,12 @@ function AutoDialog({ staff, onClose, onDone }) {
         <div className="notice"><span>
           <b>Nasıl çalışır?</b> O gün izinli olmayan kişiler arasından, aynı vardiyada o gün en az görevi olana verilir. Rol gücü görev derecesinden düşük olan kişiye verilmez; yönetim kategorisindeki görevler resepsiyonistlere verilmez.
           Yarım vardiyalar (D, E, F, M…) en çok örtüştükleri vardiyaya sayılır. Elle atadığınız görevlere dokunulmaz; elle değiştirdiğiniz atama sonradan değişmez.
-          Her sabah, plan yüklenince, personel eşleşmesi değişince ve bu pencerede kaydedince çalışır. Biten vardiyaların görevlerine dokunulmaz.
+          Her sabah, plan yüklenince, personel eşleşmesi değişince ve bu sayfada kaydedince çalışır. Biten vardiyaların görevlerine dokunulmaz.
         </span></div>
         <div className="actions">
-          <button type="button" className="btn ghost" onClick={onClose}>Vazgeç</button>
           <button type="button" className="btn" onClick={save} disabled={busy}>{busy ? 'Kaydediliyor…' : cfg.enabled ? 'Kaydet ve uygula' : 'Kaydet'}</button>
         </div>
       </>)}
-    </Modal>
+    </div>
   );
 }

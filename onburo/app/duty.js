@@ -5,7 +5,7 @@ import { opDayStr, addDays, fmtD, fmtDT } from '../lib/util';
 import { nowShift } from './handover';
 import { useLoad } from './data';
 import { sysNotify } from './notify';
-import { Modal, Field, Msg, toast, errText } from './ui';
+import { Modal, Field, Msg, toast, ask, errText } from './ui';
 
 /* Vardiya kanal sorumluluğu (WhatsApp grupları ve e-posta). Görev değildir: tik yok, rapora sayılmaz.
    Atamayı veritabanı yapar (apply_channel_assignments / claim_channel, v48). */
@@ -24,7 +24,7 @@ export async function notifyDuty(l, meId) {
   sysNotify(`${ch.data?.name || 'Kanal'} sizden alındı`, body, `duty-${l.id}`, 'shift');
 }
 
-export function DutyCard({ c, date = opDayStr(), shift }) {
+export function DutyCard({ c, date = opDayStr(), shift, editable }) {
   const sh = shift || (date === opDayStr() ? nowShift() : 'A');
   const show = c.isMgr || c.me.user_group === 'receptionist';
   const [manage, setManage] = useState(false);
@@ -42,14 +42,20 @@ export function DutyCard({ c, date = opDayStr(), shift }) {
     ]);
     const bad = rs.find(r => r.error);
     if (bad) throw bad.error;
-    const [channels, rows, log] = rs.map(r => r.data || []);
-    return { channels, rows, log };
+    const [all, rows, log] = rs.map(r => r.data || []);
+    let pool = [];
+    if (c.isMgr) {
+      const p = await supabase.rpc('duty_candidates', { p_date: date, p_shift: sh });
+      if (p.error) throw p.error;
+      pool = p.data || [];
+    }
+    return { all, channels: all.filter(x => !x.deleted), rows, log, pool };
   }, c.ver, [date, sh, show], null);
 
   if (!show) return null;
   if (s.error && !s.ok) return <div className="notice is-warn" role="alert">İletişim sorumluları yüklenemedi: {errText(s.error)} <button type="button" className="btn ghost sm" onClick={s.retry}>Tekrar dene</button></div>;
   if (!s.data) return null;
-  const { channels, rows, log } = s.data;
+  const { all, channels, rows, log, pool } = s.data;
   const active = channels.filter(x => x.active).sort((a, b) => b.weight - a.weight);
   if (!active.length && !c.isMgr) return null;
 
@@ -61,6 +67,13 @@ export function DutyCard({ c, date = opDayStr(), shift }) {
   const who = id => (id ? c.names[id] || '—' : 'sorumlusu yok');
   const empty = active.filter(x => !by[x.id]?.user_id).length;
 
+  const canAssign = c.isMgr && !c.preview && !ended(date, sh);
+  const assign = async (ch, user) => {
+    const { error } = await supabase.rpc('assign_channel', { p_channel: ch.id, p_date: date, p_shift: sh, p_user: user || null });
+    if (error) { toast(errText(error), { error: true }); return; }
+    toast('Sorumlu güncellendi.');
+    c.bump();
+  };
   const claim = async ch => {
     const { error } = await supabase.rpc('claim_channel', { p_channel: ch.id, p_date: date, p_shift: sh });
     if (error) { toast(errText(error), { error: true }); return; }
@@ -75,9 +88,9 @@ export function DutyCard({ c, date = opDayStr(), shift }) {
           <h2>İletişim sorumluları</h2>
           <div className="meta">{fmtD(date)} · {sh} vardiyası{empty > 0 && ` · ${empty} kanal sorumlusuz`}</div>
         </div>
-        {c.isMgr && !c.preview && <button type="button" className="btn ghost sm" onClick={() => setManage(true)}>Kanalları düzenle</button>}
+        {editable && c.isMgr && !c.preview && <button type="button" className="btn ghost sm" onClick={() => setManage(true)}>Kanalları düzenle</button>}
       </div>
-      {!active.length && <p className="meta">Henüz kanal yok. “Kanalları düzenle” ile WhatsApp gruplarını ve e-posta kutularını ağırlıklarıyla ekleyin.</p>}
+      {!active.length && <p className="meta">Henüz kanal yok. Kanallar “İletişim sorumluları” sayfasından eklenir.</p>}
       <ul className="duty-list">
         {active.map(ch => {
           const owner = by[ch.id]?.user_id; const mine = owner === c.me.id;
@@ -87,6 +100,13 @@ export function DutyCard({ c, date = opDayStr(), shift }) {
               {owner
                 ? <span className="duty-who">{who(owner)}{mine && <span className="badge is-info">Sizde</span>}</span>
                 : <span className="badge is-urgent">Sorumlusu yok</span>}
+              {canAssign && (
+                <select className="auto" aria-label={`${ch.name} sorumlusunu değiştir`} value="" onChange={e => assign(ch, e.target.value === 'auto' ? null : e.target.value)}>
+                  <option value="" disabled>Değiştir…</option>
+                  {pool.filter(id => id !== owner).map(id => <option key={id} value={id}>{who(id)}</option>)}
+                  <option value="auto">Otomatik atamaya bırak</option>
+                </select>
+              )}
               {canClaim && !owner && <button type="button" className="btn ghost sm" onClick={() => claim(ch)}>Sorumlu ol</button>}
             </li>
           );
@@ -95,7 +115,7 @@ export function DutyCard({ c, date = opDayStr(), shift }) {
       {log.length > 0 && (
         <details className="duty-log">
           <summary>Değişiklikler ({log.length})</summary>
-          {log.map(l => <div key={l.id} className="meta">{fmtDT(l.at)} · {channels.find(x => x.id === l.channel_id)?.name}: {who(l.from_user)} → {who(l.to_user)}{l.source === 'self' ? ' (sorumlu oldu)' : ' (sistem)'}</div>)}
+          {log.map(l => <div key={l.id} className="meta">{fmtDT(l.at)} · {all.find(x => x.id === l.channel_id)?.name}: {who(l.from_user)} → {who(l.to_user)}{{ self: ' (sorumlu oldu)', manual: ' (yönetici)' }[l.source] || ' (sistem)'}</div>)}
         </details>
       )}
       {manage && <ChannelsModal channels={channels} onSaved={c.bump} onClose={() => setManage(false)} />}
@@ -118,6 +138,12 @@ function ChannelsModal({ channels, onSaved, onClose }) {
     if (!data?.length) { setMsg('Kaydedilemedi: yetkiniz yok.'); return; }
     toast('Kanal kaydedildi.'); setEdit(null); onSaved();
   };
+  const remove = async ch => {
+    if (!(await ask({ title: `${ch.name} silinsin mi?`, body: 'Kanal listeden kalkar. Geçmiş kayıtları saklanır.', confirm: 'Sil', danger: true }))) return;
+    const { data, error } = await supabase.from('duty_channels').update({ deleted: true, active: false }).eq('id', ch.id).select('id');
+    if (error || !data?.length) { toast(error ? errText(error) : 'Silinemedi: yetkiniz yok.', { error: true }); return; }
+    toast('Kanal silindi.'); onSaved();
+  };
   return (
     <Modal title="Kanallar" subtitle="Ağırlık, kanalın iş yüküdür (1–10). Sistem toplam ağırlığı kişilere eşit dağıtır." onClose={onClose}>
       {edit ? (
@@ -139,6 +165,7 @@ function ChannelsModal({ channels, onSaved, onClose }) {
               <span className="duty-name"><b>{ch.name}</b><span className="meta">{KINDS[ch.kind]} · ağırlık {ch.weight}</span></span>
               {!ch.active && <span className="badge">Pasif</span>}
               <button type="button" className="btn ghost sm" onClick={() => setEdit({ ...ch })}>Düzenle</button>
+              <button type="button" className="btn quiet sm" onClick={() => remove(ch)}>Sil</button>
             </li>
           ))}
         </ul>

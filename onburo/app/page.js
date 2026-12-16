@@ -1,4 +1,5 @@
 'use client';
+import { todayStr } from '../lib/util';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { supabase, setReadOnly } from '../lib/supabase';
 import { RolesScreen, previewProfile } from './roles';
@@ -26,6 +27,8 @@ import { GroupTasks } from './task';
 import { Mine, ShiftView, Unassigned } from './views';
 import { Report } from './report';
 import { Manage } from './manage';
+import { LeavePage, AutoPage, GenPage } from './planning';
+import { DutyCard } from './duty';
 import { TaskForm, CancelForm, NotesPanel, PresetForm } from './taskform';
 import { Users } from './users';
 import Court from './court';
@@ -116,6 +119,13 @@ function Main() {
   guestRef.current.cat = catList.find(k => k.name === 'Misafir&Takip')?.id;
   guestRef.current.boss = me?.role === 'admin' || me?.role === 'supervisor';
 
+  const [leaveCount, setLeaveCount] = useState(0);
+  useEffect(() => {
+    if (!isAdmin) return;
+    supabase.from('leave_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending').gte('date_to', todayStr())
+      .then(({ count }) => setLeaveCount(count || 0));
+  }, [isAdmin, ver, hashPage]);
+
   const ann = useAnnouncements(me?.active ? me.id : null, ver);
   const account = useAccountPrefs(session === undefined ? undefined : session?.user.id || null);
   useAutoLogout(!!session, () => { signOut('local'); toast('İşlem yapılmadığı için oturum kapatıldı.'); });
@@ -171,7 +181,7 @@ function Main() {
 
   return (
     <>
-      <Shell page={page} isMgr={isMgr} isAdmin={isAdmin} can={can} group={view.user_group} userName={view.full_name || view.username} roleName={groupName(view)} unCount={unCount} annCount={c.pendingAnn} onSignOut={() => signOut()}>
+      <Shell page={page} isMgr={isMgr} isAdmin={isAdmin} can={can} group={view.user_group} userName={view.full_name || view.username} roleName={groupName(view)} unCount={unCount} annCount={c.pendingAnn} leaveCount={leaveCount} onSignOut={() => signOut()}>
         {!ok && PAGES[hashPage] && <div className="notice is-warn" role="alert">"{PAGES[hashPage].label}" sayfasını görme yetkiniz yok.</div>}
         {pv && <div className="notice is-warn previewbar" role="status"><b>Önizleme: {groupName(view)}</b><span>{view.full_name || view.username} · salt okunur</span><button type="button" className="btn sm push" onClick={stopPreview}>Önizlemeden çık</button></div>}
         {!pv && <NotifyPrompt />}
@@ -185,7 +195,11 @@ function Main() {
         {page === 'kort' && <Court readOnly={!!pv} />}
         {page === 'un' && <Unassigned c={c} />}
         {page === 'report' && <Report c={c} />}
-        {page === 'manage' && <Manage c={c} />}
+        {['manage', 'presets', 'rec'].includes(page) && <Manage key={page} page={page} c={c} />}
+        {page === 'duty' && <><PageHead page="duty" sub="Kanallar ve bu vardiyanın sorumluları" /><DutyCard c={c} editable /></>}
+        {page === 'auto' && <AutoPage c={c} />}
+        {page === 'leave' && <LeavePage c={c} />}
+        {page === 'gen' && <GenPage c={c} />}
         {page === 'setup' && <SetupScreen c={c} Head={PageHead} />}
         {page === 'users' && <Users c={c} />}
         {page === 'settings' && (pv ? <><PageHead page="settings" /><Empty title="Ayarlar kişiseldir">Bu sayfa önizlemede gösterilmez.</Empty></> : <SettingsScreen account={account} Head={PageHead} />)}

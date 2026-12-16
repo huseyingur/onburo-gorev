@@ -17,16 +17,23 @@ export const PAGES = {
   groups: { label: 'Grup Operasyonları', short: 'Gruplar', group: 'Günlük' },
   checkin: { label: 'Vardiya Kontrolleri', short: 'Kontroller', group: 'Günlük' },
   kort: { label: 'Kort Rezervasyon', short: 'Kort', group: 'Günlük', need: 'kort' },
-  manage: { label: 'Görev ekle', group: 'Planlama', need: 'mgr' },
-  un: { label: 'Atanmamış', group: 'Planlama', need: 'mgr' },
-  report: { label: 'Personel raporu', group: 'Planlama', need: 'mgr' },
-  setup: { label: 'Weekly Setup', group: 'Planlama', need: 'admin' },
+  manage: { label: 'Yeni görev ekle', group: 'Görevler', need: 'mgr' },
+  presets: { label: 'Hızlı şablonlar', group: 'Görevler', need: 'mgr' },
+  rec: { label: 'Tekrarlayan görevler', group: 'Görevler', need: 'mgr' },
+  duty: { label: 'İletişim sorumluları', group: 'Görevler', need: 'mgr' },
+  un: { label: 'Atanmamış', group: 'Görevler', need: 'mgr' },
+  auto: { label: 'Otomatik atama ayarları', group: 'Görevler', need: 'mgr' },
+  leave: { label: 'İzin istekleri', group: 'Shift planlama', need: 'admin' },
+  gen: { label: 'Otomatik planlama ve ayarları', group: 'Shift planlama', need: 'mgr' },
+  report: { label: 'Personel Raporu', group: 'Planlama', need: 'mgr' },
+  setup: { label: 'Haftalık Operasyon Kurulum', group: 'Planlama', need: 'admin' },
   users: { label: 'Kullanıcılar', group: 'Sistem', need: 'admin' },
   audit: { label: 'Denetim', group: 'Sistem', need: 'mgr' },
   usage: { label: 'Kullanım takibi', group: 'Sistem', need: 'mgr' },
   roles: { label: 'Rol yetkileri', group: 'Sistem', need: 'admin' },
   settings: { label: 'Ayarlarım', group: 'Sistem' },
 };
+const ICONS = { kort: 'plan', presets: 'manage', rec: 'manage', duty: 'users', auto: 'settings', leave: 'plan', gen: 'plan' };
 const BOTTOM = ['mine', 'bilgi', 'shift', 'handover'];
 // Kort Rezervasyon yalnızca bu gruplara açıktır (asıl güvenlik veritabanındaki court_can() / court_admin() fonksiyonlarındadır)
 export const KORT_GROUPS = ['rezidans', 'supervisor', 'manager', 'admin'];
@@ -61,7 +68,7 @@ function useNowShift() {
   return shift;
 }
 
-export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, unCount, annCount, onSignOut, children }) {
+export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, unCount, annCount, leaveCount, onSignOut, children }) {
   const [menu, setMenu] = useState(false);
   const shift = useNowShift();
   const now = <div className="shnow" data-shift={shift}><i className="shbadge" aria-hidden="true">{shift}</i>{SHIFT_NAME(shift)}</div>;
@@ -72,9 +79,10 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
   const tabs = BOTTOM.filter(k => keys.includes(k));
   const link = (k, short) => (
     <a key={k} href={`#${k}`} className="navlink" aria-current={page === k ? 'page' : undefined} onClick={() => setMenu(false)}>
-      <Icon name={k === 'kort' ? 'plan' : k} />{/* kort için ayrı ikon eklenene kadar 'plan' ikonu */}
+      <Icon name={ICONS[k] || k} />
       <span>{short ? PAGES[k].short : PAGES[k].label}</span>
       {k === 'un' && unCount > 0 && <span className="count" aria-label={`${unCount} atanmamış görev`}>{unCount}</span>}
+      {k === 'leave' && leaveCount > 0 && <span className="count" aria-label={`${leaveCount} izin isteği bekliyor`}>{leaveCount}</span>}
       {k === 'bilgi' && annCount > 0 && <span className="count is-alert" role="img" aria-label={`${annCount} duyuru onay bekliyor`}>!</span>}
     </a>
   );
