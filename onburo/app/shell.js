@@ -9,14 +9,14 @@ import { SHIFT_NAME } from './common';
 // Sayfa listesi tek yerde: ad, kısa ad (alt çubuk), bölüm ve gereken yetki
 export const PAGES = {
   mine: { label: 'Görev Merkezim', short: 'Görevler', group: 'Günlük' },
-  ops: { label: 'Operasyon Merkezi', short: 'Operasyon', group: 'Günlük' },
+  ops: { label: 'Haftalık Operasyon', short: 'Operasyon', group: 'Günlük' },
   bilgi: { label: 'Duyuru Merkezi', short: 'Duyuru', group: 'Günlük' },
   shift: { label: 'Vardiya Görevleri', short: 'Vardiya', group: 'Günlük' },
   plan: { label: 'Shift', short: 'Shift', group: 'Günlük' },
-  handover: { label: 'Vardiya Devir Kayıtları', short: 'Devir', group: 'Günlük' },
+  handover: { label: 'Vardiya Devir Notları', short: 'Devir', group: 'Günlük' },
   request: { label: 'Misafir Talep ve Takip', short: 'Talepler', group: 'Günlük' },
   groups: { label: 'Grup Operasyonları', short: 'Gruplar', group: 'Günlük' },
-  checkin: { label: 'Check-in Kontrol', short: 'Check-in', group: 'Günlük' },
+  checkin: { label: 'Vardiya Kontrolleri', short: 'Kontroller', group: 'Günlük' },
   kort: { label: 'Kort Rezervasyon', short: 'Kort', group: 'Günlük', need: 'kort' },
   manage: { label: 'Görev ekle', group: 'Planlama', need: 'mgr' },
   un: { label: 'Atanmamış', group: 'Planlama', need: 'mgr' },
