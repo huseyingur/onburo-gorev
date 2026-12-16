@@ -44,6 +44,10 @@ export async function GET(req) {
   const { data: auto, error: autoError } = await db.rpc('apply_plan_assignments', { p_from: catchUp[0] ?? addDays(today, -1), p_to: today });
   if (autoError) console.error('cron: otomatik atama yapılamadı', autoError.message); else assigned = auto;
 
+  // Kanal sorumluluğu (WhatsApp / e-posta): dün, bugün, yarın. Hata cron'u düşürmez.
+  const { error: dutyError } = await db.rpc('apply_channel_assignments', { p_from: addDays(today, -1), p_to: addDays(today, 1) });
+  if (dutyError) console.error('cron: kanal ataması yapılamadı', dutyError.message);
+
   // 3) E-posta hatırlatma (yalnızca "bildirim e-postası" girilmiş kullanıcılara)
   let sent = 0;
   if (process.env.RESEND_API_KEY) {
