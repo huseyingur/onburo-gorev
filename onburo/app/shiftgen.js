@@ -103,7 +103,7 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
     <details>
       <summary>Ayarlar</summary>
       <p><label><input type="checkbox" checked={cfg.restRule} onChange={e => setCfg({ ...cfg, restRule: e.target.checked })} /> B→A ve C→B geçişini engelle</label></p>
-      <p>{num('maxDays', 'En fazla ardışık gün')} {num('busyAt', 'Yoğun gün (giriş + çıkış oda)')} {num('busyExtra', 'Ek kişi')} {num('nightCAt', 'C blok gece için dolu oda')}</p>
+      <p>{num('maxDays', 'En fazla ardışık gün')} {num('busyAt', 'Yoğun gün (giriş + çıkış oda)')} {num('busyExtra', 'Yoğun günde ek D kişi')} {num('nightCAt', 'C blok gece için dolu oda')}</p>
       <p>{Object.entries(cfg.min).map(([k, v]) => <label key={k} style={{ display: 'inline-block', margin: 4 }}>{k.split('|')[0]}{k.split('|')[1] && ` ${k.split('|')[1]} Blok`} · {k.split('|')[2]} vardiyası <input type="number" min="0" style={{ width: 55 }} value={v} onChange={e => setCfg({ ...cfg, min: { ...cfg.min, [k]: +e.target.value } })} /></label>)}</p>
       <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Personel</th><th>Ekip / destek</th><th>Sabit vardiya</th><th>OFF günü</th><th>Blok</th></tr></thead>
         <tbody>{d.staff.map(s => { const p = cfg.people[s.id] || {}; return (<tr key={s.id}><td>{s.full_name}</td>

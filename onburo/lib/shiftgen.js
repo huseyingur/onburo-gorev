@@ -29,7 +29,7 @@ export const hardRest = (prev, next) => last(prev) === 'C' && works(next) && !['
 export function needs(cfg, stat) {
   const need = { ...cfg.min };
   if (!stat) return need;
-  if (stat.moves >= cfg.busyAt) for (const k of ['Resepsiyon||A', 'Resepsiyon||B', 'Bell||A', 'Bell||B']) need[k] = (need[k] || 0) + cfg.busyExtra;
+  if (stat.moves >= cfg.busyAt) for (const k of ['Resepsiyon||D', 'Bell||D']) need[k] = cfg.busyExtra;
   if (stat.occupied >= cfg.nightCAt) need['Rezidans|C|C'] = Math.max(1, need['Rezidans|C|C'] || 0);
   return need;
 }
@@ -84,7 +84,7 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
     for (const s of list) if (cfg.people[s.id]?.fixed === 'E' && !grid[s.id][d])
       set(s, 'E', teamOf(s, cfg) === 'Rezidans' ? cfg.people[s.id]?.block || 'A' : undefined);
 
-    const slots = Object.entries(need).sort((a, b) => 'CBA'.indexOf(a[0].slice(-1)) - 'CBA'.indexOf(b[0].slice(-1)));
+    const slots = Object.entries(need).filter(([k]) => !k.endsWith('|D')).sort((a, b) => 'CBA'.indexOf(a[0].slice(-1)) - 'CBA'.indexOf(b[0].slice(-1)));
     for (const [key, n] of slots) {
       const [team, block, code] = key.split('|');
       if (team === 'Santral' && santral.some(s => grid[s.id][d]?.v === 'D')) continue;
@@ -101,6 +101,26 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
       }
     }
     // Minimumdan artan personel
+    const cnt = (team, code) => list.filter(s => teamOf(s, cfg) === team && grid[s.id][d]?.v === code).length;
+    const free = team => list.filter(s => !grid[s.id][d] && teamOf(s, cfg) === team && fixedOf(s) !== 'C');
+    // Yoğun günlerde ek D vardiyası (öğlen desteği)
+    for (const team of ['Resepsiyon', 'Bell']) for (let i = 0; i < (need[team + '||D'] || 0); i++) {
+      const pick = free(team).find(s => !cfg.people[s.id]?.fixed && !clash(s, 'D') && !hardRest(prev(s), 'D'));
+      if (pick) set(pick, 'D');
+    }
+    // Artan personel: sabah (A) hiçbir zaman akşamdan (B) az olmasın, fark en çok 1 olsun
+    for (const team of ['Resepsiyon', 'Bell']) for (;;) {
+      const ok = (s, c, soft) => !clash(s, c) && !hardRest(prev(s), c) && (!cfg.people[s.id]?.fixed || cfg.people[s.id].fixed === c) &&
+        (soft || !(cfg.restRule && badRest(prev(s), c)));
+      const best = (c, soft) => free(team).filter(s => ok(s, c, soft))
+        .sort((a, b) => ((first(prev(b)) === c) * 20 + (usual(b) === c) * 10) - ((first(prev(a)) === c) * 20 + (usual(a) === c) * 10))[0];
+      const want = cnt(team, 'A') <= cnt(team, 'B') ? 'A' : 'B';
+      // Sabah öncelikli: gerekirse B→A kısa dinlenmesi (uyarı verilir), akşamdan fazla personel sabaha geçer
+      let code = want, pick = best(want, false) || (want === 'A' ? best('A', true) : null);
+      if (!pick) { code = want === 'A' ? 'B' : 'A'; pick = best(code, false); }
+      if (!pick) break;
+      set(pick, code);
+    }
     // Rezidans'ta fazla personel her zaman D vardiyasında
     for (const s of list.filter(x => !grid[x.id][d] && teamOf(x, cfg) === 'Rezidans')) set(s, hardRest(prev(s), 'D') ? 'B' : 'D', hardRest(prev(s), 'D') ? cfg.people[s.id]?.block || 'A' : undefined);
     for (const s of list.filter(x => !grid[x.id][d])) {
@@ -123,6 +143,11 @@ export function check({ ws, staff, cfg, grid, history, pending, stats }) {
       const have = list.filter(s => { const c = grid[s.id][d]; return teamOf(s, cfg) === team && (!block || c?.block === block) && c?.v.split('-').includes(code); }).length;
       if (team === 'Santral' && list.some(s => teamOf(s, cfg) === team && grid[s.id][d]?.v === 'D')) continue;
       if (have < n) out.push(`${day}: ${team}${block ? ' ' + block + ' blok' : ''} ${code} vardiyasında ${n - have} kişi eksik`);
+    }
+    for (const team of ['Resepsiyon', 'Bell']) {
+      const n = c => list.filter(s => teamOf(s, cfg) === team && grid[s.id][d]?.v === c).length;
+      if (n('A') < n('B')) out.push(`${day}: ${team} sabah (${n('A')}) akşamdan (${n('B')}) az`);
+      if (n('B') === 1) out.push(`${day}: ${team} akşam vardiyasında tek kişi var`);
     }
     const heads = list.filter(s => isSup(s) || isLead(s)).map(s => grid[s.id][d]?.v).filter(works);
     if (new Set(heads).size < heads.length) out.push(`${day}: Supervisor ve Shift Leader aynı vardiyada`);
