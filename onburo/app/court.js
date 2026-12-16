@@ -5,7 +5,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { supabase } from "../lib/supabase"; // ← export adı farklıysa düzeltin
 
 const TZ = "Europe/Nicosia";
-const ALLOWED = ["rezidans", "supervisor", "manager", "admin"];
+const ALLOWED = ["rezidans", "supervisor", "shift_leader", "manager", "admin"];
 const SL = ["08:00-09:30", "09:30-11:00", "11:00-12:30", "12:30-14:00", "14:00-15:30", "15:30-17:00", "17:00-18:30", "18:30-20:00", "20:00-21:30"];
 const DN = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
 const COURTS = { padel: "Padel", tenis: "Tenis" };

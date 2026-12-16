@@ -60,6 +60,7 @@ export const GROUPS = {
   admin: { label: 'Yönetici', role: 'admin', power: 5 },
   manager: { label: 'Manager', role: 'admin', power: 5 },
   supervisor: { label: 'Süpervizör', role: 'supervisor', power: 5 },
+  shift_leader: { label: 'Shift Leader', role: 'supervisor', power: 5 },
   receptionist: { label: 'Resepsiyonist', role: 'receptionist', power: 3 },
   santralist: { label: 'Santralist', role: 'receptionist', power: 2 },
   rezidans: { label: 'Rezidans', role: 'receptionist', power: 2 },

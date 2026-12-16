@@ -24,7 +24,7 @@ export async function notifyDuty(l, meId) {
   sysNotify(`${ch.data?.name || 'Kanal'} sizden alındı`, body, `duty-${l.id}`, 'shift');
 }
 
-export const DUTY_GROUPS = ['receptionist', 'santralist', 'supervisor'];
+export const DUTY_GROUPS = ['receptionist', 'santralist', 'supervisor', 'shift_leader'];
 
 // Ad(lar) üst satırda, soyadı alt satırda
 const nameLines = full => { const p = full.trim().split(/\s+/); return p.length > 1 ? [p.slice(0, -1).join(' '), p[p.length - 1]] : p; };

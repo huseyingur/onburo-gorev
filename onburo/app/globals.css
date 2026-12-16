@@ -538,3 +538,11 @@ select option{background:var(--surface);color:var(--ink)}
 }
 /* İletişim sorumluları sayfasında liste dar tutulur */
 .duty{max-width:560px}
+
+/* Vardiya devri çıktısı: yalnızca seçilen kayıt basılır */
+@media print{
+  body.printing *{visibility:hidden}
+  body.printing .print-target,body.printing .print-target *{visibility:visible}
+  body.printing .print-target{position:absolute;left:0;top:0;width:100%;border:0;box-shadow:none}
+  body.printing .print-target .btn,body.printing .print-target .linkbtn{display:none}
+}

@@ -6,6 +6,7 @@ import { RolesScreen, previewProfile } from './roles';
 import { usePermissions, canFor } from './perms';
 import { GroupsScreen } from './groups';
 import { HandoverScreen } from './handover';
+import { CloseScreen, DevirlerScreen } from './devir';
 import { AuditScreen } from './audit';
 import { UsageScreen, usePresence } from './usage';
 import { CheckinPage } from './checkin';
@@ -95,6 +96,7 @@ function Main() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'cash_handovers' }, kick)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'beo_groups' }, kick)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'handover_notes' }, kick)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'shift_closings' }, kick)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'leave_requests' }, kick)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'hotel_imports' }, kick)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'duty_managers' }, kick)
@@ -191,6 +193,8 @@ function Main() {
         {page === 'shift' && <ShiftView c={c} />}
         {page === 'plan' && <PlanScreen c={c} Head={PageHead} />}
         {page === 'handover' && <><PageHead page="handover" sub="Bir sonraki vardiyaya bırakılan notlar" /><HandoverScreen c={c} /></>}
+        {page === 'kapat' && <><PageHead page="kapat" sub="Checklist, kasa devri, devredilen işler ve notlar" /><CloseScreen c={c} /></>}
+        {page === 'devirler' && <><PageHead page="devirler" sub="Kim, kime, neyi devretti" /><DevirlerScreen c={c} /></>}
         {page === 'groups' && <GroupsScreen c={c} Tasks={GroupTasks} Head={PageHead} />}
         {page === 'kort' && <Court readOnly={!!pv} />}
         {page === 'un' && <Unassigned c={c} />}
