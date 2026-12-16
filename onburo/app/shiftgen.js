@@ -9,20 +9,13 @@ import { Loading, Modal, toast, ask, errText } from './ui';
 const CODES = ['', 'A', 'B', 'C', 'D', 'E', 'F', 'M', 'D-B', 'B-M', 'OFF', 'Y.I', 'A.I', 'U.I', 'R.I', 'CITY'];
 const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const BLOCKS = [['', 'Blok seç'], ['A', 'A Blok'], ['B', 'B Blok'], ['C', 'C Blok']];
-// Renk körlüğüne uygun (Okabe-Ito) palet + desen: renk tek başına ayırt edici değil
-const HEX = { Resepsiyon: '#56B4E9', Santral: '#009E73', Bell: '#D55E00', Buggy: '#A6761D', A: '#0072B2', B: '#E69F00', C: '#CC79A7', izin: '#F0E442', OFF: '#6B7280' };
-const PAT = {
-  B: 'repeating-linear-gradient(45deg, rgba(0,0,0,.3) 0 3px, transparent 3px 8px)',
-  C: 'radial-gradient(rgba(0,0,0,.4) 1.5px, transparent 2px) 0 0/8px 8px',
-  OFF: 'repeating-linear-gradient(-45deg, rgba(0,0,0,.35) 0 3px, transparent 3px 7px)'
-};
-const tint = (k, a = '77') => (HEX[k] ? [PAT[k], `linear-gradient(${HEX[k]}${a}, ${HEX[k]}${a})`, 'var(--surface)'].filter(Boolean).join(', ') : 'var(--surface)');
-const colorOf = (cell, team) => {
+const COLORS = { OFF: 'rgba(220,38,38,.28)', izin: 'rgba(245,158,11,.30)', A: 'rgba(37,99,235,.50)', B: 'rgba(250,204,21,.60)', C: 'rgba(217,70,239,.50)' };
+const tint = c => (c ? `linear-gradient(${c}, ${c}), var(--surface)` : 'var(--surface)');
+const colorOf = (cell, rez) => {
   const v = cell?.v;
-  if (!v) return null;
-  if (v === 'OFF') return 'OFF';
-  if (!/^[A-FM](-[A-FM])?$/.test(v)) return 'izin';
-  return team === 'Rezidans' ? cell.block || null : team;
+  if (v === 'OFF') return COLORS.OFF;
+  if (v && !/^[A-FM](-[A-FM])?$/.test(v)) return COLORS.izin;
+  return rez && v ? COLORS[cell.block] : null;
 };
 const label = c => c || '-';
 const mini = { padding: '3px 6px', textAlign: 'center', verticalAlign: 'middle' };
@@ -124,16 +117,16 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
     {warnings.length > 0 && <details open><summary>{warnings.length} uyarı</summary><ul>{warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></details>}
     {grid && <>
       <h3 id="taslak-duzenle">Taslak plan · değiştirmek için hücreye tıklayın</h3>
-      <p>{[['OFF', 'OFF'], ['izin', 'İzin'], ['A', 'Rezidans A Blok'], ['B', 'Rezidans B Blok'], ['C', 'Rezidans C Blok'], ['Resepsiyon', 'Resepsiyon'], ['Santral', 'Santral'], ['Bell', 'Bell'], ['Buggy', 'Buggy']].map(([k, l]) => <span key={k} style={{ background: tint(k), border: '1px solid var(--line2)', borderRadius: 6, padding: '2px 10px', margin: '0 6px 6px 0', display: 'inline-block', fontWeight: 600 }}>{l}</span>)}</p>
+      <p>{[['OFF', 'OFF'], ['izin', 'İzin'], ['A', 'A Blok'], ['B', 'B Blok'], ['C', 'C Blok']].map(([k, l]) => <span key={k} style={{ background: tint(COLORS[k]), border: '1px solid var(--line2)', borderRadius: 6, padding: '2px 10px', marginRight: 6, display: 'inline-block' }}>{l}</span>)}</p>
       <div style={{ overflowX: 'auto' }}><table><thead><tr><th style={sticky}>Personel</th>{days.map((x, i) => <th key={x}>{DAYS[i]} {x.slice(8)}</th>)}</tr></thead>
         <tbody>{TEAMS.map(team => {
           const members = d.staff.filter(s => grid[s.id] && teamOf(s, cfg) === team);
           const rez = team === 'Rezidans';
           return members.length > 0 && <Fragment key={team}>
-            <tr><th colSpan={8} style={{ background: team === 'Rezidans' ? 'var(--surface2)' : tint(team, 'CC'), color: 'var(--ink)' }}>{team} ({members.length})</th></tr>
+            <tr><th colSpan={8}>{team} ({members.length})</th></tr>
             {members.map(s => <tr key={s.id}>
-              <td style={{ ...sticky, borderLeft: `6px solid ${HEX[team] || 'var(--line2)'}` }}>{s.full_name}</td>
-              {days.map(day => { const x = grid[s.id][day], bg = tint(colorOf(x, team)); return (<td key={day} style={{ background: bg, minWidth: 112, padding: 6 }}>
+              <td style={sticky}>{s.full_name}</td>
+              {days.map(day => { const x = grid[s.id][day], bg = tint(colorOf(x, rez)); return (<td key={day} style={{ background: bg, minWidth: 112, padding: 6 }}>
                 {sel(x?.v, v => cell(s.id, day, { v }), CODES.map(c => [c, label(c)]), { background: bg, fontWeight: 600 })}
                 {rez && /^[A-FM]/.test(x?.v || '') && x.v !== 'A.I' && sel(x.block, v => cell(s.id, day, { block: v }), BLOCKS, { background: bg, marginTop: 4 })}
               </td>); })}
@@ -147,9 +140,9 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
         <tbody>{TEAMS.map(team => {
           const members = d.staff.filter(s => preview[s.id] && teamOf(s, cfg) === team);
           return members.length > 0 && <Fragment key={team}>
-            <tr><th colSpan={8} style={{ ...mini, textAlign: 'left', background: team === 'Rezidans' ? 'var(--surface2)' : tint(team, 'CC'), color: 'var(--ink)' }}>{team}</th></tr>
-            {members.map(s => <tr key={s.id}><td style={{ ...mini, textAlign: 'left', whiteSpace: 'nowrap', borderLeft: `6px solid ${HEX[team] || 'var(--line2)'}` }}>{s.full_name}</td>
-              {days.map(day => { const x = preview[s.id][day], rez = team === 'Rezidans'; return <td key={day} style={{ ...mini, background: tint(colorOf(x, team)) }}><b>{x?.v || '-'}</b>{rez && x?.block && <small> {x.block} Blok</small>}</td>; })}
+            <tr><th colSpan={8} style={mini}>{team}</th></tr>
+            {members.map(s => <tr key={s.id}><td style={{ ...mini, textAlign: 'left', whiteSpace: 'nowrap' }}>{s.full_name}</td>
+              {days.map(day => { const x = preview[s.id][day], rez = team === 'Rezidans'; return <td key={day} style={{ ...mini, background: tint(colorOf(x, rez)) }}><b>{x?.v || '-'}</b>{rez && x?.block && <small> {x.block} Blok</small>}</td>; })}
             </tr>)}
           </Fragment>;
         })}</tbody></table></div>
