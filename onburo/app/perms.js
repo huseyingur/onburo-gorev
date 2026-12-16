@@ -6,7 +6,7 @@ import { GROUPS } from '../lib/util';
 import { Field, toast, errText } from './ui';
 
 export const MODULES = {
-  gorevlerim: { label: 'Görev Merkezim', page: 'mine' },
+  gorevlerim: { label: 'Bugün (ana sayfa)', page: 'mine' },
   vardiya: { label: 'Vardiya Görevleri', page: 'shift' },
   vardiya_plani: { label: 'Shift', page: 'plan' },
   bilgilendirmeler: { label: 'Duyuru Merkezi', page: 'bilgi', write: true },

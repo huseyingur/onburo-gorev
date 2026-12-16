@@ -63,8 +63,8 @@ export function HandoverScreen({ c }) {
   </>);
 }
 
-function DeptNotes({ c, dept, body, setBody }) {
-  const [notes, setNotes, loadErr, retry] = useNotes(c, dept, null, 100);
+function DeptNotes({ c, dept, body, setBody, since = null, limit = 100 }) {
+  const [notes, setNotes, loadErr, retry] = useNotes(c, dept, since, limit);
   const [shift, setShift] = useState(nowShift());
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
 
@@ -109,4 +109,18 @@ function DeptNotes({ c, dept, body, setBody }) {
       </article>
     ))}
   </>);
+}
+
+/* Ana sayfanın altı: son 24 saatin notları ve hızlı not ekleme */
+export function HomeNotes({ c }) {
+  const [picked, setPicked] = useState(lastDept);
+  const [body, setBody] = useState('');
+  const [since] = useState(() => new Date(Date.now() - 24 * 3600e3).toISOString());
+  const dept = c.isMgr ? picked : myDept(c);
+  return (<section>
+    <h2>Vardiya devir notları</h2>
+    {c.isMgr && <div className="toolbar"><Segmented label="Departman" value={dept} onChange={d => { lastDept = d; setPicked(d); setBody(''); }} options={Object.entries(DEPTS)} /></div>}
+    <DeptNotes key={dept} c={c} dept={dept} body={body} setBody={setBody} since={since} limit={5} />
+    <a href="#handover">Tüm notlar</a>
+  </section>);
 }

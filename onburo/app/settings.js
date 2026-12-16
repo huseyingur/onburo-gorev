@@ -45,7 +45,7 @@ export function SettingsScreen({ account, Head }) {
         </div>
         <p className="meta">Arka plan rengi yalnızca açık temada görünür.</p>
         <div className="setrow"><span>Yazı boyutu</span><Segmented label="Yazı boyutu" value={prefs.font} onChange={v => set({ font: v })} options={[['normal', 'Normal'], ['large', 'Büyük']]} /></div>
-        <div className="setrow"><span>Açılış sayfası</span><Segmented label="Açılış sayfası" value={prefs.start_page} onChange={v => set({ start_page: v })} options={[['mine', 'Görevler'], ['shift', 'Vardiya'], ['handover', 'Devir']]} /></div>
+        <div className="setrow"><span>Açılış sayfası</span><Segmented label="Açılış sayfası" value={prefs.start_page} onChange={v => set({ start_page: v })} options={[['mine', 'Bugün'], ['shift', 'Vardiya'], ['handover', 'Devir']]} /></div>
       </>)}
     </section>
 

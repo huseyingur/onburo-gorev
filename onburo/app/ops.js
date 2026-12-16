@@ -68,7 +68,7 @@ export async function allReservations(ws, columns = '*') {
 }
 
 /* Haftanın verisi; Pazar'ın "ertesi gün" bilgisi için bir gün fazlası alınır */
-function useWeek(ws, ver) {
+export function useWeek(ws, ver) {
   const [s, setS] = useState({ loading: true });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {

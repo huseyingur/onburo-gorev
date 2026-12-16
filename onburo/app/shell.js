@@ -8,13 +8,12 @@ import { SHIFT_NAME } from './common';
 
 // Sayfa listesi tek yerde: ad, kısa ad (alt çubuk), bölüm ve gereken yetki
 export const PAGES = {
-  mine: { label: 'Görev Merkezim', short: 'Görevler', group: 'Günlük' },
+  mine: { label: 'Bugün', short: 'Bugün', group: 'Günlük' },
   ops: { label: 'Haftalık Operasyon', short: 'Operasyon', group: 'Günlük' },
   bilgi: { label: 'Duyuru Merkezi', short: 'Duyuru', group: 'Günlük' },
   shift: { label: 'Vardiya Görevleri', short: 'Vardiya', group: 'Günlük' },
   plan: { label: 'Shift', short: 'Shift', group: 'Günlük' },
   handover: { label: 'Vardiya Devir Notları', short: 'Devir', group: 'Günlük' },
-  request: { label: 'Misafir Talep ve Takip', short: 'Talepler', group: 'Günlük' },
   groups: { label: 'Grup Operasyonları', short: 'Gruplar', group: 'Günlük' },
   checkin: { label: 'Vardiya Kontrolleri', short: 'Kontroller', group: 'Günlük' },
   kort: { label: 'Kort Rezervasyon', short: 'Kort', group: 'Günlük', need: 'kort' },
@@ -28,7 +27,7 @@ export const PAGES = {
   roles: { label: 'Rol yetkileri', group: 'Sistem', need: 'admin' },
   settings: { label: 'Ayarlarım', group: 'Sistem' },
 };
-const BOTTOM = ['mine', 'bilgi', 'shift', 'handover', 'request'];
+const BOTTOM = ['mine', 'bilgi', 'shift', 'handover'];
 // Kort Rezervasyon yalnızca bu gruplara açıktır (asıl güvenlik veritabanındaki court_can() / court_admin() fonksiyonlarındadır)
 export const KORT_GROUPS = ['rezidans', 'supervisor', 'manager', 'admin'];
 export const allowed = (key, isMgr, isAdmin, can, group) => {

@@ -1,14 +1,15 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { todayStr, opDayStr, addDays, dateOf, fmtD, zonedIso } from '../lib/util';
-import { HandoverBanner, nowShift } from './handover';
+import { todayStr, opDayStr, addDays, dateOf, fmtD } from '../lib/util';
+import { HandoverBanner, HomeNotes, nowShift } from './handover';
 import { TASK_SELECT, itemsOf } from './checklist';
-import { Icon, Field, Segmented, SearchBox, Msg, Empty, toast, errText, DateInput } from './ui';
+import { Icon, Segmented, SearchBox, Empty, DateInput } from './ui';
 import { SHIFTS, lower, byDue } from './common';
 import { fetchAll, Loaded, useTaskScreen, PageHead } from './data';
 import { Task, Sections, ShiftGroups } from './task';
 import { DutyCard } from './duty';
+import { DaySummary, QuickTask } from './home';
 
 /* ---------- Ekranlar ---------- */
 /* Geniş ekranda yan sütun açık, dar ekranda kapalı başlar */
@@ -30,7 +31,7 @@ function FollowBanner({ c }) {
       <summary><b>Açık takipler ({list.length})</b><span className="preview">{list[0].title}</span></summary>
       {list.slice(0, 5).map(t => <div key={t.id} className="hn">{t.title}<div className="meta">{fmtD(t.due_date)} – {fmtD(t.due_at ? dateOf(t.due_at) : t.due_date)}</div></div>)}
       {list.length > 5 && <div className="meta">… ve {list.length - 5} takip daha</div>}
-      <a className="more" href="#request">Tümünü gör</a>
+      <a className="more" href="#shift">Tümünü gör</a>
     </details>
   );
 }
@@ -56,9 +57,11 @@ export function Mine({ c: base }) {
   const late = open.filter(t => new Date(t.due_at) < now).length;
   const soon = open.filter(t => new Date(t.due_at) >= now && new Date(t.due_at) < new Date(now.getTime() + 2 * 3600e3)).length;
   const openCount = tasks.filter(t => t.status === 'open').length;
+  const [adding, setAdding] = useState(false);
+  const duty = me.user_group === 'receptionist' || base.isMgr;
   return (<>
     <PageHead page="mine" sub={s.ok ? (openCount ? `${openCount} açık göreviniz var` : 'Açık göreviniz yok') : undefined}>
-      {c.isMgr && <a className="btn" href="#manage"><Icon name="manage" size={16} />Görev ekle</a>}
+      {!base.preview && <button type="button" className="btn" onClick={() => setAdding(true)}><Icon name="manage" size={16} />Görev ekle</button>}
     </PageHead>
     {base.pendingAnn > 0 && (
       <div className="notice is-warn" role="alert">
@@ -66,20 +69,20 @@ export function Mine({ c: base }) {
         <a className="btn sm push" href="#bilgi">Duyuru Merkezi'ne git</a>
       </div>
     )}
-    <DutyCard c={base} />
-    <div className="split">
-      <div className="split-main">
-        {(late > 0 || soon > 0) && <div className="notice is-warn">{late > 0 && <b>{late} görev gecikti</b>}{late > 0 && soon > 0 && ' · '}{soon > 0 && <span>{soon} görev 2 saat içinde bitiyor</span>}</div>}
+    {(late > 0 || soon > 0) && <div className="notice is-warn">{late > 0 && <b>{late} görev gecikti</b>}{late > 0 && soon > 0 && ' · '}{soon > 0 && <span>{soon} görev 2 saat içinde bitiyor</span>}</div>}
+    <div className={duty ? 'home' : 'home no-duty'}>
+      <div className="home-sum"><DaySummary c={base} /></div>
+      <div className="home-tasks">
+        <FollowBanner c={base} />
         <Loaded s={s}>
           {!tasks.length && <Empty title="Size atanmış görev yok" action={<a className="btn ghost" href="#shift">Vardiyanın tüm görevlerine bak</a>} />}
           <Sections list={tasks} c={c} />
         </Loaded>
       </div>
-      <aside className="split-side" aria-label="Devir ve takip özeti">
-        <HandoverBanner c={base} open={isWide()} />
-        <FollowBanner c={base} />
-      </aside>
+      {duty && <div className="home-duty"><DutyCard c={base} /></div>}
+      <div className="home-notes"><HomeNotes c={base} /></div>
     </div>
+    {adding && <QuickTask c={base} onClose={() => setAdding(false)} />}
   </>);
 }
 export function ShiftView({ c: base }) {
@@ -124,7 +127,6 @@ export function ShiftView({ c: base }) {
       <SearchBox value={find} onChange={setFind} label="Görev veya kişi ara" />
       <Segmented label="Durum" value={status} onChange={setStatus} options={[['', 'Hepsi'], ['open', 'Açık'], ['closed', 'Kapalı']]} />
     </div>
-    <DutyCard c={base} date={date} shift={shift} />
     <div className="split">
       <div className="split-main">
     <Loaded s={s}>
@@ -147,48 +149,6 @@ export function ShiftView({ c: base }) {
         <FollowBanner c={base} />
       </aside>
     </div>
-  </>);
-}
-/* Resepsiyonist: yönetime talep / misafir takibi görevi girer. Yalnızca "Misafir&Takip" kategorisi; vardiya ve gün otomatik */
-export function Requests({ c: base }) {
-  const cat = base.catList.find(k => k.name === 'Misafir&Takip');
-  const [title, setTitle] = useState(''); const [desc, setDesc] = useState(''); const [until, setUntil] = useState('');
-  const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
-  const [tasks, c, s] = useTaskScreen(base, async () => {
-    const since = new Date(Date.now() - 7 * 24 * 3600e3).toISOString();
-    const q = () => supabase.from('tasks').select(TASK_SELECT).eq('category_id', cat?.id ?? -1);
-    const [open, recent] = await Promise.all([fetchAll(() => q().eq('status', 'open')), fetchAll(() => q().neq('status', 'open').gte('created_at', since))]);
-    return [...open, ...recent].sort(byDue);
-  }, [cat?.id]);
-  const send = async e => {
-    e.preventDefault(); setMsg('');
-    if (!title.trim()) { setMsg('Başlık yazın.'); return; }
-    if (!cat) { setMsg('Kategori bulunamadı. Sayfayı yenileyin.'); return; }
-    setBusy(true);
-    const shift = nowShift(); const day = opDayStr(); // başlangıç: bugün; bitiş: seçilen gün (boşsa bugün) 23:59. Vardiyadan bağımsız görünür
-    const end = until || day;
-    if (end < day) { setBusy(false); setMsg('Bitiş tarihi bugünden önce olamaz.'); return; }
-    const { error } = await supabase.from('tasks').insert({ title: title.trim(), description: desc.trim() || null, category_id: cat.id, shift, due_date: day, due_at: zonedIso(end, '23:59') });
-    setBusy(false);
-    if (error) { setMsg('Gönderilemedi: ' + errText(error)); return; }
-    setTitle(''); setDesc(''); setUntil(''); toast('Talep gönderildi.'); base.bump();
-  };
-  return (<>
-    <PageHead page="request" sub="Misafir talebini veya yönetimden isteğinizi iletin. Herkes görür." />
-    <form className="card" onSubmit={send}>
-      <Field label="Başlık" required><input value={title} onChange={e => setTitle(e.target.value)} maxLength={200} placeholder="örn. 412 numaralı odaya bebek yatağı" /></Field>
-      <Field label="Açıklama" optional><textarea value={desc} onChange={e => setDesc(e.target.value)} /></Field>
-      <Field label="Takip bitiş tarihi" optional hint="Bu güne kadar (boşsa yalnızca bugün) her vardiyada görünür; tamamlanınca kapanır."><DateInput className="auto" min={opDayStr()} value={until} onChange={e => setUntil(e.target.value)} /></Field>
-      <Msg>{msg}</Msg>
-      <div className="actions"><button className="btn" disabled={busy}>{busy ? 'Gönderiliyor…' : 'Talebi gönder'}</button></div>
-    </form>
-    <section className="shiftblock">
-      <h2>Açık talepler ve son 7 günün kapananları</h2>
-      <Loaded s={s}>
-        {!tasks.length && <Empty title="Talep yok">Yukarıdaki formdan ilk talebi ekleyebilirsiniz.</Empty>}
-        <div className="list">{tasks.map(t => <Task key={t.id} t={t} c={c} who />)}</div>
-      </Loaded>
-    </section>
   </>);
 }
 export function Unassigned({ c: base }) {

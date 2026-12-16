@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { supabase, setReadOnly } from '../lib/supabase';
 import { RolesScreen, previewProfile } from './roles';
 import { usePermissions, canFor } from './perms';
@@ -12,7 +12,7 @@ import { PlanScreen } from './plan';
 import { SetupScreen } from './setup';
 import { OpsScreen } from './ops';
 import { useAnnouncements, AnnouncementsScreen, UrgentPopup } from './announce';
-import { NotifyPrompt, notifyAssigned } from './notify';
+import { NotifyPrompt, notifyAssigned, notifyGuest } from './notify';
 import { notifyDuty } from './duty';
 import { SettingsScreen } from './settings';
 import { useAccountPrefs, useAutoLogout } from '../lib/prefs';
@@ -23,7 +23,7 @@ import { goto, groupName } from './common';
 import { PageHead } from './data';
 import { Login } from './login';
 import { GroupTasks } from './task';
-import { Mine, ShiftView, Requests, Unassigned } from './views';
+import { Mine, ShiftView, Unassigned } from './views';
 import { Report } from './report';
 import { Manage } from './manage';
 import { TaskForm, CancelForm, NotesPanel, PresetForm } from './taskform';
@@ -86,7 +86,7 @@ function Main() {
     let timer;
     const kick = () => { clearTimeout(timer); timer = setTimeout(() => setVer(v => v + 1), 800); };
     const ch = supabase.channel('live-tasks')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, p => { notifyAssigned(p, session.user.id); kick(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, p => { notifyAssigned(p, session.user.id); notifyGuest(p, session.user.id, guestRef.current); kick(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'task_notes' }, kick)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'task_items' }, kick)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'cash_handovers' }, kick)
@@ -106,6 +106,15 @@ function Main() {
     const poll = setInterval(kick, 5 * 60e3); // bağlantı koparsa yedek
     return () => { clearTimeout(timer); clearInterval(poll); document.removeEventListener('visibilitychange', onVis); supabase.removeChannel(ch); };
   }, [session]);
+
+  const guestRef = useRef({});
+  useEffect(() => {
+    if (!me?.id) return;
+    supabase.from('staff').select('title').eq('profile_id', me.id)
+      .then(({ data }) => { guestRef.current.lead = (data || []).some(x => (x.title || '').toUpperCase().includes('SHIFT LEADER')); });
+  }, [me?.id]);
+  guestRef.current.cat = catList.find(k => k.name === 'Misafir&Takip')?.id;
+  guestRef.current.boss = me?.role === 'admin' || me?.role === 'supervisor';
 
   const ann = useAnnouncements(me?.active ? me.id : null, ver);
   const account = useAccountPrefs(session === undefined ? undefined : session?.user.id || null);
@@ -172,7 +181,6 @@ function Main() {
         {page === 'shift' && <ShiftView c={c} />}
         {page === 'plan' && <PlanScreen c={c} Head={PageHead} />}
         {page === 'handover' && <><PageHead page="handover" sub="Bir sonraki vardiyaya bırakılan notlar" /><HandoverScreen c={c} /></>}
-        {page === 'request' && <Requests c={c} />}
         {page === 'groups' && <GroupsScreen c={c} Tasks={GroupTasks} Head={PageHead} />}
         {page === 'kort' && <Court readOnly={!!pv} />}
         {page === 'un' && <Unassigned c={c} />}
