@@ -6,12 +6,14 @@ import { GROUPS } from '../lib/util';
 import { Field, toast, errText } from './ui';
 
 export const MODULES = {
-  gorevlerim: { label: 'Bugün (ana sayfa)', page: 'mine' },
-  vardiya: { label: 'Vardiya Görevleri', page: 'shift' },
+  operasyon: { label: 'Haftalık Operasyon', page: 'ops' },
   vardiya_plani: { label: 'Shift', page: 'plan' },
-  bilgilendirmeler: { label: 'Duyuru Merkezi', page: 'bilgi', write: true },
-  gruplar: { label: 'Grup Operasyonları', page: 'groups', write: true },
-  checkin: { label: 'Vardiya Kontrolleri', page: 'checkin', write: true },
+  vardiya: { label: 'Vardiya Görevleri', page: 'shift' },
+  devir: { label: 'Vardiya Devir Notları', page: 'handover', acts: ['add', 'delete'] },
+  gruplar: { label: 'Grup Operasyonları', page: 'groups', acts: ['add', 'edit', 'delete'] },
+  checkin: { label: 'Vardiya Kontrolleri', page: 'checkin', acts: ['add', 'edit', 'delete'] },
+  kort: { label: 'Kort Rezervasyon', page: 'kort', only: ['supervisor', 'rezidans'] },
+  bilgilendirmeler: { label: 'Duyuru Merkezi', page: 'bilgi', acts: ['add', 'edit', 'delete'] },
 };
 const ACTS = { view: 'Gör', add: 'Ekle', edit: 'Değiştir', delete: 'Sil' };
 const full = group => GROUPS[group]?.role === 'admin';
@@ -28,7 +30,7 @@ export function canFor(rows, profile) {
 
 export const pageVisible = (page, can) => {
   const m = Object.keys(MODULES).find(k => MODULES[k].page === page);
-  return !m || m === 'gorevlerim' || can(m, 'view');
+  return !m || can(m, 'view');
 };
 
 export function usePermissions(userId, ver) {
@@ -61,7 +63,7 @@ export function PermissionsCard({ c }) {
   return (
     <div className="card">
       <h2>Modül yetkileri</h2>
-      <p className="meta">Yönetici ve Manager her zaman tam yetkilidir. “—” olan yetkiler henüz bağlanmadı.</p>
+      <p className="meta">Yönetici ve Manager her zaman tam yetkilidir. Ana sayfa herkese açıktır. “—” olan yetkiler bu bölümde kullanılmaz.</p>
       <Field label="Kullanıcı grubu"><select value={group} onChange={e => setGroup(e.target.value)}>{groups.map(k => <option key={k} value={k}>{GROUPS[k].label}</option>)}</select></Field>
       <table>
         <thead><tr><th>Modül</th>{Object.values(ACTS).map(a => <th key={a}>{a}</th>)}</tr></thead>
@@ -70,8 +72,8 @@ export function PermissionsCard({ c }) {
             <tr key={m}>
               <td>{def.label}</td>
               {Object.entries(ACTS).map(([act, label]) => (
-                <td key={act}>{act === 'view' || def.write
-                  ? <input type="checkbox" aria-label={`${def.label}: ${label}`} checked={m === 'gorevlerim' && act === 'view' ? true : !!row(m)[`can_${act}`]} disabled={busy || (m === 'gorevlerim' && act === 'view')} onChange={e => set(m, act, e.target.checked)} />
+                <td key={act}>{(!def.only || def.only.includes(group)) && (act === 'view' || def.acts?.includes(act))
+                  ? <input type="checkbox" aria-label={`${def.label}: ${label}`} checked={!!row(m)[`can_${act}`]} disabled={busy} onChange={e => set(m, act, e.target.checked)} />
                   : '—'}</td>
               ))}
             </tr>

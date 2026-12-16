@@ -67,12 +67,12 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v49**.
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v52**.
 
 ## Domain gotchas
 
 - Three layers: `role` (admin / supervisor / receptionist; RLS) → `user_group` (admin, manager, supervisor, receptionist, santralist, rezidans, bellboy, bellcaptain, buggy, trainee) → `power` 1–5. **Admin and Manager are both `role = 'admin'`.** Admin and supervisor power is fixed at 5. Task `level` must be ≤ assignee power.
-- Module permissions (`role_permissions`) are enforced in the DB only for `gruplar`, `bilgilendirmeler` and `checkin`; other modules are UI-only.
+- Module permissions (`role_permissions`) are enforced in the DB (v51 restrictive policies); `operasyon` is UI-only, and supervisors bypass the `vardiya` / `vardiya_plani` read blocks.
 - "Görev şablonları" in the UI = `task_presets`; recurring definitions = `templates`.
 - Tasks with sub-items have no main assignee and are not "unassigned". Misafir&Takip tasks are unassigned by design.
 - `tasks.audience` / `templates.audience` (v43) limit visibility to teams via `seesTask` in `lib/util.js`; UI filter only, not RLS.

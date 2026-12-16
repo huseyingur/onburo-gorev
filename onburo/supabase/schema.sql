@@ -2353,3 +2353,177 @@ grant execute on function public.claim_channel(uuid, date, text) to authenticate
 
 alter publication supabase_realtime add table public.duty_channels, public.duty_assignments, public.duty_log;
 commit;
+
+-- ===== v49: herkes görev açabilir =====
+drop policy tasks_insert on tasks;
+create policy tasks_insert on tasks for insert to authenticated with check (
+  my_role() in ('admin','supervisor')
+  or (my_role() = 'receptionist' and cat_visible(category_id)
+      and kind = 'normal' and status = 'open'
+      and template_id is null and group_id is null and rule_id is null
+      and created_by = auth.uid()));
+
+-- ===== v50: elle atama ve kanal silme =====
+alter table public.duty_channels add column deleted boolean not null default false;  -- silinen kanal listeden kalkar, geçmişi kalır
+alter table public.duty_assignments drop constraint duty_assignments_source_check,
+  add constraint duty_assignments_source_check check (source in ('auto','self','manual'));
+alter table public.duty_log drop constraint duty_log_source_check,
+  add constraint duty_log_source_check check (source in ('auto','self','manual'));
+
+-- Elle atama (manual) üstüne alma gibi korunur
+create or replace function public.apply_channel_assignments(p_from date default null, p_to date default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_now timestamp := now() at time zone 'Europe/Nicosia';
+  v_day date; sh record; ch record; old record;
+  v_pool uuid[]; loads jsonb; v_pick uuid; v_started boolean;
+  n_changed int := 0; n_rows int;
+begin
+  if auth.uid() is not null and my_role() is null then raise exception 'Hesap pasif.'; end if;
+  p_from := coalesce(p_from, (v_now - interval '8 hours')::date);
+  p_to := coalesce(p_to, v_now::date);
+  if p_to < p_from or p_to - p_from > 14 then raise exception 'Tarih aralığı geçersiz.'; end if;
+
+  perform pg_advisory_xact_lock(hashtext('duty_assignments'));
+
+  for v_day in select g::date from generate_series(p_from::timestamp, p_to::timestamp, interval '1 day') g loop
+    for sh in select * from shift_types where code in ('A','B','C') order by sort loop
+      continue when (v_day + sh.end_offset) + sh.end_time <= v_now;
+      v_started := (v_day + sh.start_offset) + sh.start_time <= v_now;
+      v_pool := array(select p.uid from duty_pool(v_day) p where p.shift = sh.code);
+
+      -- pasife alınan kanallar listeden düşer
+      delete from duty_assignments d using duty_channels c
+        where c.id = d.channel_id and not c.active and d.duty_date = v_day and d.shift = sh.code;
+
+      -- yerinde kalacak atamaların yükü
+      select coalesce(jsonb_object_agg(k.user_id::text, k.w), '{}'::jsonb) into loads
+      from (
+        select d.user_id, sum(c.weight) as w from duty_assignments d join duty_channels c on c.id = d.channel_id
+        where d.duty_date = v_day and d.shift = sh.code and d.user_id = any (v_pool) and (d.source in ('self','manual') or v_started)
+        group by d.user_id
+      ) k;
+
+      for ch in select * from duty_channels where active order by weight desc, sort, name, id loop
+        select d.user_id, d.source into old from duty_assignments d
+          where d.duty_date = v_day and d.shift = sh.code and d.channel_id = ch.id;
+        continue when old.user_id = any (v_pool) and (old.source in ('self','manual') or v_started);
+
+        v_pick := null;
+        select u into v_pick
+        from unnest(v_pool) u
+        left join lateral (
+          select count(*) filter (where d.channel_id = ch.id) as same, coalesce(sum(c.weight), 0) as total
+          from duty_assignments d join duty_channels c on c.id = d.channel_id
+          where d.user_id = u and d.duty_date >= v_day - 30 and d.duty_date < v_day
+        ) h on true
+        order by coalesce((loads ->> u::text)::int, 0), h.same, h.total, md5(u::text || v_day::text || sh.code || ch.id::text)
+        limit 1;
+
+        if v_pick is not null then
+          loads := jsonb_set(loads, array[v_pick::text], to_jsonb(coalesce((loads ->> v_pick::text)::int, 0) + ch.weight));
+        end if;
+
+        insert into duty_assignments as d (duty_date, shift, channel_id, user_id, source)
+          values (v_day, sh.code, ch.id, v_pick, 'auto')
+          on conflict (duty_date, shift, channel_id) do update
+            set user_id = excluded.user_id, source = 'auto', assigned_at = now()
+            where d.user_id is distinct from excluded.user_id or d.source <> 'auto';
+        get diagnostics n_rows = row_count;
+        n_changed := n_changed + n_rows;
+
+        if v_started and old.user_id is not null and old.user_id is distinct from v_pick then
+          insert into duty_log (duty_date, shift, channel_id, from_user, to_user, source)
+            values (v_day, sh.code, ch.id, old.user_id, v_pick, 'auto');
+        end if;
+      end loop;
+    end loop;
+  end loop;
+  return jsonb_build_object('changed', n_changed);
+end $$;
+
+-- Elle seçilebilecek kişiler: o gün o vardiyada planlı resepsiyonistler
+create function public.duty_candidates(p_date date, p_shift text) returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select p.uid from duty_pool(p_date) p where p.shift = p_shift and my_role() in ('admin','supervisor')
+$$;
+revoke execute on function public.duty_candidates(date, text) from public, anon;
+grant execute on function public.duty_candidates(date, text) to authenticated;
+
+-- Yönetici / süpervizör sorumluyu değiştirir. p_user boşsa kanal otomatik dağıtıma döner.
+create function public.assign_channel(p_channel uuid, p_date date, p_shift text, p_user uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare sh shift_types%rowtype; v_old uuid;
+begin
+  if coalesce(my_role() not in ('admin','supervisor'), true) then raise exception 'Bu işlem için yetkiniz yok.'; end if;
+  perform pg_advisory_xact_lock(hashtext('duty_assignments'));
+  select * into sh from shift_types where code = p_shift and code in ('A','B','C');
+  if not found then raise exception 'Vardiya geçersiz.'; end if;
+  if (p_date + sh.end_offset) + sh.end_time <= now() at time zone 'Europe/Nicosia' then raise exception 'Bu vardiya bitmiş.'; end if;
+  if not exists (select 1 from duty_channels where id = p_channel and active) then raise exception 'Kanal bulunamadı.'; end if;
+  select user_id into v_old from duty_assignments where duty_date = p_date and shift = p_shift and channel_id = p_channel;
+
+  if p_user is null then
+    delete from duty_assignments where duty_date = p_date and shift = p_shift and channel_id = p_channel;
+    perform apply_channel_assignments(p_date, p_date);
+    return;
+  end if;
+  if not exists (select 1 from duty_pool(p_date) p where p.uid = p_user and p.shift = p_shift) then
+    raise exception 'Seçilen kişi bu vardiyada planlı değil.'; end if;
+  insert into duty_assignments (duty_date, shift, channel_id, user_id, source)
+    values (p_date, p_shift, p_channel, p_user, 'manual')
+    on conflict (duty_date, shift, channel_id) do update set user_id = excluded.user_id, source = 'manual', assigned_at = now();
+  if v_old is distinct from p_user then
+    insert into duty_log (duty_date, shift, channel_id, from_user, to_user, source)
+      values (p_date, p_shift, p_channel, v_old, p_user, 'manual');
+  end if;
+end $$;
+revoke execute on function public.assign_channel(uuid, date, text, uuid) from public, anon;
+grant execute on function public.assign_channel(uuid, date, text, uuid) to authenticated;
+
+-- ===== v51: modül yetkileri =====
+alter table public.role_permissions drop constraint role_permissions_module_check;
+alter table public.role_permissions add constraint role_permissions_module_check
+  check (module in ('gorevlerim','vardiya','vardiya_plani','bilgilendirmeler','gruplar','checkin','devir','operasyon','kort'));
+
+-- Eksik satırlar bugünkü davranışla tamamlanır (var olan ayarlar korunur)
+insert into public.role_permissions (user_group, module, can_view, can_add, can_edit, can_delete)
+select g, m,
+  m <> 'kort' or g in ('supervisor','rezidans'),
+  m = 'devir' or (g = 'supervisor' and m in ('vardiya','gruplar','bilgilendirmeler')),
+  g = 'supervisor' and m in ('vardiya','gruplar','bilgilendirmeler'),
+  m = 'devir' or (g = 'supervisor' and m in ('vardiya','gruplar','bilgilendirmeler'))
+from unnest(array['supervisor','receptionist','santralist','rezidans','bellboy','bellcaptain','buggy','trainee']) g
+cross join unnest(array['vardiya','vardiya_plani','bilgilendirmeler','gruplar','devir','operasyon','kort']) m
+on conflict (user_group, module) do nothing;
+
+-- "restrictive" kurallar var olan kuralları yalnızca daraltır
+create policy mod_devir_read on public.handover_notes as restrictive for select to authenticated using (has_perm('devir','view'));
+create policy mod_devir_add on public.handover_notes as restrictive for insert to authenticated with check (has_perm('devir','add'));
+create policy mod_devir_del on public.handover_notes as restrictive for delete to authenticated using (has_perm('devir','delete'));
+create policy mod_bilgi_read on public.announcements as restrictive for select to authenticated using (has_perm('bilgilendirmeler','view'));
+create policy mod_bilgi_files on public.announcement_files as restrictive for select to authenticated using (has_perm('bilgilendirmeler','view'));
+create policy mod_plan_read on public.staff_plan as restrictive for select to authenticated using ((select my_role()) in ('admin','supervisor') or has_perm('vardiya_plani','view'));
+create policy mod_stats_read on public.daily_stats as restrictive for select to authenticated using ((select my_role()) in ('admin','supervisor') or has_perm('vardiya_plani','view'));
+create policy mod_groups_read on public.beo_groups as restrictive for select to authenticated using ((select my_role()) in ('admin','supervisor') or has_perm('gruplar','view') or has_perm('operasyon','view'));
+
+-- Vardiya Görevleri kapalıysa kişi yalnızca kendisiyle ilgili görevleri, misafir taleplerini ve (yetkisi varsa) grup görevlerini görür
+create function public.task_mine(t uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from task_items i where i.task_id = t and i.assignee = auth.uid())
+      or exists (select 1 from cash_handovers h where h.task_id = t and (h.giver = auth.uid() or h.receiver = auth.uid()))
+$$;
+revoke execute on function public.task_mine(uuid) from public, anon;
+grant execute on function public.task_mine(uuid) to authenticated;
+create policy mod_tasks_read on public.tasks as restrictive for select to authenticated using (
+  (select my_role()) in ('admin','supervisor') or has_perm('vardiya','view') or assignee = auth.uid() or created_by = auth.uid() or task_mine(id)
+  or category_id = (select id from categories where name = 'Misafir&Takip')
+  or (group_id is not null and has_perm('gruplar','view')));
+
+do $$ declare t text; begin
+  foreach t in array array['court_apartments','court_reservations','court_log'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('create policy mod_kort on public.%I as restrictive for all to authenticated using (has_perm(''kort'',''view'')) with check (has_perm(''kort'',''view''))', t);
+    end if;
+  end loop;
+end $$;

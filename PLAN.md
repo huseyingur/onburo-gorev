@@ -23,7 +23,7 @@ Her aşama ayrı teslim edilir ve ayrı yayınlanır.
 - Shift planlama: İzin istekleri, Otomatik planlama ve ayarları (Shift sayfasından taşınır)
 - Personel Raporu, Haftalık Operasyon Kurulum
 
-## 5. Rol yetkileri (veritabanında da engellenir)
+## 5. Rol yetkileri (yapıldı; migration_v51)
 - Ana sayfa herkese açık
 - Ayarlanabilir: Shift, Vardiya Görevleri, Vardiya Devir Notları, Grup Operasyonları, Vardiya Kontrolleri, Kort Rezervasyon, Duyuru Merkezi
 

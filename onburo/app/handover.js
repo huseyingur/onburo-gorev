@@ -29,7 +29,7 @@ function useNotes(c, dept, since, limit) {
 
 /* Görevlerim yanında: son 24 saatin devir notları. Yönetim her departmanı ayrı kartta görür */
 export function HandoverBanner({ c, open }) {
-  const depts = c.isMgr ? Object.keys(DEPTS) : [myDept(c)];
+  const depts = !c.can('devir', 'view') ? [] : c.isMgr ? Object.keys(DEPTS) : [myDept(c)];
   return depts.map(d => <DeptBanner key={d} c={c} dept={d} open={open} />);
 }
 
@@ -84,7 +84,7 @@ function DeptNotes({ c, dept, body, setBody, since = null, limit = 100 }) {
   };
 
   return (<>
-    <form className="card" onSubmit={add}>
+    {c.can('devir', 'add') && <form className="card" onSubmit={add}>
       <Field label={`Devir notu (${DEPTS[dept]})`} hint="Yarım kalan işler, misafir istekleri, arızalar…">
         <textarea value={body} onChange={e => setBody(e.target.value)} maxLength={2000} placeholder="Bir sonraki vardiyanın bilmesi gerekenler" />
       </Field>
@@ -95,7 +95,7 @@ function DeptNotes({ c, dept, body, setBody, since = null, limit = 100 }) {
         </label>
         <button className="btn push" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Not ekle'}</button>
       </div>
-    </form>
+    </form>}
     {!notes && !loadErr && <Loading rows={2} />}
     {loadErr && <LoadError error={loadErr} onRetry={retry} />}
     {notes && !notes.length && <Empty title="Henüz devir notu yok">İlk notu yukarıdan ekleyebilirsiniz.</Empty>}
@@ -103,7 +103,7 @@ function DeptNotes({ c, dept, body, setBody, since = null, limit = 100 }) {
       <article className="card" key={n.id}>
         <div className="inline between">
           <span className="meta"><b>{SHIFT[n.from_shift]}</b> · {c.names[n.created_by] || '—'} · {fmtDT(n.created_at)}</span>
-          {(c.isMgr || n.created_by === c.me.id) && <button type="button" className="btn quiet sm" aria-label={`Notu sil: ${fmtDT(n.created_at)}`} onClick={() => del(n)}>Sil</button>}
+          {(c.isMgr || n.created_by === c.me.id) && c.can('devir', 'delete') && <button type="button" className="btn quiet sm" aria-label={`Notu sil: ${fmtDT(n.created_at)}`} onClick={() => del(n)}>Sil</button>}
         </div>
         <div className="pre">{n.body}</div>
       </article>
@@ -117,6 +117,7 @@ export function HomeNotes({ c }) {
   const [body, setBody] = useState('');
   const [since] = useState(() => new Date(Date.now() - 24 * 3600e3).toISOString());
   const dept = c.isMgr ? picked : myDept(c);
+  if (!c.can('devir', 'view')) return null;
   return (<section>
     <h2>Vardiya devir notları</h2>
     {c.isMgr && <div className="toolbar"><Segmented label="Departman" value={dept} onChange={d => { lastDept = d; setPicked(d); setBody(''); }} options={Object.entries(DEPTS)} /></div>}
