@@ -55,43 +55,10 @@ revoke all on audit_log from anon, authenticated;
 grant select on audit_log to authenticated;
 grant all on audit_log to service_role;
 alter table audit_log enable row level security;
-create policy "audit_read" on audit_log for select to authenticated using (my_role() = 'admin');
+-- schema.sql'deki SON tanım (v19): süpervizör de denetim kaydını okur
+create policy audit_read on audit_log for select to authenticated using (my_role() in ('admin','supervisor'));
 
--- GERÇEK audit_row(): supabase/schema.sql içindeki SON tanımın (v23 sonrası) birebir kopyası.
--- Orada değişirse burada da güncellenir.
-create or replace function audit_row() returns trigger language plpgsql security definer set search_path = public as $$
-declare o jsonb; n jsonb; d jsonb; src jsonb; k text; rid uuid; nm text; lbl text; tt text;
-  sys boolean := coalesce(current_setting('app.auto_assign', true), '') = '1';
-  skip text[] := array['completed_at','completed_by','cancelled_at','cancelled_by','created_at','created_by','updated_at','updated_by','archived_by','email','notify_email','report_path'];
-begin
-  o := case when tg_op in ('UPDATE','DELETE') then to_jsonb(old) end;
-  n := case when tg_op in ('INSERT','UPDATE') then to_jsonb(new) end;
-  src := coalesce(n, o);
-  if tg_op = 'UPDATE' then
-    d := '{}'::jsonb;
-    for k in select jsonb_object_keys(n) loop
-      if k <> all(skip) and (n -> k) is distinct from (o -> k) then
-        d := d || jsonb_build_object(k, jsonb_build_array(o -> k, n -> k));
-      end if;
-    end loop;
-    if d = '{}'::jsonb then return null; end if;
-  else
-    d := src - skip;
-  end if;
-  begin rid := coalesce(src ->> 'id', src ->> 'task_id')::uuid; exception when others then rid := null; end;
-  lbl := coalesce(src ->> 'title', src ->> 'name', src ->> 'label', src ->> 'full_name');
-  if tg_table_name in ('task_items','cash_handovers') then
-    select title into tt from tasks where id = (src ->> 'task_id')::uuid;
-    lbl := coalesce(lbl || ' — ', '') || coalesce(tt, '');
-  end if;
-  if sys then nm := 'Sistem (vardiya planı)';
-  else select full_name into nm from profiles where id = auth.uid();
-  end if;
-  insert into audit_log(actor, actor_name, action, table_name, row_id, label, details)
-    values (case when sys then null else auth.uid() end, nm, tg_op, tg_table_name, rid, lbl, d);
-  return null;
-end $$;
-revoke execute on function audit_row() from public, anon, authenticated;
+-- (audit_row() kopyası yok: Bilgi Merkezi audit_row() kullanmaz; wiki_pages_audit() içerik yazmaz)
 
 -- storage: yalnızca bucket ve nesne tabloları (canlıda RLS açık, roller tam yetkili)
 create table storage.buckets (

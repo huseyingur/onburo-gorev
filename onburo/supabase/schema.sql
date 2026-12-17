@@ -3102,7 +3102,34 @@ create policy "wiki_foto_insert" on storage.objects for insert to authenticated
 create policy "wiki_foto_delete" on storage.objects for delete to authenticated
   using (bucket_id = 'wiki-foto' and public.wiki_is_editor());
 
--- Denetim: yalnızca wiki_pages (içerik değişince eski ve yeni içerik [eski, yeni] olarak kalır).
+-- Denetim: yalnızca wiki_pages. audit_row() KULLANILMAZ: denetim kaydını süpervizör de okur (v19), oysa eski sürüm ve arşivli
+-- sayfa içeriği yalnızca Yönetici + Manager içindir. Bu işlev sayfa içeriğini (blocks) audit_log'a yazmaz: içerik değişince
+-- "blocks": "değişti", ekleme / silmede "blocks": "<n> blok" yazar. Eski içerik wiki_page_versions'ta (yalnız Yönetici / Manager) durur.
 -- Taslak, bildirim ve sürüm tablolarına denetim tetikleyicisi bilerek konmadı.
+create function public.wiki_pages_audit() returns trigger language plpgsql security definer set search_path = public as $$
+declare o jsonb; n jsonb; d jsonb := '{}'::jsonb; k text; nm text;
+  skip text[] := array['blocks', 'updated_at'];
+begin
+  o := case when tg_op in ('UPDATE', 'DELETE') then to_jsonb(old) end;
+  n := case when tg_op in ('INSERT', 'UPDATE') then to_jsonb(new) end;
+  if tg_op = 'UPDATE' then
+    for k in select jsonb_object_keys(n) loop
+      if k <> all(skip) and (n -> k) is distinct from (o -> k) then
+        d := d || jsonb_build_object(k, jsonb_build_array(o -> k, n -> k));
+      end if;
+    end loop;
+    if (n -> 'blocks') is distinct from (o -> 'blocks') then
+      d := d || jsonb_build_object('blocks', 'değişti');
+    end if;
+    if d = '{}'::jsonb then return null; end if;
+  else
+    d := coalesce(n, o) - skip || jsonb_build_object('blocks', jsonb_array_length(coalesce(n, o) -> 'blocks') || ' blok');
+  end if;
+  select full_name into nm from profiles where id = auth.uid();
+  insert into audit_log (actor, actor_name, action, table_name, row_id, label, details)
+    values (auth.uid(), nm, tg_op, tg_table_name, (coalesce(n, o) ->> 'id')::uuid, coalesce(n, o) ->> 'title', d);
+  return null;
+end $$;
+revoke execute on function public.wiki_pages_audit() from public, anon, authenticated;
 create trigger audit_wiki_pages after insert or update or delete on public.wiki_pages
-  for each row execute function audit_row();
+  for each row execute function public.wiki_pages_audit();
