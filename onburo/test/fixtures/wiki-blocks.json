@@ -44,6 +44,7 @@
   {"ad":"image caption 200 karakter geçerli","blocks":[{"type":"image","path":"0b3c9a52-7d1e-4f60-8a2b-5c4d3e2f1a09.jpg","caption":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],"ok":true},
   {"ad":"image caption 201 karakter geçersiz","blocks":[{"type":"image","path":"0b3c9a52-7d1e-4f60-8a2b-5c4d3e2f1a09.jpg","caption":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],"ok":false},
   {"ad":"image caption sayı geçersiz","blocks":[{"type":"image","path":"0b3c9a52-7d1e-4f60-8a2b-5c4d3e2f1a09.jpg","caption":5}],"ok":false},
+  {"ad":"image caption null geçersiz","blocks":[{"type":"image","path":"0b3c9a52-7d1e-4f60-8a2b-5c4d3e2f1a09.jpg","caption":null}],"ok":false},
   {"ad":"image yolu ../x.jpg geçersiz","blocks":[{"type":"image","path":"../x.jpg"}],"ok":false},
   {"ad":"image yolu klasörlü geçersiz","blocks":[{"type":"image","path":"a/0b3c9a52-7d1e-4f60-8a2b-5c4d3e2f1a09.jpg"}],"ok":false},
   {"ad":"image yolu büyük harfli uuid geçersiz","blocks":[{"type":"image","path":"0B3C9A52-7D1E-4F60-8A2B-5C4D3E2F1A09.jpg"}],"ok":false},
