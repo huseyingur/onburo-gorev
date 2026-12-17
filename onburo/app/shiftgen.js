@@ -2,7 +2,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { addDays, fmtD, monday, todayStr } from '../lib/util';
-import { DEFAULTS, TEAMS, teamOf, generate, check } from '../lib/shiftgen';
+import { DEFAULTS, TEAMS, teamOf, generate, check, parseCode } from '../lib/shiftgen';
 import { dayStats } from '../lib/hotelstats';
 import { compareStaff, isFom } from '../lib/staffsort';
 import { fetchAll } from './data';
@@ -43,6 +43,7 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
   const [ws, setWs] = useState(shown > monday(todayStr()) ? shown : next);
   const [dirty, setDirty] = useState(false);
   const [preview, setPreview] = useState(null);
+  const [ed, setEd] = useState(null); // elle kod girilen hücre: { key, text }
   const [d, setD] = useState(null);
   const [cfg, setCfg] = useState(DEFAULTS);
   const [grid, setGrid] = useState(null);
@@ -148,7 +149,18 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
             {members.map(s => <tr key={s.id}>
               <td style={sticky}>{s.full_name}<br /><small>{s.title}</small></td>
               {days.map(day => { const x = grid[s.id][day], bg = tint(colorOf(x, rez)), fg = fgOf(x, rez); return (<td key={day} style={{ background: bg, color: fg, minWidth: 112, padding: 6 }}>
-                {sel(x?.v, v => cell(s.id, day, { v }), CODES.map(c => [c, label(c)]), { background: bg, color: fg, fontWeight: 600 })}
+                {ed?.key === s.id + day
+                  ? <input autoFocus size={6} placeholder="A+D" aria-label="Özel vardiya kodu" style={{ background: bg, color: fg, fontWeight: 600 }} value={ed.text}
+                      onChange={e => setEd({ key: ed.key, text: e.target.value })}
+                      onKeyDown={e => { if (e.key === 'Escape') setEd(null); else if (e.key === 'Enter') e.currentTarget.blur(); }}
+                      onBlur={() => {
+                        const v = parseCode(ed.text); setEd(null);
+                        if (v === null) toast('Geçersiz kod. Örnek: A+D (A, B, C, D, E, F, M harflerinin birleşimi) ya da OFF, Y.I');
+                        else if (v) cell(s.id, day, { v });
+                      }} />
+                  : sel(x?.v, v => (v === '__ozel' ? setEd({ key: s.id + day, text: '' }) : cell(s.id, day, { v })),
+                      [...CODES.map(c => [c, label(c)]), ...(x?.v && !CODES.includes(x.v) ? [[x.v, x.v]] : []), ['__ozel', 'Özel kod…']],
+                      { background: bg, color: fg, fontWeight: 600 })}
                 {rez && /^[A-FM]/.test(x?.v || '') && x.v !== 'A.I' && sel(x.block, v => cell(s.id, day, { block: v }), BLOCKS, { background: bg, color: fg, marginTop: 4 })}
               </td>); })}
             </tr>)}
