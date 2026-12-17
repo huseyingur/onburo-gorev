@@ -13,9 +13,13 @@ const startMs = (d, s) => new Date(zonedIso(s === 'C' ? addDays(d, 1) : d, SHIFT
 const label = (d, s) => `${fmtD(d)} · ${SHIFT_NAME(s)}`;
 const STATUS = { bekliyor: ['Devralan imzası bekliyor', 'is-late'], kapali: ['Kapatıldı', 'is-ok'], iade: ['İade edildi', 'is-urgent'] };
 
+// Devir sistemi 17.12.2026 A vardiyasıyla başladı: öncesi kapatılmak üzere listelenmez, eksik sayılmaz
+const FIRST_DAY = '2026-12-17';
+
 /* from gününden bugüne başlamış vardiyalar, en yenisi önce */
 function startedShifts(from) {
   const out = []; const now = Date.now();
+  if (from < FIRST_DAY) from = FIRST_DAY;
   for (let d = opDayStr(); d >= from; d = addDays(d, -1))
     for (const s of [...SHIFT_KEYS].reverse()) if (startMs(d, s) <= now) out.push({ date: d, shift: s, key: `${d}|${s}` });
   return out;
