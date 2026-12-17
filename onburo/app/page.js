@@ -8,7 +8,7 @@ import { HandoverScreen } from './handover';
 import { AuditScreen } from './audit';
 import { UsageScreen, usePresence } from './usage';
 import { CheckinPage } from './checkin';
-import { PlanScreen } from './plan';
+import { PlanScreen, StaffPage, AutoPage, LeavesPage, AutoPlanPage } from './plan';
 import { SetupScreen } from './setup';
 import { OpsScreen } from './ops';
 import { useAnnouncements, AnnouncementsScreen, UrgentPopup } from './announce';
@@ -173,6 +173,10 @@ function Main() {
         {page === 'kort' && <Court readOnly={!!pv} />}
         {page === 'un' && <Unassigned c={c} />}
         {page === 'report' && <Report c={c} />}
+        {page === 'staffs' && <><PageHead page="staffs" sub="Plan personeli, uygulama hesabı ve işe giriş tarihi" /><StaffPage c={c} /></>}
+        {page === 'autoassign' && <><PageHead page="autoassign" sub="Plandaki kişilere görevlerin otomatik atanması" /><AutoPage c={c} /></>}
+        {page === 'leaves' && <><PageHead page="leaves" sub="Personel izin talepleri" /><LeavesPage c={c} /></>}
+        {page === 'autoplan' && <><PageHead page="autoplan" sub="Haftalık vardiya planını otomatik oluştur" /><AutoPlanPage c={c} /></>}
         {page === 'manage' && <Manage c={c} />}
         {page === 'setup' && <SetupScreen c={c} Head={PageHead} />}
         {page === 'users' && <Users c={c} />}

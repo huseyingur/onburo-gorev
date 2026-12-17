@@ -7,6 +7,9 @@ import { todayStr, addDays, monday, fmtD, zonedIso } from '../lib/util';
 import { readWorkbook, parseWorkbook, rangeText, fmtClock, slotOf } from '../lib/shiftplan';
 import { useLeaves, LeaveTab, covers } from './leave';
 import { ShiftGen } from './shiftgen';
+import { dayStats } from '../lib/hotelstats';
+import { fetchAll } from './data';
+import { compareStaff, groupOf, groupRank } from '../lib/staffsort';
 import { Modal, Segmented, Field, Msg, Loading, LoadError, Empty, toast, ask, errText, useModalClean } from './ui';
 
 const DAY = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
@@ -37,7 +40,7 @@ function usePlan(ws, ver, withNotes) {
   useEffect(() => {
     let live = true;
     (async () => {
-      const [ty, ab, st, pl, ds, nt] = await Promise.all([
+      const [ty, ab, st, pl, ds, nt, hr, hv, he] = await Promise.all([
         supabase.from('shift_types').select('*').order('sort'),
         supabase.from('absence_types').select('*').order('sort'),
         supabase.from('staff').select('*').order('sort_order'),
@@ -45,7 +48,11 @@ function usePlan(ws, ver, withNotes) {
         supabase.from('staff_plan').select('*').gte('plan_date', addDays(ws, -1)).lte('plan_date', addDays(ws, 6)),
         supabase.from('daily_stats').select('*').gte('plan_date', ws).lte('plan_date', addDays(ws, 6)),
         // Notlar yalnızca admin / süpervizöre açıktır (veritabanı kuralı da aynısını uygular)
-        withNotes ? supabase.from('plan_notes').select('body').eq('week_start', ws).maybeSingle() : Promise.resolve({ data: null, error: null })
+        withNotes ? supabase.from('plan_notes').select('body').eq('week_start', ws).maybeSingle() : Promise.resolve({ data: null, error: null }),
+        // Giriş / çıkış / doluluk / yoğunluk için Weekly Setup verisi (yoksa üst satırlar daily_stats'tan gelir)
+        fetchAll(() => supabase.from('hotel_reservations').select('*').eq('week_start', ws)).catch(() => []),
+        supabase.from('hotel_vip_rules').select('*'),
+        supabase.from('hotel_events').select('*').gte('event_date', ws).lte('event_date', addDays(ws, 6))
       ]);
       if (!live) return;
       const error = [ty, ab, st, pl, ds, nt].find(x => x.error)?.error;
@@ -56,7 +63,8 @@ function usePlan(ws, ver, withNotes) {
         absences: Object.fromEntries((ab.data || []).map(t => [t.code, t])),
         staff: st.data || [], rows: pl.data || [],
         stats: Object.fromEntries((ds.data || []).map(x => [x.plan_date, x])),
-        notes: nt.data?.body || ''
+        notes: nt.data?.body || '',
+        hot: { rows: hr || [], rules: hv.data || [], events: he.data || [] }
       });
     })();
     return () => { live = false; };
@@ -88,7 +96,6 @@ export function PlanScreen({ c, Head }) {
   return (<>
     <Head page="plan" sub="Haftalık çalışma planı">
       {c.isMgr && <button type="button" className="btn ghost" onClick={() => setDlg('auto')}>Otomatik atama</button>}
-      {c.isMgr && <button type="button" className="btn ghost" onClick={() => setDlg('staff')}>Personel</button>}
       {c.isMgr && <button type="button" className="btn ghost" onClick={() => setDlg('gen')}>Otomatik plan</button>}
       {c.isMgr && <button type="button" className="btn ghost" onClick={() => setDlg('import')}>Excel yükle</button>}
       {tab === 'leave'
@@ -126,7 +133,6 @@ export function PlanScreen({ c, Head }) {
     </>)}
 
     {dlg === 'import' && <ImportDialog types={d.types || {}} onClose={() => setDlg(null)} onDone={wk => { setDlg(null); if (wk) setDate(wk); c.bump(); }} />}
-    {dlg === 'staff' && <StaffDialog c={c} onClose={() => setDlg(null)} />}
     {dlg === 'auto' && <AutoDialog staff={d.staff || []} onClose={() => setDlg(null)} onDone={() => { setDlg(null); c.bump(); }} />}
   </>);
 }
@@ -229,21 +235,25 @@ function WeekView({ d, ws, dept, byStaff, today, myId, isMgr, leaves }) {
   const asked = (s, x) => s.profile_id && leaves.find(r => r.user_id === s.profile_id && ['pending', 'approved'].includes(r.status) && covers(r, x));
   const dates = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
   const inWeek = new Set((d.rows || []).filter(r => r.plan_date >= ws).map(r => r.staff_id));
-  const list = d.staff.filter(s => (s.active || inWeek.has(s.id)) && (!dept || s.department === dept));
-  const depts = [...new Set(list.map(s => s.department))];
+  const list = d.staff.filter(s => (s.active || inWeek.has(s.id)) && (!dept || s.department === dept)).sort(compareStaff);
+  const depts = [...new Set(list.map(groupOf))].sort((a, b) => groupRank(a) - groupRank(b));
+  const ds = dates.map(x => (d.hot?.rows?.length ? dayStats(d.hot.rows, x, d.hot.events.filter(e => e.event_date === x).length, d.hot.rules, []) : null));
+  const lines = [['checkin', 'Giriş'], ['checkout', 'Çıkış'], ['occupied_rooms', 'Gün sonu oda']];
+  const val = (i, k) => (ds[i] ? { checkin: ds[i].arrivals.rooms, checkout: ds[i].departures.rooms, occupied_rooms: ds[i].occupied.rooms }[k] : d.stats[dates[i]]?.[k]);
   return (<>
     <div className="tscroll">
       <table className="plantable">
         <thead>
           <tr><th className="sticky">Ad Soyad</th>{dates.map(x => <th key={x} className={x === today ? 'is-today' : ''}>{dayName(x).slice(0, 3)}<br /><small>{fmtD(x)}</small></th>)}</tr>
-          {['checkin', 'checkout', 'occupied_rooms'].some(k => dates.some(x => d.stats[x]?.[k] != null)) && [['checkin', 'C/in'], ['checkout', 'C/out'], ['occupied_rooms', 'Dolu oda']].map(([k, l]) => (
-            <tr key={k} className="statline"><th className="sticky">{l}</th>{dates.map(x => <td key={x}>{d.stats[x]?.[k] ?? ''}</td>)}</tr>
-          ))}
+          {lines.some(([k]) => dates.some((x, i) => val(i, k) != null)) && <>
+            {lines.map(([k, l]) => <tr key={k} className="statline"><th className="sticky">{l}</th>{dates.map((x, i) => <td key={x}>{val(i, k) ?? ''}</td>)}</tr>)}
+            {ds.some(Boolean) && <tr className="statline"><th className="sticky">Yoğunluk</th>{dates.map((x, i) => <td key={x}>{ds[i] ? <><b>{ds[i].score}</b><br /><small>{ds[i].level}</small></> : ''}</td>)}</tr>}
+          </>}
         </thead>
         <tbody>
           {depts.map(dp => (<Fragment key={dp}>
             <tr className="deptrow"><th className="sticky" colSpan={8}>{dp || 'Diğer'}</th></tr>
-            {list.filter(s => s.department === dp).map(s => (
+            {list.filter(s => groupOf(s) === dp).map(s => (
               <tr key={s.id} className={s.id === myId ? 'is-me' : ''}>
                 <th className="sticky" scope="row">{s.full_name}<small>{s.title}</small>{!s.active && <small> · ayrıldı</small>}</th>
                 {dates.map(x => { const r = byStaff[s.id]?.[x]; return (
@@ -369,7 +379,7 @@ function ImportDialog({ types, onClose, onDone }) {
 }
 
 /* ---------- Personel: uygulama hesabı eşleştirme ve pasif / aktif ---------- */
-function StaffDialog({ c, onClose }) {
+export function StaffPage({ c }) {
   const [list, setList] = useState(null); const [err, setErr] = useState(''); const [all, setAll] = useState(false);
   const load = () => supabase.from('staff').select('*').order('sort_order').then(({ data, error }) => { if (error) setErr(errText(error)); else setList(data); });
   useEffect(() => { load(); }, []);
@@ -384,15 +394,16 @@ function StaffDialog({ c, onClose }) {
   };
   const taken = new Set((list || []).map(s => s.profile_id).filter(Boolean));
   return (
-    <Modal title="Plan personeli" subtitle="Uygulama hesabını plandaki kişiyle eşleştirin; kişi 'Planım' ekranında kendi planını görür." onClose={onClose}>
+    <div className="card">
+      <p className="hint">Uygulama hesabını plandaki kişiyle eşleştirin; kişi 'Planım' ekranında kendi planını görür. İşe giriş tarihi, aynı görevdeki kişilerin sıralamasında kullanılır.</p>
       <Msg>{err}</Msg>
       {!list && !err && <Loading rows={3} />}
       {list && (<>
         <label className="toggle"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} />Ayrılanları da göster</label>
         <table className="plantable staffedit">
-          <thead><tr><th>Ad Soyad</th><th>Uygulama hesabı</th><th /></tr></thead>
+          <thead><tr><th>Ad Soyad</th><th>Uygulama hesabı</th><th>İşe giriş</th><th /></tr></thead>
           <tbody>
-            {list.filter(s => all || s.active).map(s => (
+            {[...list].filter(s => all || s.active).sort((a, b) => groupRank(groupOf(a)) - groupRank(groupOf(b)) || compareStaff(a, b)).map(s => (
               <tr key={s.id} className={s.active ? '' : 'is-off'}>
                 <th scope="row">{s.full_name}<small>{s.title}{s.department ? ` · ${s.department}` : ''}</small></th>
                 <td>
@@ -401,6 +412,7 @@ function StaffDialog({ c, onClose }) {
                     {c.people.filter(p => p.active && (!taken.has(p.id) || p.id === s.profile_id)).map(p => <option key={p.id} value={p.id}>{p.full_name || p.username}</option>)}
                   </select>
                 </td>
+                <td><input type="date" aria-label={`${s.full_name} işe giriş tarihi`} value={s.hired_on || ''} onChange={e => save(s, { hired_on: e.target.value || null })} /></td>
                 <td>
                   <button type="button" className="btn ghost sm" onClick={async () => {
                     if (s.active && !(await ask({ title: `${s.full_name} ayrıldı olarak işaretlensin mi?`, body: 'Geçmiş planları kalır; yeni haftalarda listelenmez. Excel\'de tekrar görünürse otomatik aktif olur.', confirm: 'Ayrıldı yap', danger: true }))) return;
@@ -412,7 +424,7 @@ function StaffDialog({ c, onClose }) {
           </tbody>
         </table>
       </>)}
-    </Modal>
+    </div>
   );
 }
 
@@ -474,4 +486,21 @@ function AutoDialog({ staff, onClose, onDone }) {
       </>)}
     </Modal>
   );
+}
+
+/* ---------- Personel yönetimi menüsündeki sayfalar ---------- */
+const goPlan = () => { window.location.hash = 'plan'; };
+export function AutoPage({ c }) {
+  const [staff, setStaff] = useState(null);
+  useEffect(() => { supabase.from('staff').select('*').order('sort_order').then(({ data }) => setStaff(data || [])); }, []);
+  return staff ? <AutoDialog staff={staff} onClose={goPlan} onDone={() => { c.bump(); goPlan(); }} /> : <Loading rows={3} />;
+}
+export function LeavesPage({ c }) {
+  const leaves = useLeaves(c.me.id, c.ver);
+  const [abs, setAbs] = useState(null);
+  useEffect(() => { supabase.from('absence_types').select('*').order('sort').then(({ data }) => setAbs(Object.fromEntries((data || []).map(t => [t.code, t])))); }, []);
+  return abs ? <LeaveTab c={c} leaves={leaves} absences={abs} /> : <Loading rows={3} />;
+}
+export function AutoPlanPage({ c }) {
+  return <ShiftGen ws={monday(todayStr())} onClose={goPlan} onPublished={() => { c.bump(); goPlan(); }} />;
 }
