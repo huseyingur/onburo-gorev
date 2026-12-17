@@ -109,7 +109,7 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
       if (pick) set(pick, 'D');
     }
     // Artan personel: sabah (A) hiçbir zaman akşamdan (B) az olmasın, fark en çok 1 olsun
-    for (const team of ['Resepsiyon', 'Bell']) for (;;) {
+    for (const team of ['Resepsiyon', 'Bell', 'Buggy']) for (;;) {
       const ok = (s, c, soft) => !clash(s, c) && !hardRest(prev(s), c) && (!cfg.people[s.id]?.fixed || cfg.people[s.id].fixed === c) &&
         (soft || !(cfg.restRule && badRest(prev(s), c)));
       const best = (c, soft) => free(team).filter(s => ok(s, c, soft))
@@ -121,8 +121,8 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
       if (!pick) break;
       set(pick, code);
     }
-    // Rezidans ve Buggy'de fazla personel her zaman D vardiyasında (C'den sonra D olamaz, o zaman B)
-    for (const s of list.filter(x => !grid[x.id][d] && ['Rezidans', 'Buggy'].includes(teamOf(x, cfg)))) {
+    // Rezidans'ta fazla personel her zaman D vardiyasında (C'den sonra D olamaz, o zaman B)
+    for (const s of list.filter(x => !grid[x.id][d] && teamOf(x, cfg) === 'Rezidans')) {
       const bad = hardRest(prev(s), 'D');
       set(s, bad ? 'B' : 'D', bad && teamOf(s, cfg) === 'Rezidans' ? cfg.people[s.id]?.block || 'A' : undefined);
     }
@@ -133,7 +133,7 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
       set(s, code, teamOf(s, cfg) === 'Rezidans' ? cfg.people[s.id]?.block || 'A' : undefined);
     }
     // Gün sonu: akşam sabahtan fazlaysa fazla kişiyi sabaha, olmazsa D'ye kaydır
-    for (const team of ['Resepsiyon', 'Bell']) for (let g = 0; g < 5 && cnt(team, 'A') < cnt(team, 'B'); g++) {
+    for (const team of ['Resepsiyon', 'Bell', 'Buggy']) for (let g = 0; g < 5 && cnt(team, 'A') < cnt(team, 'B'); g++) {
       const movers = list.filter(s => teamOf(s, cfg) === team && grid[s.id][d]?.v === 'B' && !cfg.people[s.id]?.fixed)
         .sort((a, b) => (first(prev(b)) === 'A') - (first(prev(a)) === 'A'));
       const toA = movers.find(s => !clash(s, 'A') && !hardRest(prev(s), 'A'));
