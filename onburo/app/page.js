@@ -10,7 +10,7 @@ import { CloseScreen, DevirlerScreen } from './devir';
 import { AuditScreen } from './audit';
 import { UsageScreen, usePresence } from './usage';
 import { CheckinPage } from './checkin';
-import { PlanScreen } from './plan';
+import { PlanScreen, StaffPage } from './plan';
 import { SetupScreen } from './setup';
 import { OpsScreen } from './ops';
 import { useAnnouncements, AnnouncementsScreen, UrgentPopup } from './announce';
@@ -204,6 +204,7 @@ function Main() {
         {page === 'auto' && <AutoPage c={c} />}
         {page === 'leave' && <LeavePage c={c} />}
         {page === 'gen' && <GenPage c={c} />}
+        {page === 'staffs' && <><PageHead page="staffs" sub="Plan personeli, uygulama hesabı ve işe giriş tarihi" /><StaffPage c={c} /></>}
         {page === 'setup' && <SetupScreen c={c} Head={PageHead} />}
         {page === 'users' && <Users c={c} />}
         {page === 'settings' && (pv ? <><PageHead page="settings" /><Empty title="Ayarlar kişiseldir">Bu sayfa önizlemede gösterilmez.</Empty></> : <SettingsScreen account={account} Head={PageHead} />)}

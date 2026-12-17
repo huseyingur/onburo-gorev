@@ -3,6 +3,8 @@ import { Fragment, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { addDays, fmtD, monday, todayStr } from '../lib/util';
 import { DEFAULTS, TEAMS, teamOf, generate, check } from '../lib/shiftgen';
+import { dayStats } from '../lib/hotelstats';
+import { compareStaff, isFom } from '../lib/staffsort';
 import { fetchAll } from './data';
 import { Loading, Modal, toast, ask, errText } from './ui';
 
@@ -25,6 +27,17 @@ const label = c => c || '-';
 const mini = { padding: '3px 6px', textAlign: 'center', verticalAlign: 'middle' };
 const sticky = { position: 'sticky', left: 0, background: 'var(--surface)', minWidth: 150 };
 
+const GROUPS = ['Yönetim', ...TEAMS];
+const inGroup = (s, g, cfg) => (g === 'Yönetim' ? isFom(s) : !isFom(s) && teamOf(s, cfg) === g);
+function StatRows({ days, stats, style }) {
+  if (!days.some(x => stats[x]?.score != null)) return null;
+  const c = { textAlign: 'center' };
+  return (<>
+    {[['arrivals', 'Giriş'], ['departures', 'Çıkış'], ['occupied', 'Gün sonu oda']].map(([k, l]) => <tr key={k}><th style={style}>{l}</th>{days.map(x => <td key={x} style={c}>{stats[x]?.[k]}</td>)}</tr>)}
+    <tr><th style={style}>Yoğunluk</th>{days.map(x => <td key={x} style={c}><b>{stats[x]?.score}</b><br /><small>{stats[x]?.level}</small></td>)}</tr>
+  </>);
+}
+
 export function ShiftGen({ ws: shown, onClose, onPublished }) {
   const next = addDays(monday(todayStr()), 7);
   const [ws, setWs] = useState(shown > monday(todayStr()) ? shown : next);
@@ -45,7 +58,9 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
         supabase.from('staff_plan').select('*').gte('plan_date', addDays(ws, -28)).lt('plan_date', ws).limit(1000),
         supabase.from('leave_requests').select('*').in('status', ['approved', 'pending']).lte('date_from', days[6]).gte('date_to', ws),
         supabase.from('shift_gen_settings').select('config').eq('id', 1).maybeSingle(),
-        supabase.from('shift_drafts').select('grid').eq('week_start', ws).maybeSingle()
+        supabase.from('shift_drafts').select('grid').eq('week_start', ws).maybeSingle(),
+        supabase.from('hotel_vip_rules').select('*'),
+        supabase.from('hotel_events').select('*').gte('event_date', ws).lte('event_date', days[6])
       ]);
       const error = q.find(x => x.error)?.error;
       if (error) { toast(errText(error)); onClose(); return; }
@@ -59,8 +74,10 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
         const s = st.find(x => x.profile_id === r.user_id);
         if (s) for (const day of days.filter(x => x >= r.date_from && x <= r.date_to)) ((r.status === 'approved' ? leave : pending)[s.id] ||= {})[day] = r.code;
       }
-      const sum = f => res.filter(f).reduce((n, r) => n + (r.rooms || 0), 0);
-      if (res.length) for (const day of days) stats[day] = { moves: sum(r => r.arrival === day) + sum(r => r.departure === day), occupied: sum(r => r.arrival <= day && r.departure > day) };
+      if (res.length) for (const day of days) {
+        const x = dayStats(res, day, (q[6].data || []).filter(e => e.event_date === day).length, q[5].data || [], []);
+        stats[day] = { moves: x.arrivals.rooms + x.departures.rooms, occupied: x.occupied.rooms, arrivals: x.arrivals.rooms, departures: x.departures.rooms, score: x.score, level: x.level };
+      }
       if (!live) return;
       setCfg({ ...DEFAULTS, ...se?.config, min: { ...DEFAULTS.min, ...se?.config?.min } });
       setGrid(dr?.grid || null);
@@ -122,14 +139,14 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
     {grid && <>
       <h3 id="taslak-duzenle">Taslak plan · değiştirmek için hücreye tıklayın</h3>
       <p>{[['OFF', COLORS.OFF], ['İzin', COLORS.izin], ['Rezidans A Blok', COLORS.A, FG.A], ['Rezidans B Blok', COLORS.B, FG.B], ['Rezidans C Blok', COLORS.C, FG.C], ['A vardiya', ...SHIFT.A], ['B vardiya', ...SHIFT.B], ['C gece', ...SHIFT.C], ['E', ...SHIFT.E]].map(([l, bg, fg]) => <span key={l} style={{ background: tint(bg), color: fg, border: '1px solid var(--line2)', borderRadius: 6, padding: '2px 10px', margin: '0 6px 6px 0', display: 'inline-block' }}>{l}</span>)}</p>
-      <div style={{ overflowX: 'auto' }}><table><thead><tr><th style={sticky}>Personel</th>{days.map((x, i) => <th key={x}>{DAYS[i]} {x.slice(8)}</th>)}</tr></thead>
-        <tbody>{TEAMS.map(team => {
-          const members = d.staff.filter(s => grid[s.id] && teamOf(s, cfg) === team);
+      <div style={{ overflowX: 'auto' }}><table><thead><tr><th style={sticky}>Personel</th>{days.map((x, i) => <th key={x}>{DAYS[i]} {x.slice(8)}</th>)}</tr><StatRows days={days} stats={d.stats} style={sticky} /></thead>
+        <tbody>{GROUPS.map(team => {
+          const members = d.staff.filter(s => grid[s.id] && inGroup(s, team, cfg)).sort(compareStaff);
           const rez = team === 'Rezidans';
           return members.length > 0 && <Fragment key={team}>
             <tr><th colSpan={8}>{team} ({members.length})</th></tr>
             {members.map(s => <tr key={s.id}>
-              <td style={sticky}>{s.full_name}</td>
+              <td style={sticky}>{s.full_name}<br /><small>{s.title}</small></td>
               {days.map(day => { const x = grid[s.id][day], bg = tint(colorOf(x, rez)), fg = fgOf(x, rez); return (<td key={day} style={{ background: bg, color: fg, minWidth: 112, padding: 6 }}>
                 {sel(x?.v, v => cell(s.id, day, { v }), CODES.map(c => [c, label(c)]), { background: bg, color: fg, fontWeight: 600 })}
                 {rez && /^[A-FM]/.test(x?.v || '') && x.v !== 'A.I' && sel(x.block, v => cell(s.id, day, { block: v }), BLOCKS, { background: bg, color: fg, marginTop: 4 })}
@@ -140,12 +157,12 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
     </>}
     {preview && <Modal size="wide" title="Taslak önizleme" subtitle={`${fmtD(ws)} – ${fmtD(days[6])}`} onClose={() => setPreview(null)}>
       {(w => w.length > 0 && <details><summary>{w.length} uyarı</summary><ul>{w.map((x, i) => <li key={i}>{x}</li>)}</ul></details>)(check({ ws, cfg, grid: preview, ...d }))}
-      <div style={{ overflowX: 'auto' }}><table style={{ fontSize: 13 }}><thead><tr><th style={mini}>Personel</th>{days.map((x, i) => <th key={x} style={mini}>{DAYS[i]} {x.slice(8)}</th>)}</tr></thead>
-        <tbody>{TEAMS.map(team => {
-          const members = d.staff.filter(s => preview[s.id] && teamOf(s, cfg) === team);
+      <div style={{ overflowX: 'auto' }}><table style={{ fontSize: 13 }}><thead><tr><th style={mini}>Personel</th>{days.map((x, i) => <th key={x} style={mini}>{DAYS[i]} {x.slice(8)}</th>)}</tr><StatRows days={days} stats={d.stats} style={mini} /></thead>
+        <tbody>{GROUPS.map(team => {
+          const members = d.staff.filter(s => preview[s.id] && inGroup(s, team, cfg)).sort(compareStaff);
           return members.length > 0 && <Fragment key={team}>
             <tr><th colSpan={8} style={mini}>{team}</th></tr>
-            {members.map(s => <tr key={s.id}><td style={{ ...mini, textAlign: 'left', whiteSpace: 'nowrap' }}>{s.full_name}</td>
+            {members.map(s => <tr key={s.id}><td style={{ ...mini, textAlign: 'left', whiteSpace: 'nowrap' }}>{s.full_name} <small>{s.title}</small></td>
               {days.map(day => { const x = preview[s.id][day], rez = team === 'Rezidans'; return <td key={day} style={{ ...mini, background: tint(colorOf(x, rez)), color: fgOf(x, rez) }}><b>{x?.v || '-'}</b>{rez && x?.block && <small> {x.block} Blok</small>}</td>; })}
             </tr>)}
           </Fragment>;
