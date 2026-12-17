@@ -10,6 +10,7 @@ import { ShiftGen } from './shiftgen';
 import { dayStats } from '../lib/hotelstats';
 import { fetchAll } from './data';
 import { compareStaff, groupOf, groupRank } from '../lib/staffsort';
+import { fmtFull, seniority, age, daysToBirthday } from '../lib/staffcard';
 import { Modal, Segmented, Field, Msg, Loading, LoadError, Empty, toast, ask, errText, useModalClean } from './ui';
 
 const DAY = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
@@ -380,7 +381,7 @@ function ImportDialog({ types, onClose, onDone }) {
 
 /* ---------- Personel: uygulama hesabı eşleştirme ve pasif / aktif ---------- */
 export function StaffPage({ c }) {
-  const [list, setList] = useState(null); const [err, setErr] = useState(''); const [all, setAll] = useState(false);
+  const [list, setList] = useState(null); const [err, setErr] = useState(''); const [all, setAll] = useState(false); const [card, setCard] = useState(null);
   const load = () => supabase.from('staff').select('*').order('sort_order').then(({ data, error }) => { if (error) setErr(errText(error)); else setList(data); });
   useEffect(() => { load(); }, []);
   const save = async (s, patch) => {
@@ -414,6 +415,7 @@ export function StaffPage({ c }) {
                 </td>
                 <td><input type="date" aria-label={`${s.full_name} işe giriş tarihi`} value={s.hired_on || ''} onChange={e => save(s, { hired_on: e.target.value || null })} /></td>
                 <td>
+                  {c.isAdmin && <button type="button" className="btn ghost sm" onClick={() => setCard(s)}>Kart</button>}{' '}
                   <button type="button" className="btn ghost sm" onClick={async () => {
                     if (s.active && !(await ask({ title: `${s.full_name} ayrıldı olarak işaretlensin mi?`, body: 'Geçmiş planları kalır; yeni haftalarda listelenmez. Excel\'de tekrar görünürse otomatik aktif olur.', confirm: 'Ayrıldı yap', danger: true }))) return;
                     save(s, { active: !s.active });
@@ -424,8 +426,78 @@ export function StaffPage({ c }) {
           </tbody>
         </table>
       </>)}
+      {card && c.isAdmin && <StaffCard s={card} c={c} onClose={() => setCard(null)} onSaved={load} />}
     </div>
   );
+}
+
+/* ---------- Personel kartı (yalnızca admin / manager) ---------- */
+function StaffCard({ s, c, onClose, onSaved }) {
+  return (
+    <Modal title={s.full_name} subtitle={`${s.title || ''}${s.department ? ` · ${s.department}` : ''}`} onClose={onClose}>
+      <CardBody s={s} c={c} onSaved={onSaved} />
+    </Modal>
+  );
+}
+function CardBody({ s, c, onSaved }) {
+  const clean = useModalClean();
+  const today = todayStr();
+  const [row, setRow] = useState(null); const [hired, setHired] = useState(s.hired_on || '');
+  const [edit, setEdit] = useState(false); const [f, setF] = useState({}); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    supabase.from('staff_private').select('*').eq('staff_id', s.id).maybeSingle()
+      .then(({ data, error }) => { if (error) setErr(errText(error)); else setRow(data || {}); });
+  }, [s.id]);
+  const set = k => e => setF(x => ({ ...x, [k]: e.target.value }));
+  const startEdit = () => { setErr(''); setF({ phone: row.phone || '', email: row.email || '', housing: row.housing || '', birth_date: row.birth_date || '', notes: row.notes || '', hired_on: hired }); setEdit(true); };
+  const save = async () => {
+    const phone = f.phone.trim(), email = f.email.trim();
+    if (phone && !/^[+()\d\s-]{7,20}$/.test(phone)) return setErr('Telefon numarası geçersiz.');
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setErr('E-posta adresi geçersiz.');
+    setBusy(true); setErr('');
+    const rec = { staff_id: s.id, phone: phone || null, email: email || null, housing: f.housing.trim() || null, birth_date: f.birth_date || null, notes: f.notes.trim() || null };
+    let { error } = await supabase.from('staff_private').upsert(rec);
+    if (!error && (f.hired_on || '') !== hired) ({ error } = await supabase.from('staff').update({ hired_on: f.hired_on || null }).eq('id', s.id));
+    setBusy(false);
+    if (error) return setErr(errText(error));
+    clean(); toast('Kart kaydedildi');
+    setRow({ ...rec, updated_by: c.me.id, updated_at: new Date().toISOString() }); setHired(f.hired_on || ''); setEdit(false); onSaved();
+  };
+  if (!row) return err ? <Msg>{err}</Msg> : <Loading rows={3} />;
+  const left = daysToBirthday(row.birth_date, today), sen = seniority(hired, today), yrs = age(row.birth_date, today);
+  const by = c.people.find(p => p.id === row.updated_by);
+  const initials = (s.full_name || '').split(' ').slice(0, 2).map(w => w[0]).join('');
+  const Row = ({ l, children }) => <div className="sc-row"><span className="hint">{l}</span><span>{children || '—'}</span></div>;
+  const fld = (l, k, p) => <label className="sc-fld">{l}<input value={f[k]} onChange={set(k)} {...p} /></label>;
+  return (<>
+    <div className="sc-top"><div className="sc-av">{initials}</div><div><b>{s.full_name}</b><div className="hint">{s.title}{s.department ? ` · ${s.department}` : ''}</div></div></div>
+    <div className="sc-badges">
+      <span className={`badge ${s.active ? 'is-ok' : ''}`}>{s.active ? 'Aktif' : 'Ayrıldı'}</span>
+      {sen && <span className="badge">Kıdem: {sen}</span>}
+      {left != null && left <= 30 && <span className="badge is-new">{left === 0 ? 'Bugün doğum günü' : `Doğum günü ${left} gün sonra`}</span>}
+    </div>
+    <Msg>{err}</Msg>
+    {!edit ? (<>
+      <div className="sc-sec"><h3>İletişim</h3>
+        <Row l="Telefon">{row.phone && <a href={`tel:${row.phone.replace(/[^\d+]/g, '')}`}>{row.phone}</a>}</Row>
+        <Row l="E-posta">{row.email && <a href={`mailto:${row.email}`}>{row.email}</a>}</Row></div>
+      <div className="sc-sec"><h3>Lojman</h3><div className="sc-note">{row.housing || '—'}</div></div>
+      <div className="sc-sec"><h3>Tarihler</h3>
+        <Row l="İşe giriş">{hired && fmtFull(hired)}</Row>
+        <Row l="Doğum tarihi">{row.birth_date && `${fmtFull(row.birth_date)} · ${yrs} yaş`}</Row></div>
+      <div className="sc-sec"><h3>Personel notları</h3><div className="sc-note">{row.notes || '—'}</div>
+        {row.updated_at && <div className="hint">Son güncelleme: {by ? by.full_name || by.username : '—'} · {fmtFull(row.updated_at.slice(0, 10))}</div>}</div>
+      <div className="sc-sec" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span className="hint">🔒 Yalnızca admin ve manager görür</span><button type="button" className="btn" onClick={startEdit}>Düzenle</button></div>
+    </>) : (<>
+      <div className="sc-sec"><h3>İletişim</h3>{fld('Telefon', 'phone', { type: 'tel', inputMode: 'tel' })}{fld('E-posta', 'email', { type: 'email' })}</div>
+      <div className="sc-sec"><h3>Lojman</h3><label className="sc-fld"><textarea rows={2} value={f.housing} onChange={set('housing')} placeholder="Örn. B Blok, oda 214" /></label></div>
+      <div className="sc-sec"><h3>Tarihler</h3><div className="sc-grid">{fld('İşe giriş', 'hired_on', { type: 'date' })}{fld('Doğum tarihi', 'birth_date', { type: 'date' })}</div></div>
+      <div className="sc-sec"><h3>Personel notları</h3><label className="sc-fld"><textarea rows={4} maxLength={2000} value={f.notes} onChange={set('notes')} /></label></div>
+      <div className="sc-sec" style={{ display: 'flex', justifyContent: 'space-between' }}>
+        <button type="button" className="btn ghost" disabled={busy} onClick={() => { clean(); setEdit(false); setErr(''); }}>Vazgeç</button>
+        <button type="button" className="btn" disabled={busy} onClick={save}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</button></div>
+    </>)}
+  </>);
 }
 
 /* ---------- Otomatik görev atama ayarı (admin / süpervizör) ---------- */

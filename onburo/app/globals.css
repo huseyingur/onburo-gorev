@@ -508,3 +508,15 @@ td.is-late{color:var(--late);font-weight:700}
 @container (max-width:34em){.ops-two{grid-template-columns:minmax(0,1fr)}}
 
 select option{background:var(--surface);color:var(--ink)}
+
+/* Personel kartı */
+.sc-top{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.sc-av{width:48px;height:48px;border-radius:50%;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-weight:600;flex:none}
+.sc-badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.sc-sec{border-top:1px solid var(--line2);padding:10px 0}
+.sc-sec h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;opacity:.7;margin:0 0 6px}
+.sc-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0}
+.sc-note{white-space:pre-wrap}
+.sc-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sc-fld{display:block;margin:0 0 8px}
+.sc-fld input,.sc-fld textarea,.sc-fld select{width:100%;box-sizing:border-box;margin-top:3px}

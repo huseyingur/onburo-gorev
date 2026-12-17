@@ -1,0 +1,70 @@
+diff --git a/onburo/app/globals.css b/onburo/app/globals.css
+index cc20f60..891b135 100644
+--- a/onburo/app/globals.css
++++ b/onburo/app/globals.css
+@@ -493,6 +493,8 @@ td.is-late{color:var(--late);font-weight:700}
+ .ops-day dl>div{display:flex;justify-content:space-between;gap:var(--s2);padding:3px 0;border-bottom:1px solid var(--line)}
+ .ops-day dd{margin:0;font-weight:650}
+ .ops-chip{background:var(--sap-soft);border-radius:var(--r-sm);padding:var(--s1) var(--s2)}
++.ops-day-wx{display:flex;align-items:center;gap:var(--s1);margin-top:auto;padding-top:var(--s2);border-top:1px solid var(--line);color:var(--mute)}
++.ops-day-wx .ic{color:var(--sap);flex-shrink:0}
+ @media (max-width:1199px){.ops-week{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+ 
+ /* ---------- Operasyon panosu: nöbetçi müdür + hava durumu ---------- */
+diff --git a/onburo/app/ops.js b/onburo/app/ops.js
+index 80d344a..42443b5 100644
+--- a/onburo/app/ops.js
++++ b/onburo/app/ops.js
+@@ -57,6 +57,35 @@ function Weather() {
+   );
+ }
+ 
++function useWeekWeather() {
++  const [w, setW] = useState(null); // null: loading, false: failed
++  useEffect(() => {
++    let live = true;
++    const load = () => fetch('https://api.open-meteo.com/v1/forecast?latitude=35.2875&longitude=33.8917&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Europe%2FNicosia&forecast_days=16&past_days=92')
++      .then(r => (r.ok ? r.json() : Promise.reject())).then(j => live && setW(j)).catch(() => live && setW(x => x || false));
++    load(); const t = setInterval(load, 30 * 60e3);
++    return () => { live = false; clearInterval(t); };
++  }, []);
++  return w;
++}
++
++/* Haftalık görünümdeki gün kartlarının en altına konan kısa hava özeti */
++function DayWx({ w, date }) {
++  if (w === null) return <div className="meta ops-day-wx">Hava yükleniyor…</div>;
++  if (!w) return <div className="meta ops-day-wx">Hava alınamadı.</div>;
++  const i = w.daily.time.indexOf(date);
++  if (i === -1) return null; // bu tarih için tahmin aralığı dışında
++  const [ic, txt] = wx(w.daily.weather_code[i]);
++  const r = n => Math.round(n);
++  return (
++    <div className="ops-day-wx">
++      <WxIcon kind={ic} size={22} />
++      <span>{txt}</span>
++      <span className="meta">{r(w.daily.temperature_2m_max[i])}° / {r(w.daily.temperature_2m_min[i])}°</span>
++    </div>
++  );
++}
++
+ export async function allReservations(ws, columns = '*') {
+   const rows = [];
+   for (let from = 0; ; from += PAGE) {
+@@ -126,6 +155,7 @@ export function OpsScreen({ c, Head }) {
+ const NoList = ({ isAdmin }) => <Empty title="Bu hafta için rezervasyon listesi yok" action={isAdmin && <a className="btn" href="#setup">Weekly Setup'a git</a>}>Liste yüklendiğinde rakamlar burada görünür.</Empty>;
+
+function Week({ d, ws, isAdmin, onDay }) {
++  const wk = useWeekWeather();
+   if (!d.rows.length) return <NoList isAdmin={isAdmin} />;
+   const days = Array.from({ length: 7 }, (_, i) => {
+     const date = addDays(ws, i);
+@@ -171,6 +201,7 @@ function Week({ d, ws, isAdmin, onDay }) {
+           </div>
+           <div><span className="meta">Nöbetçi müdür</span><div>{duty?.full_name || '—'}</div></div>
+           {events.map(e => <div key={e.id} className="ops-chip"><b>{e.venue}</b> {e.start_time?.slice(0, 5)} {e.title}</div>)}
++          <DayWx w={wk} date={date} />
+         </section>
+       ))}
+     </div>
+
