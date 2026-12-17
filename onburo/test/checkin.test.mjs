@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { norm, key, nameKey, num, ratio } from '../lib/checkin/text.js';
 import { parseVoucher } from '../lib/checkin/vouchers.js';
-import { compare, roomMatches, runCheck } from '../lib/checkin/compare.js';
+import { compare, runCheck } from '../lib/checkin/compare.js';
 import { defaultSettings, DEFAULT_CONCEPTS, DEFAULT_ALIASES } from '../lib/checkin/defaults.js';
 
 const S = defaultSettings();
@@ -74,6 +74,8 @@ Inf SAM GREEN 05/05/2026
 (RESIDENCE 1+0) (DOUBLE) ALL INCLUSIVE
 06/08/2026 11/08/2026`;
 
+const MAP = [];
+
 test('metin normalleştirme', () => {
   assert.equal(norm(' İıŞşĞğÜüÖöÇç '), 'IISSGGUUOOCC');
   assert.equal(key('Residence Deluxe 1 + 1'), key('RESIDENCE DELUXE (1+1)'));
@@ -136,14 +138,6 @@ test('CB Travel: üç oda, çocuk ve bebek doğum tarihi tarihe karışmaz', () 
 
 test('tanınmayan format null döner', () => assert.equal(parse('Merhaba dünya'), null));
 
-test('oda tipi yazım farkları ve alias', () => {
-  assert.ok(roomMatches('Residence Deluxe 1 + 1', 'RESIDENCE DELUXE (1+1)'));
-  assert.ok(roomMatches('RESIDENCE 1+1', 'RESIDENCE DELUXE 1+1', DEFAULT_ALIASES)); // alias
-  assert.ok(roomMatches('RESIDENCE 1+0', 'RESIDENCE STUDIO 1+0', DEFAULT_ALIASES));
-  assert.ok(!roomMatches('RESIDENCE FAMILY 2+1', 'RESIDENCE 1+1', DEFAULT_ALIASES));
-  assert.ok(roomMatches('RESIDENCE STUDIO', 'RESIDENCE STUDIO 1+0')); // önek
-});
-
 const pmsRow = o => ({
   line: 2, room_no: '1205', agency: 'CYPRUS ROYAL', guests: 'ORHAN GULELEL / FATMANA GULEL', arrival: '2026-12-05', departure: '2026-12-07',
   room_type: 'RESIDENCE DELUXE 1+1', given_room_type: 'RESIDENCE DELUXE 1+1', board: 'UHD', nights: 2, adults: 2, chd1: 0, chd2: 0, infants: 0,
@@ -152,13 +146,13 @@ const pmsRow = o => ({
 
 test('uyumlu kayıt ✅; isim sırası, unvan ve Türkçe karakter hata üretmez', () => {
   const v = parse(CYPRUS.replace('ORHAN GULELEL', 'GULELEL Orhan')).rooms[0];
-  const c = compare(v, pmsRow(), S.aliases);
+  const c = compare(v, pmsRow(), MAP);
   assert.deepEqual(c.errs, []); assert.deepEqual(c.warns, []);
 });
 
 test('alan hataları: tarih, gece, konsept, yetişkin, fiyat', () => {
   const v = parse(CYPRUS).rooms[0];
-  const c = compare(v, pmsRow({ arrival: '2026-12-06', nights: 1, board: 'AI', adults: 1, chd1: 1, total: 30000 }), S.aliases);
+  const c = compare(v, pmsRow({ arrival: '2026-12-06', nights: 1, board: 'BB', adults: 1, chd1: 1, total: 30000 }), MAP);
   assert.deepEqual([...new Set(c.errs.map(e => e.field))].sort(), ['Konsept', 'Fiyat', 'Gece', 'Giriş', 'Yetişkin', 'Çocuk+Bebek'].sort());
   assert.ok(c.errs.some(e => e.text === 'Giriş: voucher 2026-12-05 / PMS 2026-12-06'));
   assert.ok(c.errs.some(e => e.text === 'Fiyat: voucher 30240.00 TRY / PMS 30000.00 TRY'));
@@ -166,23 +160,23 @@ test('alan hataları: tarih, gece, konsept, yetişkin, fiyat', () => {
 
 test('fiyat toleransı 0.5 ve para birimi', () => {
   const v = parse(CYPRUS).rooms[0];
-  assert.equal(compare(v, pmsRow({ total: 30240.4 }), S.aliases).errs.length, 0);
-  assert.equal(compare(v, pmsRow({ currency: 'EUR' }), S.aliases).errs.length, 1);
+  assert.equal(compare(v, pmsRow({ total: 30240.4 }), MAP).errs.length, 0);
+  assert.equal(compare(v, pmsRow({ currency: 'EUR' }), MAP).errs.length, 1);
 });
 
 test('isim: benzer -> uyarı, olmayan -> hata, artan PMS ismi -> hata', () => {
   const v = parse(CYPRUS).rooms[0];
-  const c = compare(v, pmsRow({ guests: 'ORHAN GULEL / FATMANA GULEL / EXTRA PERSON' }), S.aliases);
+  const c = compare(v, pmsRow({ guests: 'ORHAN GULEL / FATMANA GULEL / EXTRA PERSON' }), MAP);
   assert.ok(c.warns.some(w => w.text === 'İsim benzer: voucher ORHAN GULELEL / PMS ORHAN GULEL'));
   assert.ok(c.errs.some(e => e.text === "İsim voucher'da yok: EXTRA PERSON"));
-  const d = compare(v, pmsRow({ guests: 'ZEKI MURAT / FATMANA GULEL' }), S.aliases);
+  const d = compare(v, pmsRow({ guests: 'ZEKI MURAT / FATMANA GULEL' }), MAP);
   assert.ok(d.errs.some(e => e.text === "İsim PMS'te yok: ORHAN GULELEL"));
   assert.ok(d.errs.some(e => e.text === "İsim voucher'da yok: ZEKI MURAT"));
 });
 
 test('okunamayan zorunlu alan uyarı üretir, sessiz geçilmez', () => {
   const v = parse(CYPRUS).rooms[0]; v.konsept = null; v.giris = null;
-  const c = compare(v, pmsRow(), S.aliases);
+  const c = compare(v, pmsRow(), MAP);
   assert.deepEqual(c.errs, []);
   assert.deepEqual(c.warns.map(w => w.text), ["Voucher'dan okunamadı: konsept, giriş"]);
 });
@@ -201,7 +195,7 @@ test('runCheck: eşleme, çok odalı voucher, eşleşmeyenler, hariç acentalar'
     pmsRow({ room_no: '2202', agency: 'ACME TOUR', voucher: '777', guests: 'Q W' }) // voucher yüklenmedi
   ];
   const { rows, summary } = runCheck({
-    pms, parse, settings: S,
+    pms, parse, settings: { ...S, roomMap: ['RESIDENCE 1+1|RESIDENCE DELUXE 1+1', 'RESIDENCE 1+0|RESIDENCE STUDIO 1+0'].map(x => x.split('|')).map(([v, p]) => ({ acente: '', voucher_key: v.replace(/[^A-Z0-9]/g, ''), pms_codes: [p] })) },
     vouchers: [{ name: 'cy.pdf', text: CYPRUS }, { name: 'cb.pdf', text: CB }, { name: 'x.pdf', text: 'tanınmaz' }, { name: 'bad.pdf', error: 'bozuk' }, { name: 'mts.pdf', text: MTS }]
   });
   const cy = rows.find(r => r.voucher_no === 'IN260929b892e4f7');
@@ -227,35 +221,14 @@ test('voucherda PMS’ten fazla oda ve PMS’te fazla satır ❌', () => {
   assert.ok(r2.rows.some(r => r.room_no === '1206' && r.status === 'err' && r.diffs[0].text === "PMS'te var, voucher'da yok (AA BB)"));
 });
 
-test('oda tipi: voucher ↔ PMS oda tipi kelime içermesi; verilen oda tipi kullanılmaz', () => {
-  assert.ok(roomMatches('Superior Oda', 'SUPERIOR FRENCH ROOM'));
-  assert.ok(roomMatches('Superior Room', 'SUPERIOR FRENCH ROOM'));
-  assert.ok(roomMatches('Deluxe 1 + 1', 'RESIDENCE DELUXE (1+1)'));
-  assert.ok(!roomMatches('Superior Oda', 'STANDARD ROOM'));
-  assert.ok(!roomMatches('Family Room', 'SUPERIOR FRENCH ROOM'));
-  const v = parse(CYPRUS).rooms[0]; v.oda = 'Superior Oda';
-  const ok = compare(v, pmsRow({ room_type: 'SUPERIOR FRENCH ROOM', given_room_type: 'FAMILY ROOM' }), S.aliases);
-  assert.ok(!ok.errs.some(e => e.field === 'Oda tipi'));
-});
-
 test('NO NAME yer tutucusu hata üretmez; gerçek isim yine kontrol edilir', () => {
   const v = parse(CYPRUS).rooms[0]; v.guests.ADT = ['ENGIN OZGENC', 'NO NAME'];
-  const c = compare(v, pmsRow({ guests: 'ENGIN  OZGENC / SEMIHA OZGENC' }), S.aliases);
+  const c = compare(v, pmsRow({ guests: 'ENGIN  OZGENC / SEMIHA OZGENC' }), MAP);
   assert.deepEqual(c.errs.filter(e => e.field === 'İsim'), []);
   assert.deepEqual(c.warns, []);
   v.guests.ADT = ['ZEKI MURAT', 'NO NAME'];
-  const d = compare(v, pmsRow({ guests: 'ENGIN OZGENC / SEMIHA OZGENC' }), S.aliases);
+  const d = compare(v, pmsRow({ guests: 'ENGIN OZGENC / SEMIHA OZGENC' }), MAP);
   assert.ok(d.errs.some(e => e.text === "İsim PMS'te yok: ZEKI MURAT"));
-});
-
-test('oda tipi satırı okunamazsa PMS oda tipi voucher metninde aranır', () => {
-  const v = parse(CYPRUS).rooms[0]; v.oda = null;
-  const r = pmsRow({ room_type: 'SUPERIOR FRENCH ROOM' });
-  const found = compare(v, r, S.aliases, 'REZERVASYON FORMU ... Superior French Room 2+0+0 ...');
-  assert.deepEqual(found.warns, []);
-  const notFound = compare(v, r, S.aliases, 'REZERVASYON FORMU ... Standard ...');
-  assert.deepEqual(notFound.warns.map(w => w.text), ["Voucher'dan okunamadı: oda tipi"]);
-  assert.equal(compare(v, r, S.aliases).warns.length, 1);
 });
 
 test('varsayılan konsept sırası: ULTRA ALL INCLUSIVE, ALL INCLUSIVE’den önce', () => {
@@ -277,4 +250,17 @@ test('PDF rapor modeli: özet, onay bilgisi, kapsam', () => {
   assert.equal(m.sections[0].rows.length, 1);
   assert.equal(voucherReport({ ...opts, mode: 'all' }).sections[0].rows.length, 2);
   assert.ok(m.meta.some(([k, v]) => k === 'Kontrolü yapan' && v === 'İpek Şahin'));
+});
+
+test('oda tipi eşleştirme: bir ifade birden fazla PMS kodu', () => {
+  const map = [{ acente: 'MTS Tur', voucher_key: 'SUPERIORROOM', pms_codes: ['SFR', 'SFRS', 'STW', 'STRP'] }];
+  const v = { oda: 'SUPERIOR ROOM', konsept: 'UHD', giris: null, cikis: null, gece: null, toplam: null, guests: { ADT: [], CHD: [], INF: [] } };
+  const run = (room_type, board = 'UHD', m = map) => compare(v, { room_type, board, guests: 'A B', adults: 0, chd1: 0, chd2: 0, infants: 0 }, m, 'MTS Tur');
+  const room = c => c.errs.filter(e => e.field === 'Oda tipi').length;
+  assert.equal(room(run('STRP')), 0);
+  assert.equal(room(run('CDK')), 1);
+  assert.equal(run('SFR', 'UHD', []).unknownRoom, 'SUPERIOR ROOM');
+  assert.ok(run('').warns.some(w => w.field === 'Oda tipi'));
+  v.konsept = 'HB';
+  assert.equal(run('SFR', 'HB+').errs.filter(e => e.field === 'Konsept').length, 1);
 });

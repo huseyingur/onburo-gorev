@@ -15,9 +15,12 @@ function isoDate(s, order) { // order: 'dmy'; ayraç herhangi biri
 }
 const toInt = s => (s ? Number(s) : null);
 
+// Ayar tablosunda olmayan pansiyon ifadeleri (sıra önemli)
+const BOARD_PHRASES = [['HALFBOARDPLUS', 'HB+'], ['HALFBOARD', 'HB'], ['YARIMPANSIYON', 'HB'], ['BEDBREAKFAST', 'BB'], ['BEDANDBREAKFAST', 'BB'], ['ODAKAHVALTI', 'BB'], ['ROOMONLY', 'RO'], ['SADECEODA', 'RO']].map(([voucher_key, pms_code]) => ({ voucher_key, pms_code }));
+
 export function detectConcept(text, concepts) {
   const k = key(text);
-  const hit = concepts.find(c => k.includes(key(c.voucher_key)));
+  const hit = [...concepts, ...BOARD_PHRASES].find(c => k.includes(key(c.voucher_key)));
   return hit ? hit.pms_code : null;
 }
 
@@ -47,6 +50,7 @@ export function parseVoucher(text, concepts = []) {
     const rm = newRoom(text, concepts);
     const keys = [find(/Ref\.No\s*:\s*(\d+)/, text), find(/Voucher No\s*:\s*(\d+)/, text)];
     rm.oda = find(/^\s*\d+\s+(.+?\d\+\d)\s+\d+\s*\+\s*\d+\s*\+\s*\d+/m, text);
+    rm.oda = rm.oda || find(/^\s*(?:Oda\s*:\s*)?\d+\s+(?:(?:SNG|DBL|TWN|TWIN|TRP|TPL|QDR|QUAD)\s+)?(.+?)\s+\d+\s*\+\s*\d+\s*\+\s*\d+/m, text);
     rm.cikis = isoDate(find(/Çıkış Tarihi\s*:\s*(\d{2}\.\d{2}\.\d{4})/, text));
     // Giriş değeri bazen bir alt satıra kayar (araya isim satırı girer)
     rm.giris = isoDate(find(/Giriş Tarihi\s*:\s*(?:[^\n\d]*\n)?\s*(\d{2}\.\d{2}\.\d{4})/, text));

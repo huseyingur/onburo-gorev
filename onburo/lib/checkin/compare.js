@@ -1,30 +1,15 @@
 /* Voucher odası ile PMS satırını karşılaştırır ve tüm voucher setini PMS ile eşler. Python referansıyla aynı kurallar.
    Durumlar: 'err' (❌ hata), 'warn' (⚠️ kontrol et), 'ok' (✅). Son karar insandadır. */
 import { key, norm, nameKey, ratio } from './text.js';
+import { codeKey, boardKey, findRoomMap } from './rooms.js';
 
 const PLACEHOLDER = new Set(['NONAME', 'NN', 'TBA', 'TBC', 'UNKNOWN', 'NAMELIST', 'GUEST', 'ISIMYOK']);
 const isPlaceholder = n => PLACEHOLDER.has(key(n));
 const guestsOf = rm => [...rm.guests.ADT, ...rm.guests.CHD, ...rm.guests.INF];
-const aliasMap = aliases => new Map(aliases.map(a => [key(a.voucher_key), key(a.pms_key)]));
-
-/* Oda tipi: voucher ile PMS'teki oda tipi karşılaştırılır (PMS'teki "verilen oda tipi" dikkate alınmaz).
-   Kelime bazlı içerme yeterlidir: voucher "Superior Oda" ↔ PMS "SUPERIOR FRENCH ROOM" uyumludur.
-   Genel kelimeler (ODA, ROOM...) sayılmaz; "1 + 1" ile "(1+1)" aynıdır. */
-const GENERIC = new Set(['ODA', 'ODASI', 'ROOM', 'ROOMS', 'TYPE', 'TIPI']);
-const roomTokens = s => norm(s).replace(/\s*\+\s*/g, '+').replace(/[^A-Z0-9+]+/g, ' ').split(' ').filter(t => t && !GENERIC.has(t));
-const subset = (x, y) => x.length > 0 && x.every(t => y.includes(t));
-
-export function roomMatches(voucherRoom, pmsRoom, aliases = []) {
-  let a = key(voucherRoom); const b = key(pmsRoom);
-  a = aliasMap(aliases).get(a) ?? a;
-  if (a === b || b.startsWith(a) || a.startsWith(b)) return true;
-  const ta = roomTokens(voucherRoom), tb = roomTokens(pmsRoom);
-  return subset(ta, tb) || subset(tb, ta);
-}
 
 /* Dönen: { errs: [{field, voucher, pms, text}], warns: [...], fields: [{label, voucher, pms, level}] }
    fields, ayrıntı panelinde Voucher | PMS yan yana gösterilir. */
-export function compare(v, r, aliases = [], text = '') {
+export function compare(v, r, maps = [], agency = '') {
   const errs = [], warns = [], fields = [];
   const missing = [['oda', 'oda tipi'], ['konsept', 'konsept'], ['giris', 'giriş'], ['cikis', 'çıkış']].filter(([k]) => v[k] === null).map(x => x[1]);
   if (missing.length) warns.push({ field: 'Okunamadı', text: `Voucher'dan okunamadı: ${missing.join(', ')}` });
@@ -38,13 +23,17 @@ export function compare(v, r, aliases = [], text = '') {
   chk('Giriş', v.giris, r.arrival);
   chk('Çıkış', v.cikis, r.departure);
   chk('Gece', v.gece, r.nights);
-  if (v.oda) add('Oda tipi', v.oda, r.room_type, !roomMatches(v.oda, r.room_type, aliases));
-  else if (text && subset(roomTokens(r.room_type), roomTokens(text))) { // oda tipi satırı ayıklanamadı ama PMS'teki oda tipi voucher metninde geçiyor
-    fields.push({ label: 'Oda tipi', voucher: '(metinde bulundu)', pms: r.room_type, level: null });
-    const i = warns.findIndex(w => w.field === 'Okunamadı');
-    if (i >= 0) { const left = missing.filter(m => m !== 'oda tipi'); if (left.length) warns[i].text = `Voucher'dan okunamadı: ${left.join(', ')}`; else warns.splice(i, 1); }
-  } else fields.push({ label: 'Oda tipi', voucher: '—', pms: r.room_type, level: 'warn' });
-  if (v.konsept) add('Konsept', v.konsept, r.board, v.konsept !== key(r.board));
+  let unknownRoom = null;
+  const pmsRoom = codeKey(r.room_type);
+  const m = v.oda ? findRoomMap(maps, agency, v.oda) : null;
+  if (m && pmsRoom) add('Oda tipi', v.oda, r.room_type, !m.pms_codes.some(x => codeKey(x) === pmsRoom));
+  else if (v.oda && pmsRoom && codeKey(v.oda) === pmsRoom) add('Oda tipi', v.oda, r.room_type, false);
+  else {
+    if (v.oda && !m) unknownRoom = v.oda;
+    fields.push({ label: 'Oda tipi', voucher: v.oda ?? '—', pms: r.room_type || '—', level: 'warn' });
+    if (v.oda) warns.push({ field: 'Oda tipi', text: !pmsRoom ? 'PMS\'te oda tipi boş' : `Oda tipi eşleştirmesi tanımlı değil: ${v.oda} / PMS ${r.room_type}` });
+  }
+  if (v.konsept) add('Konsept', v.konsept, r.board, boardKey(v.konsept) !== boardKey(r.board));
   else fields.push({ label: 'Konsept', voucher: '—', pms: r.board, level: 'warn' });
   chk('Yetişkin', v.guests.ADT.length, r.adults);
   chk('Çocuk+Bebek', v.guests.CHD.length + v.guests.INF.length, r.chd1 + r.chd2 + r.infants);
@@ -83,7 +72,7 @@ export function compare(v, r, aliases = [], text = '') {
     errs.push({ field: 'İsim', voucher: null, pms: left, text: `İsim voucher'da yok: ${left}` });
     nameRows.push({ voucher: '—', pms: left, level: 'err' });
   }
-  return { errs, warns, fields, nameRows };
+  return { errs, warns, fields, nameRows, unknownRoom };
 }
 
 const similarity = (rm, r) => {
@@ -99,7 +88,7 @@ const excluded = (agency, list) => list.some(x => key(agency).includes(key(x)));
    parse: (text) => parseVoucher sonucu (ayarlardaki konsept tablosu ile)
    Dönen satırlar: { id, kind, status, room_no, agency, voucher_no, guests, diffs, fields, nameRows, template } */
 export function runCheck({ pms, vouchers, parse, settings }) {
-  const aliases = settings.aliases || [], skip = settings.excludedAgencies || [];
+  const maps = settings.roomMap || [], skip = settings.excludedAgencies || [];
   const byNo = new Map();
   for (const r of pms) if (r.voucher) byNo.set(r.voucher, [...(byNo.get(r.voucher) || []), r]);
   const rows = [], seen = new Set();
@@ -120,8 +109,8 @@ export function runCheck({ pms, vouchers, parse, settings }) {
       let r = free[0], best = -1;
       for (const x of free) { const s = similarity(rm, x); if (s > best) { r = x; best = s; } }
       free = free.filter(x => x !== r); seen.add(r);
-      const c = compare(rm, r, aliases, f.text);
-      push({ kind: 'match', status: status(c.errs, c.warns), voucher_no: vid, room_no: r.room_no, agency: r.agency, guests: r.guests, template: v.template, text: f.text,
+      const c = compare(rm, r, maps, v.template);
+      push({ kind: 'match', status: status(c.errs, c.warns), voucher_no: vid, room_no: r.room_no, agency: r.agency, guests: r.guests, template: v.template, text: f.text, unknownRoom: c.unknownRoom,
         diffs: [...c.errs.map(d => ({ ...d, level: 'err' })), ...c.warns.map(d => ({ ...d, level: 'warn' }))], fields: c.fields, nameRows: c.nameRows });
     }
     for (const r of free) {
