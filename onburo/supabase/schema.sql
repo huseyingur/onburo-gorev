@@ -2587,7 +2587,7 @@ begin
   end if;
 end $$;
 
--- ===== v54: vardiya kapatma / devir, devir takibi, Shift Leader =====
+-- ===== v55: vardiya kapatma / devir, devir takibi, Shift Leader =====
 
 -- 1) Shift Leader: yetkileri Süpervizör ile aynı başlar (modül yetkileri Rol yetkileri sayfasından değiştirilebilir)
 alter table public.profiles drop constraint profiles_user_group_check;

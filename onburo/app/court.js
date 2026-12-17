@@ -1,11 +1,11 @@
 "use client";
 // Kort Rezervasyon (Padel & Tenis) — onburo/app/court.js
-// Erişim: rezidans, supervisor, manager, admin. Kurallar veritabanında (migration_v41_court.sql); burası yalnızca arayüz.
+// Erişim: rezidans, santralist, supervisor, manager, admin. Kurallar veritabanında (migration_v41_court.sql); burası yalnızca arayüz.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase"; // ← export adı farklıysa düzeltin
 
 const TZ = "Europe/Nicosia";
-const ALLOWED = ["rezidans", "supervisor", "shift_leader", "manager", "admin"];
+const ALLOWED = ["rezidans", "santralist", "supervisor", "shift_leader", "manager", "admin"];
 const SL = ["08:00-09:30", "09:30-11:00", "11:00-12:30", "12:30-14:00", "14:00-15:30", "15:30-17:00", "17:00-18:30", "18:30-20:00", "20:00-21:30"];
 const DN = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
 const COURTS = { padel: "Padel", tenis: "Tenis" };
