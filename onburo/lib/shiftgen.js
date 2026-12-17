@@ -20,6 +20,16 @@ const isLead = s => T(s).includes('SHIFT LEADER');
 
 const first = v => v?.split('-')[0];
 const last = v => v?.split('-').pop();
+/* Elle yazılan vardiya kodunu çözer: "a+d" → "A-D" (A'da başla, D'de bitir). Geçersizse null, boşsa '' döner. */
+const KNOWN = ['OFF', 'Y.I', 'A.I', 'U.I', 'R.I', 'CITY'];
+export function parseCode(raw) {
+  const t = (raw || '').toUpperCase().replace(/\s+/g, '').replace('İ', 'I');
+  if (!t) return '';
+  if (KNOWN.includes(t) || /^[A-FM]$/.test(t)) return t;
+  const m = t.match(/^([A-FM])[+\-/]([A-FM])$/);
+  return m ? (m[1] === m[2] ? m[1] : `${m[1]}-${m[2]}`) : null;
+}
+
 const works = v => v && /^[A-FM](-[A-FM])?$/.test(v);
 export const badRest = (prev, next) =>
   (last(prev) === 'B' && ['A', 'E'].includes(first(next))) || (last(prev) === 'C' && first(next) === 'B');
