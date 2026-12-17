@@ -68,7 +68,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v56**.
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v57**.
 
 ## Domain gotchas
 
@@ -87,7 +87,7 @@ Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migratio
 - Do not change `PIN_PEPPER`; do not log PINs.
 
 - Channel duty (v48): `duty_assignments` is written only by `apply_channel_assignments()` / `claim_channel()`; receptionists only; not tasks.
-- Shift closing (v55): `shift_closings` is written only by `devir_ver` / `devir_al` / `devir_iade`, callable by the service role after `/api/devir` verifies the signer's PIN. Resepsiyon only. `handover_notes` stay open until `closed_at` is set.
+- Shift closing (v55): `shift_closings` is written only by `devir_ver` / `devir_al` / `devir_iade`, callable by the service role after `/api/devir` verifies the signer's PIN. Resepsiyon only; tasks in the İletişim category are left out (v56, matched by name). `handover_notes` stay open until `closed_at` is set.
 - `shift_leader` has `role = 'supervisor'`; wherever a `user_group` list names `supervisor`, include it too.
 - Check-in reports: status changes only via `onaya_gonder`, `onay_karar`, `kb_iptal` (v47); keep the approver rank in `lib/onay.js` in step with `onay_sira()`.
 
