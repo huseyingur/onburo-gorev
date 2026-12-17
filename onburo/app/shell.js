@@ -5,12 +5,14 @@ import { Icon, Modal } from './ui';
 import { pageVisible } from './perms';
 import { nowShift } from './handover';
 import { SHIFT_NAME } from './common';
+import { splitHash } from '../lib/hash';
 
 // Sayfa listesi tek yerde: ad, kısa ad (alt çubuk), bölüm ve gereken yetki
 export const PAGES = {
   mine: { label: 'Bugün', short: 'Bugün', group: 'Günlük' },
   ops: { label: 'Haftalık Operasyon', short: 'Operasyon', group: 'Günlük' },
   bilgi: { label: 'Duyuru Merkezi', short: 'Duyuru', group: 'Günlük' },
+  wiki: { label: 'Bilgi Merkezi', short: 'Bilgi', group: 'Günlük' }, // MODULES'te yok: Rol yetkileri ekranında görünmez, kapatılamaz
   shift: { label: 'Vardiya Görevleri', short: 'Vardiya', group: 'Günlük' },
   plan: { label: 'Shift', short: 'Shift', group: 'Günlük' },
   handover: { label: 'Vardiya Devir Notları', short: 'Devir', group: 'Günlük' },
@@ -48,17 +50,20 @@ export const allowed = (key, isMgr, isAdmin, can, group) => {
   return pageVisible(key, can);
 };
 
-/* Açık sayfa adres çubuğunda (#shift gibi) tutulur: yenileme ve geri tuşu aynı sayfaya döner */
-export function useHashPage() {
+/* Açık sayfa adres çubuğunda (#shift, #wiki/acil gibi) tutulur: yenileme ve geri tuşu aynı sayfaya döner.
+   Ham adresi tek kanca dinler; sayfa anahtarı (useHashPage) ve alt adres (useHashRest) ondan türer. */
+export function useHash(scroll = false) {
   const read = () => (typeof window === 'undefined' ? '' : window.location.hash.slice(1));
-  const [page, setPage] = useState(() => read() || 'mine');
+  const [hash, setHash] = useState(read);
   useEffect(() => {
-    const on = () => { setPage(read() || 'mine'); window.scrollTo(0, 0); };
+    const on = () => { setHash(read()); if (scroll) window.scrollTo(0, 0); };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
-  }, []);
-  return page;
+  }, [scroll]);
+  return hash;
 }
+export function useHashPage() { return splitHash(useHash(true)).key || 'mine'; }
+export function useHashRest() { return splitHash(useHash()).rest; }
 
 /* Anlık vardiya (Kıbrıs saati): <html data-shift> ile CSS'e taşınır; sekme açık kalırsa dakikada bir yenilenir */
 function useNowShift() {
@@ -107,12 +112,17 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
       <a className="skip" href="#icerik" onClick={e => { e.preventDefault(); document.getElementById('icerik').focus(); }}>İçeriğe geç</a>
       <aside className="sidebar">
         <div className="brand"><span className="logo" aria-hidden="true">GS</span><div><b>Grand Sapphire</b><span>Önbüro Görevler</span>{now}</div></div>
+        <a href="#wiki/acil" className="btn danger-solid sideacil">Acil durum sayfaları</a>
         <nav aria-label="Ana menü">{sections}</nav>
         {user}
       </aside>
       <header className="topbar">
         <span className="logo" aria-hidden="true">GS</span>
         <div><b>Grand Sapphire</b><span>{userName}</span>{now}</div>
+        <nav className="tbact" aria-label="Bilgi Merkezi">
+          <a href="#wiki" className="btn ghost">Bilgi</a>
+          <a href="#wiki/acil" className="btn danger-solid">Acil</a>
+        </nav>
       </header>
       <main id="icerik" tabIndex={-1}>{children}</main>
       <nav className="bottombar" aria-label="Hızlı menü" style={{ '--tabs': tabs.length + 1 }}>

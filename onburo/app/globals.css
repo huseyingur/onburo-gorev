@@ -557,3 +557,11 @@ select option{background:var(--surface);color:var(--ink)}
   body.printing .print-target{position:absolute;left:0;top:0;width:100%;border:0;box-shadow:none}
   body.printing .print-target .btn,body.printing .print-target .linkbtn{display:none}
 }
+
+/* ---------- Bilgi Merkezi ---------- */
+/* Üst çubuktaki "Bilgi" ve "Acil" düğmeleri (telefon ve tablet); masaüstünde üst çubuk yok, Acil bağlantısı kenar menüde */
+.tbact{margin-left:auto;display:flex;gap:var(--s2);flex:none}
+.tbact .btn{padding:0 var(--s3)}
+.topbar>div:not(.tbact){min-width:0}
+.topbar>div:not(.tbact)>b,.topbar>div:not(.tbact)>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sideacil{margin:0 var(--s2) var(--s3)}

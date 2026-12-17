@@ -20,6 +20,7 @@ import { SettingsScreen } from './settings';
 import { useAccountPrefs, useAutoLogout } from '../lib/prefs';
 import { CashForm } from './checklist';
 import { Shell, PAGES, allowed, useHashPage } from './shell';
+import WikiScreen from './wiki';
 import { Modal, Loading, LoadError, Empty, Toasts, AskHost, toast, errText } from './ui';
 import { goto, groupName } from './common';
 import { PageHead } from './data';
@@ -190,6 +191,7 @@ function Main() {
         {page === 'mine' && <Mine key={view.id} c={c} />}
         {page === 'ops' && <OpsScreen c={c} Head={PageHead} />}
         {page === 'bilgi' && <AnnouncementsScreen c={c} ann={ann} Head={PageHead} />}
+        {page === 'wiki' && <WikiScreen c={c} />}
         {page === 'shift' && <ShiftView c={c} />}
         {page === 'plan' && <PlanScreen c={c} Head={PageHead} />}
         {page === 'handover' && <><PageHead page="handover" sub="Bir sonraki vardiyaya bırakılan notlar" /><HandoverScreen c={c} /></>}
