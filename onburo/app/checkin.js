@@ -15,6 +15,8 @@ import { savePdf } from './pdfsave';
 import { OnayBar } from './onaybar';
 import { key } from '../lib/checkin/text';
 import { defaultSettings, DEFAULT_RETENTION_DAYS } from '../lib/checkin/defaults';
+import { RoomMap, UnknownRooms } from './checkin-map';
+import { codeKey } from '../lib/checkin/rooms';
 import { KayitScreen } from './kayit';
 import { ask, toast, errText, Field, Msg, Segmented, SearchBox, Loading, Empty } from './ui';
 
@@ -26,15 +28,16 @@ const BAD = { err: { background: 'var(--late-bg)', color: 'var(--late)' }, warn:
 
 async function loadSettings() {
   const d = defaultSettings();
+  const rm = await supabase.from('checkin_room_map').select('acente,voucher_key,label,pms_codes').order('acente').order('label');
   const [cm, ra, st] = await Promise.all([
     supabase.from('concept_map').select('voucher_key,pms_code,sort_order').order('sort_order').order('voucher_key'),
     supabase.from('room_alias').select('voucher_key,pms_key').order('voucher_key'),
     supabase.from('checkin_settings').select('key,value')
   ]);
-  if (cm.error || ra.error || st.error) return { ...d, retentionDays: DEFAULT_RETENTION_DAYS, twoPerson: true, fallback: true };
+  if (cm.error || ra.error || st.error || rm.error) return { roomMap: [], ...d, retentionDays: DEFAULT_RETENTION_DAYS, twoPerson: true, fallback: true };
   const kv = Object.fromEntries(st.data.map(x => [x.key, x.value]));
   return {
-    concepts: cm.data.length ? cm.data : d.concepts, aliases: ra.data,
+    concepts: cm.data.length ? cm.data : d.concepts, aliases: ra.data, roomMap: rm.data,
     excludedAgencies: Array.isArray(kv.excluded_agencies) ? kv.excluded_agencies : d.excludedAgencies,
     retentionDays: Number(kv.retention_days) || DEFAULT_RETENTION_DAYS, twoPerson: kv.istisna_iki_kisi !== false
   };
@@ -52,8 +55,9 @@ function VoucherScreen({ c }) {
   return (<>
     <div className="toolbar"><Segmented label="Bölüm" value={tab} onChange={setTab} options={[['check', 'Kontrol'], ['reports', 'Kayıtlı raporlar'], ['settings', 'Ayarlar']]} /></div>
     {!settings ? <Loading /> : (<>
-      {settings.fallback && <div className="notice is-warn" role="alert">Ayar tabloları okunamadı (v43 çalıştırıldı mı?). Varsayılan ayarlar kullanılıyor.</div>}
+      {settings.fallback && <div className="notice is-warn" role="alert">Ayar tabloları okunamadı (v57 çalıştırıldı mı?). Varsayılan ayarlar kullanılıyor.</div>}
       {tab === 'check' && <CheckTab c={c} settings={settings} res={res} setRes={setRes} />}
+      {tab === 'check' && res && <UnknownRooms rows={res.rows} map={settings.roomMap} edit={!!c.isMgr} reload={reloadSettings} />}
       {tab === 'reports' && <ReportsTab c={c} onOpen={r => { setRes(r); setTab('check'); }} />}
       {tab === 'settings' && <SettingsTab c={c} settings={settings} reload={reloadSettings} />}
     </>)}
@@ -257,7 +261,6 @@ function ReportsTab({ c, onOpen }) {
 function SettingsTab({ c, settings, reload }) {
   const edit = !!c.isMgr; // ayarları yalnızca yönetici / süpervizör değiştirir (RLS de aynısını zorlar)
   const [cm, setCm] = useState(settings.concepts.map(x => ({ ...x })));
-  const [ra, setRa] = useState(settings.aliases.map(x => ({ ...x })));
   const [ex, setEx] = useState(settings.excludedAgencies.join(', '));
   const [days, setDays] = useState(String(settings.retentionDays));
   const [two, setTwo] = useState(settings.twoPerson);
@@ -273,11 +276,9 @@ function SettingsTab({ c, settings, reload }) {
   const save = async () => {
     setBusy(true);
     try {
-      const concepts = cm.filter(x => key(x.voucher_key) && key(x.pms_code)).map((x, i) => ({ voucher_key: key(x.voucher_key), pms_code: key(x.pms_code), sort_order: (i + 1) * 10 }));
-      const aliases = ra.filter(x => key(x.voucher_key) && key(x.pms_key)).map(x => ({ voucher_key: key(x.voucher_key), pms_key: key(x.pms_key) }));
+      const concepts = cm.filter(x => key(x.voucher_key) && key(x.pms_code)).map((x, i) => ({ voucher_key: key(x.voucher_key), pms_code: codeKey(x.pms_code), sort_order: (i + 1) * 10 }));
       const n = Math.max(1, Math.trunc(Number(days) || DEFAULT_RETENTION_DAYS));
       await sync('concept_map', 'voucher_key', concepts);
-      await sync('room_alias', 'voucher_key', aliases);
       const { data, error } = await supabase.from('checkin_settings').upsert([
         { key: 'excluded_agencies', value: ex.split(',').map(x => x.trim()).filter(Boolean) }, { key: 'retention_days', value: n }, { key: 'istisna_iki_kisi', value: two }
       ], { onConflict: 'key' }).select('key');
@@ -293,20 +294,17 @@ function SettingsTab({ c, settings, reload }) {
     </div>))}
     {edit && <button type="button" className="btn ghost sm" onClick={() => set([...rows, { [a]: '', [b]: '' }])}>Satır ekle</button>}
   </>);
-  return (<div className="card">
+  return (<><RoomMap rows={settings.roomMap} edit={edit} reload={reload} /><div className="card">
     {!edit && <p className="meta">Ayarları yalnızca yönetici veya süpervizör değiştirebilir.</p>}
     <h2>Konsept eşleme</h2>
     <p className="meta">Voucher metninde aranan ifade (boşluksuz, büyük harf) → PMS "Pan Tipi" kodu. Sıra önemlidir: ilk eşleşen kazanır (ULTRAALLINCLUSIVE, ALLINCLUSIVE'den önce olmalı).</p>
     {list(cm, setCm, 'voucher_key', 'pms_code', 'Voucher ifadesi', 'PMS kodu')}
-    <h2>Oda tipi alias</h2>
-    <p className="meta">Voucher oda anahtarı → PMS oda anahtarı. Örnekler tahmindir; PMS'teki gerçek oda adlarıyla doğrulayın.</p>
-    {list(ra, setRa, 'voucher_key', 'pms_key', 'Voucher oda anahtarı', 'PMS oda anahtarı')}
     <h2>Diğer</h2>
     <Field label="Voucher beklenmeyen acentalar" hint="Virgülle ayırın. Bu acentaların voucher'ı yüklenmediyse uyarı çıkmaz."><input value={ex} disabled={!edit} onChange={e => setEx(e.target.value)} /></Field>
     <Field label="Rapor saklama süresi (gün)" hint="Süresi dolan kayıtlar otomatik silinir. Onaylanan ve onay bekleyen raporlar 1 yıl saklanır."><input type="number" min="1" value={days} disabled={!edit} onChange={e => setDays(e.target.value)} /></Field>
     <label className="inline"><input type="checkbox" checked={two} disabled={!edit} onChange={e => setTwo(e.target.checked)} /> Kayıt belgesi istisnasını, kaydı açan kişiden farklı bir kullanıcı kapatsın</label>
     {edit && <button type="button" className="btn" disabled={busy} onClick={save}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</button>}
-  </div>);
+  </div></>);
 }
 
 /* Sayfa kabuğu: iki kontrol türü */
