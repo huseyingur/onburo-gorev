@@ -1,5 +1,7 @@
 -- v58: Bilgi Merkezi (wiki) — sayfalar, taslaklar, sürüm geçmişi, bildirimler ve fotoğraf deposu.
--- Supabase > SQL Editor'de bir kez çalıştırın. Kodu yayınlamadan ÖNCE çalıştırın (uygulama bu tablolara dayanır).
+-- v57'den sonra, Supabase > SQL Editor'de bir kez çalıştırın. Kodu yayınlamadan ÖNCE çalıştırın (uygulama bu tablolara dayanır).
+-- Var olan hiçbir tabloyu, politikayı veya işlevi değiştirmez; yalnızca yeni nesneler ekler
+-- (storage.objects'e üç yeni wiki_foto_* politikası ve storage.buckets'a wiki-foto satırı dahil).
 begin;
 
 -- Blok doğrulaması. Aynı kurallar lib/wiki/blocks.js içinde de var (validateBlocks); ikisi test/fixtures/wiki-blocks.json
