@@ -15,27 +15,26 @@ export const nowShift = () => {
   return h >= 16 ? 'B' : h >= 8 ? 'A' : 'C';
 };
 
-function useNotes(c, dept, since, limit) {
+function useNotes(c, dept, openOnly, limit) {
   const [notes, setNotes] = useState(null); const [err, setErr] = useState(null); const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     let q = supabase.from('handover_notes').select('*').eq('department', dept).order('created_at', { ascending: false }).limit(limit);
-    if (since) q = q.gte('created_at', since);
+    if (openOnly) q = q.is('closed_at', null);
     q.then(({ data, error }) => { if (!live) return; setErr(error); if (!error) setNotes(data || []); });
     return () => { live = false; };
-  }, [c.ver, dept, since, limit, attempt]);
+  }, [c.ver, dept, openOnly, limit, attempt]);
   return [notes, setNotes, err, () => { setErr(null); setAttempt(a => a + 1); }];
 }
 
-/* Görevlerim yanında: son 24 saatin devir notları. Yönetim her departmanı ayrı kartta görür */
+/* Görevlerim yanında: açık devir notları. Yönetim her departmanı ayrı kartta görür */
 export function HandoverBanner({ c, open }) {
   const depts = !c.can('devir', 'view') ? [] : c.isMgr ? Object.keys(DEPTS) : [myDept(c)];
   return depts.map(d => <DeptBanner key={d} c={c} dept={d} open={open} />);
 }
 
 function DeptBanner({ c, dept, open: startOpen }) {
-  const [since] = useState(() => new Date(Date.now() - 24 * 3600e3).toISOString());
-  const [notes, , err] = useNotes(c, dept, since, 3);
+  const [notes, , err] = useNotes(c, dept, true, 20);
   const [open] = useState(startOpen);
   if (err && !notes) return <div className="notice is-warn" role="alert">{DEPTS[dept]} devir kayıtları yüklenemedi.</div>;
   if (!notes?.length) return null;
@@ -63,8 +62,8 @@ export function HandoverScreen({ c }) {
   </>);
 }
 
-function DeptNotes({ c, dept, body, setBody, since = null, limit = 100 }) {
-  const [notes, setNotes, loadErr, retry] = useNotes(c, dept, since, limit);
+function DeptNotes({ c, dept, body, setBody, openOnly = false, limit = 100 }) {
+  const [notes, setNotes, loadErr, retry] = useNotes(c, dept, openOnly, limit);
   const [shift, setShift] = useState(nowShift());
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
 
@@ -76,6 +75,10 @@ function DeptNotes({ c, dept, body, setBody, since = null, limit = 100 }) {
     setBusy(false);
     if (error) { setMsg('Kaydedilemedi: ' + errText(error)); return; }
     setNotes([data, ...(notes || [])]); setBody(''); toast('Devir notu eklendi.');
+  };
+  const close = async n => {
+    const { error } = await supabase.rpc('devir_notu_kapat', { p_id: n.id });
+    if (error) toast('Kapatılamadı: ' + errText(error), { error: true }); else { toast('Not kapatıldı.'); c.bump(); }
   };
   const del = async n => {
     if (!(await ask({ title: 'Not silinsin mi?', body: n.body.length > 120 ? n.body.slice(0, 120) + '…' : n.body, confirm: 'Notu sil', danger: true }))) return;
@@ -103,6 +106,8 @@ function DeptNotes({ c, dept, body, setBody, since = null, limit = 100 }) {
       <article className="card" key={n.id}>
         <div className="inline between">
           <span className="meta"><b>{SHIFT[n.from_shift]}</b> · {c.names[n.created_by] || '—'} · {fmtDT(n.created_at)}</span>
+          {n.closed_at ? <span className="badge is-ok">Kapandı · {c.names[n.closed_by] || 'eski not'}</span>
+            : c.can('devir', 'add') && <button type="button" className="btn ghost sm" onClick={() => close(n)}>Kapat</button>}
           {(c.isMgr || n.created_by === c.me.id) && c.can('devir', 'delete') && <button type="button" className="btn quiet sm" aria-label={`Notu sil: ${fmtDT(n.created_at)}`} onClick={() => del(n)}>Sil</button>}
         </div>
         <div className="pre">{n.body}</div>
@@ -111,17 +116,16 @@ function DeptNotes({ c, dept, body, setBody, since = null, limit = 100 }) {
   </>);
 }
 
-/* Ana sayfanın altı: son 24 saatin notları ve hızlı not ekleme */
+/* Ana sayfanın altı: açık notlar ve hızlı not ekleme */
 export function HomeNotes({ c }) {
   const [picked, setPicked] = useState(lastDept);
   const [body, setBody] = useState('');
-  const [since] = useState(() => new Date(Date.now() - 24 * 3600e3).toISOString());
   const dept = c.isMgr ? picked : myDept(c);
   if (!c.can('devir', 'view')) return null;
   return (<section>
     <h2>Vardiya devir notları</h2>
     {c.isMgr && <div className="toolbar"><Segmented label="Departman" value={dept} onChange={d => { lastDept = d; setPicked(d); setBody(''); }} options={Object.entries(DEPTS)} /></div>}
-    <DeptNotes key={dept} c={c} dept={dept} body={body} setBody={setBody} since={since} limit={5} />
+    <DeptNotes key={dept} c={c} dept={dept} body={body} setBody={setBody} openOnly limit={20} />
     <a href="#handover">Tüm notlar</a>
   </section>);
 }

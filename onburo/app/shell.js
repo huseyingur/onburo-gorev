@@ -14,6 +14,8 @@ export const PAGES = {
   shift: { label: 'Vardiya Görevleri', short: 'Vardiya', group: 'Günlük' },
   plan: { label: 'Shift', short: 'Shift', group: 'Günlük' },
   handover: { label: 'Vardiya Devir Notları', short: 'Devir', group: 'Günlük' },
+  kapat: { label: 'Vardiyayı Kapat', short: 'Kapat', group: 'Günlük' },
+  devirler: { label: 'Vardiya Devirleri', group: 'Planlama' },
   groups: { label: 'Grup Operasyonları', short: 'Gruplar', group: 'Günlük' },
   checkin: { label: 'Vardiya Kontrolleri', short: 'Kontroller', group: 'Günlük' },
   kort: { label: 'Kort Rezervasyon', short: 'Kort', group: 'Günlük', need: 'kort' },
@@ -33,10 +35,10 @@ export const PAGES = {
   roles: { label: 'Rol yetkileri', group: 'Sistem', need: 'admin' },
   settings: { label: 'Ayarlarım', group: 'Sistem' },
 };
-const ICONS = { kort: 'plan', presets: 'manage', rec: 'manage', duty: 'users', auto: 'settings', leave: 'plan', gen: 'plan' };
+const ICONS = { kapat: 'handover', devirler: 'audit', kort: 'plan', presets: 'manage', rec: 'manage', duty: 'users', auto: 'settings', leave: 'plan', gen: 'plan' };
 const BOTTOM = ['mine', 'bilgi', 'shift', 'handover'];
 // Kort Rezervasyon yalnızca bu gruplara açıktır (asıl güvenlik veritabanındaki court_can() / court_admin() fonksiyonlarındadır)
-export const KORT_GROUPS = ['rezidans', 'santralist', 'supervisor', 'manager', 'admin'];
+export const KORT_GROUPS = ['rezidans', 'santralist', 'supervisor', 'shift_leader', 'manager', 'admin'];
 export const allowed = (key, isMgr, isAdmin, can, group) => {
   const p = PAGES[key];
   if (!p) return false;

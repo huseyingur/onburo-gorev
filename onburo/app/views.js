@@ -9,6 +9,7 @@ import { SHIFTS, lower, byDue } from './common';
 import { fetchAll, Loaded, useTaskScreen, PageHead } from './data';
 import { Task, Sections, ShiftGroups } from './task';
 import { DutyCard, DUTY_GROUPS } from './duty';
+import { CarriedBanner } from './devir';
 import { DaySummary, QuickTask } from './home';
 
 /* ---------- Ekranlar ---------- */
@@ -73,6 +74,7 @@ export function Mine({ c: base }) {
     <div className={duty ? 'home' : 'home no-duty'}>
       <div className="home-sum"><DaySummary c={base} /></div>
       <div className="home-tasks">
+        <CarriedBanner c={base} />
         <FollowBanner c={base} />
         <Loaded s={s}>
           {!tasks.length && <Empty title="Size atanmış görev yok" action={base.can('vardiya', 'view') && <a className="btn ghost" href="#shift">Vardiyanın tüm görevlerine bak</a>} />}

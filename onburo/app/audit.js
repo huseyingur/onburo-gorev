@@ -12,7 +12,7 @@ const FIELDS = { status: 'Durum', assignee: 'Sorumlu', title: 'Başlık', due_at
   weekdays: 'Günler', when_type: 'Ne zaman', offset_days: 'Gün farkı', category_id: 'Kategori', kind: 'Tür', agency_contact_name: 'Acente yetkilisi', agency_contact: 'Acente iletişim',
   meal_payer: 'Yemek', events: 'Etkinlikler', due_time: 'Saat', due_after_min: 'Vardiya başlangıcından süre (dk)', sort: 'Sıra', level: 'Derece', priority: 'Önem', body: 'Metin', version: 'Sürüm (yeniden onay)', archived_at: 'Arşiv', power: 'Rol gücü', user_group: 'Grup',
   auto_assigned: 'Plana göre atama', enabled: 'Açık', departments: 'Bölümler' };
-const VALUES = { open: 'Açık', done: 'Tamamlandı', cancelled: 'İptal', admin: 'Yönetici', supervisor: 'Süpervizör', receptionist: 'Resepsiyonist', santralist: 'Santralist', trainee: 'Trainee', manager: 'Manager', rezidans: 'Rezidans', bellboy: 'Bellboy', buggy: 'Buggy Driver', agency: 'Acente', guest: 'Misafir', normal: 'Normal', acil: 'Acil' };
+const VALUES = { open: 'Açık', done: 'Tamamlandı', cancelled: 'İptal', admin: 'Yönetici', supervisor: 'Süpervizör', shift_leader: 'Shift Leader', receptionist: 'Resepsiyonist', santralist: 'Santralist', trainee: 'Trainee', manager: 'Manager', rezidans: 'Rezidans', bellboy: 'Bellboy', buggy: 'Buggy Driver', agency: 'Acente', guest: 'Misafir', normal: 'Normal', acil: 'Acil' };
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 export function AuditScreen({ c }) {

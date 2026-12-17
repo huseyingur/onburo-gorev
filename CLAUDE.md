@@ -37,6 +37,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `app/report.js` · `manage.js` · `users.js` | Report · Manage · Users |
 | `app/bulkusers.js`, `lib/bulkusers.js` | bulk user add (paste from Excel) |
 | `app/duty.js` | channel duty card on Görevlerim / Vardiya Görevleri, channel editor, take-over notification |
+| `app/devir.js`, `app/api/devir` | Vardiyayı Kapat (two PIN signatures) and Vardiya Devirleri tracking page |
 | `app/court.js` | Kort Rezervasyon (padel / tennis); self-contained, own theme, double quotes |
 | `app/shell.js` | `PAGES` map (add new pages here), sidebar / bottom bar, hash routing |
 | `app/ui.js` | `Icon`, `Modal`, `ask()`, `toast()`, `Menu`, `Field`, `DateInput`, `TimeInput`, `Segmented`, `SearchBox`, `Loading`, `LoadError`, `Empty`, `Msg`, `errText` |
@@ -67,11 +68,11 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v52**.
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v56**.
 
 ## Domain gotchas
 
-- Three layers: `role` (admin / supervisor / receptionist; RLS) → `user_group` (admin, manager, supervisor, receptionist, santralist, rezidans, bellboy, bellcaptain, buggy, trainee) → `power` 1–5. **Admin and Manager are both `role = 'admin'`.** Admin and supervisor power is fixed at 5. Task `level` must be ≤ assignee power.
+- Three layers: `role` (admin / supervisor / receptionist; RLS) → `user_group` (admin, manager, supervisor, shift_leader, receptionist, santralist, rezidans, bellboy, bellcaptain, buggy, trainee) → `power` 1–5. **Admin and Manager are both `role = 'admin'`.** Admin and supervisor power is fixed at 5. Task `level` must be ≤ assignee power.
 - Module permissions (`role_permissions`) are enforced in the DB (v51 restrictive policies); `operasyon` is UI-only, and supervisors bypass the `vardiya` / `vardiya_plani` read blocks.
 - "Görev şablonları" in the UI = `task_presets`; recurring definitions = `templates`.
 - Tasks with sub-items have no main assignee and are not "unassigned". Misafir&Takip tasks are unassigned by design.
@@ -86,6 +87,8 @@ Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migratio
 - Do not change `PIN_PEPPER`; do not log PINs.
 
 - Channel duty (v48): `duty_assignments` is written only by `apply_channel_assignments()` / `claim_channel()`; receptionists only; not tasks.
+- Shift closing (v55): `shift_closings` is written only by `devir_ver` / `devir_al` / `devir_iade`, callable by the service role after `/api/devir` verifies the signer's PIN. Resepsiyon only. `handover_notes` stay open until `closed_at` is set.
+- `shift_leader` has `role = 'supervisor'`; wherever a `user_group` list names `supervisor`, include it too.
 - Check-in reports: status changes only via `onaya_gonder`, `onay_karar`, `kb_iptal` (v47); keep the approver rank in `lib/onay.js` in step with `onay_sira()`.
 
 ## Open items and upcoming features

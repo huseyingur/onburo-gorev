@@ -10,9 +10,11 @@ export const MODULES = {
   vardiya_plani: { label: 'Shift', page: 'plan' },
   vardiya: { label: 'Vardiya Görevleri', page: 'shift' },
   devir: { label: 'Vardiya Devir Notları', page: 'handover', acts: ['add', 'delete'] },
+  vardiya_kapat: { label: 'Vardiyayı Kapat / Devral', page: 'kapat' },
+  devir_takip: { label: 'Vardiya Devirleri (takip)', page: 'devirler' },
   gruplar: { label: 'Grup Operasyonları', page: 'groups', acts: ['add', 'edit', 'delete'] },
   checkin: { label: 'Vardiya Kontrolleri', page: 'checkin', acts: ['add', 'edit', 'delete'] },
-  kort: { label: 'Kort Rezervasyon', page: 'kort', only: ['supervisor', 'rezidans', 'santralist'] },
+  kort: { label: 'Kort Rezervasyon', page: 'kort', only: ['supervisor', 'shift_leader', 'rezidans', 'santralist'] },
   bilgilendirmeler: { label: 'Duyuru Merkezi', page: 'bilgi', acts: ['add', 'edit', 'delete'] },
 };
 const ACTS = { view: 'Gör', add: 'Ekle', edit: 'Değiştir', delete: 'Sil' };

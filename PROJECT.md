@@ -269,6 +269,10 @@ Only the title is defined. To settle:
 
 Related existing pieces: `handover.js` (shift handover notes), cash handover in `checklist.js`, `api/kur` (exchange rates), issue #85.
 
+### 11.3 Shift closing (built, v55)
+
+Page `#kapat`: open checklist tasks block closing; cash form photo plus PIN signatures of the outgoing and incoming person; a reason for every carried-over task; open handover notes carry forward. Page `#devirler` (module `devir_takip`) lists closings and unclosed shifts. v55 adds `shift_leader` to the live `court_can()`; `court_admin()` is not in the repo and was not checked.
+
 ## 12. Open issues on GitHub (2026-12-14)
 
 | # | Title |
