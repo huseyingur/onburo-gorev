@@ -1,5 +1,7 @@
--- Güncel şema (v1 … v28 ve v40). Yeni kurulum için Supabase > SQL Editor'de baştan sona çalıştırın.
--- v29 … v39 bu dosyada YOK: yeni kurulumda ardından migration_v29.sql … migration_v39.sql dosyalarını sırayla çalıştırın.
+-- Güncel şema (v1 … v57, vardiya üretici, personel kartı). Yeni kurulum için Supabase > SQL Editor'de baştan sona çalıştırın.
+-- Bu dosyada YOK (bilinçli): v33–v38 (eğitim modülü; v39 ile kaldırıldı, tekrar eklenmez), v54 (court_can(): court_* tabloları repoda yok),
+--   v49 ve v50 için ayrı migration dosyası yoktur; SQL'leri yalnızca bu dosyadadır.
+-- v29–v32, v57, vardiya üretici ve personel kartı bölümleri dosyanın SONUNDA (en alttaki "sonradan eklenen bölümler" başlığı).
 -- Sonraki değişiklikler migration_vN.sql dosyalarıyla yapılır; her biri burada da ilgili bölüme eklenir.
 create table profiles (
   id uuid primary key references auth.users on delete cascade,
@@ -2856,3 +2858,169 @@ language sql stable security definer set search_path = public as $$
       ) order by n.created_at) from handover_notes n where n.department = 'resepsiyon' and n.closed_at is null), '[]'::jsonb)
   )
 $$;
+
+
+-- ===== sonradan eklenen bölümler: v29–v32, v57, vardiya üretici, personel kartı (ilgili migration dosyalarıyla aynı) =====
+
+-- ===== v29 + v30 + v31 + v32: Weekly Setup (rezervasyon listesi, nöbetçi müdür, etkinlik, VIP kuralları) =====
+
+create table public.hotel_imports (
+  week_start date primary key check (extract(isodow from week_start) = 1),
+  file_name text not null,
+  row_count int not null,
+  imported_by uuid references public.profiles(id) on delete set null,
+  imported_at timestamptz not null default now()
+);
+
+create table public.hotel_reservations (
+  id bigint generated always as identity primary key,
+  week_start date not null references public.hotel_imports(week_start) on delete cascade,
+  room_no text, agency text, voucher text, guests text, vip text,
+  rooms int not null default 0,
+  arrival date not null, departure date not null,
+  adults int not null default 0, children int not null default 0,
+  rate_type text, market text, special text, rez_id text
+);
+create index on public.hotel_reservations (week_start);
+
+create table public.duty_managers (
+  duty_date date primary key,
+  full_name text not null,
+  title text, phone text
+);
+
+create table public.hotel_events (
+  id uuid primary key default gen_random_uuid(),
+  event_date date not null,
+  venue text not null check (venue in ('Fogo','Boulvard','Skyline')),
+  kind text not null default 'Konser' check (kind in ('Konser','Party','Diğer')),
+  start_time time,
+  title text not null check (length(trim(title)) > 0),
+  created_by uuid default auth.uid() references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index on public.hotel_events (event_date);
+
+-- Okuma: aktif personel. Yazma: yalnızca Admin ve Manager (ikisinin de role değeri 'admin').
+do $$
+declare t text;
+begin
+  foreach t in array array['hotel_imports','hotel_reservations','duty_managers','hotel_events'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('create policy %I on public.%I for select to authenticated using (public.my_role() is not null)', t || '_read', t);
+    execute format('create policy %I on public.%I for all to authenticated using (public.my_role() = ''admin'') with check (public.my_role() = ''admin'')', t || '_write', t);
+  end loop;
+end $$;
+
+-- Haftanın listesi tek işlemde değiştirilir
+create function public.import_reservations(p jsonb) returns int
+language plpgsql security invoker set search_path = public as $$
+declare ws date := (p->>'week_start')::date; n int;
+begin
+  if my_role() is distinct from 'admin' then raise exception 'Yetkisiz.'; end if;
+  delete from hotel_imports where week_start = ws;
+  insert into hotel_imports (week_start, file_name, row_count, imported_by)
+    values (ws, p->>'file_name', jsonb_array_length(p->'rows'), auth.uid());
+  insert into hotel_reservations (week_start, room_no, agency, voucher, guests, vip, rooms, arrival, departure, adults, children, rate_type, market, special, rez_id)
+    select ws, r.room_no, r.agency, r.voucher, r.guests, r.vip, r.rooms, r.arrival, r.departure, r.adults, r.children, r.rate_type, r.market, r.special, r.rez_id
+    from jsonb_to_recordset(p->'rows') as r(room_no text, agency text, voucher text, guests text, vip text, rooms int,
+      arrival date, departure date, adults int, children int, rate_type text, market text, special text, rez_id text);
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke execute on function public.import_reservations(jsonb) from public, anon;
+grant execute on function public.import_reservations(jsonb) to authenticated;
+
+alter publication supabase_realtime add table public.hotel_imports, public.duty_managers, public.hotel_events;
+
+
+-- v30: otel tablolarında tablo yetkileri
+grant select, insert, update, delete
+  on public.hotel_imports, public.hotel_reservations, public.duty_managers, public.hotel_events
+  to authenticated;
+
+-- v31: VIP misafir kuralları
+create table if not exists public.hotel_vip_rules (
+  field text not null check (field in ('vip', 'special', 'voucher')),
+  value text not null check (btrim(value) <> ''),
+  primary key (field, value)
+);
+alter table public.hotel_vip_rules enable row level security;
+drop policy if exists hotel_vip_rules_read on public.hotel_vip_rules;
+create policy hotel_vip_rules_read on public.hotel_vip_rules for select to authenticated using (public.my_role() is not null);
+drop policy if exists hotel_vip_rules_write on public.hotel_vip_rules;
+create policy hotel_vip_rules_write on public.hotel_vip_rules for all to authenticated using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+grant select, insert, update, delete on public.hotel_vip_rules to authenticated;
+
+-- mevcut davranış başlangıç kuralı olarak
+insert into public.hotel_vip_rules (field, value) values
+  ('vip', 'VIP 1'), ('vip', 'VIP 2'), ('vip', 'VIP 3'), ('voucher', 'OGUN OZATA')
+on conflict do nothing;
+
+do $$ begin
+  alter publication supabase_realtime add table public.hotel_vip_rules;
+exception when duplicate_object then null; end $$;
+
+-- v32: voucher kuralları için VIP listesinde görünen kısa etiket
+alter table public.hotel_vip_rules
+  add column if not exists label text not null default '' check (char_length(label) <= 3);
+
+-- ===== v57: acente bazlı, çoklu PMS kodlu oda tipi eşleştirmesi =====
+create table public.checkin_room_map (
+  acente text not null default '', voucher_key text not null, label text not null, pms_codes text[] not null,
+  primary key (acente, voucher_key));
+alter table public.checkin_room_map enable row level security;
+create policy crm_read on public.checkin_room_map for select to authenticated using (has_perm('checkin','view'));
+create policy crm_write on public.checkin_room_map for all to authenticated using (my_role() in ('admin','supervisor')) with check (my_role() in ('admin','supervisor'));
+insert into public.checkin_room_map values ('MTS Tur','SUPERIORROOM','SUPERIOR ROOM','{SFR,SFRS,STW,STRP}');
+
+-- ===== vardiya üretici (migration_shift_generator.sql) =====
+create table shift_gen_settings (id int primary key check (id = 1), config jsonb not null);
+create table shift_drafts (week_start date primary key, grid jsonb not null);
+alter table shift_gen_settings enable row level security;
+alter table shift_drafts enable row level security;
+grant select, insert, update on shift_gen_settings, shift_drafts to authenticated;
+create policy sgs_mgr on shift_gen_settings for all to authenticated
+  using (my_role() in ('admin','supervisor')) with check (my_role() in ('admin','supervisor'));
+create policy sd_mgr on shift_drafts for all to authenticated
+  using (my_role() in ('admin','supervisor')) with check (my_role() in ('admin','supervisor'));
+
+create function publish_shift_draft(ws date) returns void
+language plpgsql security definer set search_path = public as $$
+declare g jsonb;
+begin
+  if coalesce(my_role(), '') not in ('admin','supervisor') then raise exception 'Yetkiniz yok'; end if;
+  select grid into g from shift_drafts where week_start = ws;
+  if g is null then raise exception 'Taslak bulunamadı'; end if;
+  delete from staff_plan where plan_date between ws and ws + 6 and staff_id::text in (select jsonb_object_keys(g));
+  insert into staff_plan (staff_id, plan_date, start_code, end_code, absence_code, block, uncertain)
+  select s.key::uuid, d.key::date,
+    case when v ~ '^[A-FM](-[A-FM])?$' then split_part(v, '-', 1) end,
+    case when v ~ '^[A-FM](-[A-FM])?$' then coalesce(nullif(split_part(v, '-', 2), ''), v) end,
+    case when v !~ '^[A-FM](-[A-FM])?$' then v end,
+    nullif(d.value->>'block', ''), false
+  from jsonb_each(g) s, jsonb_each(s.value) d, lateral (select d.value->>'v' as v) x
+  where coalesce(v, '') <> '' and d.key::date between ws and ws + 6;
+  perform apply_plan_assignments(ws, ws + 6);
+end $$;
+revoke all on function publish_shift_draft(date) from public, anon;
+grant execute on function publish_shift_draft(date) to authenticated;
+
+-- ===== personel kartı (migration_staff_card.sql; kişisel veriler yalnızca admin rolüne açık) =====
+create table staff_private (
+  staff_id uuid primary key references staff(id) on delete cascade,
+  phone text, email text, housing text, birth_date date, notes text,
+  updated_by uuid, updated_at timestamptz not null default now()
+);
+alter table staff_private enable row level security;
+grant select, insert, update, delete on staff_private to authenticated;
+create policy staff_private_admin on staff_private for all to authenticated
+  using (my_role() = 'admin') with check (my_role() = 'admin');
+
+create function staff_private_touch() returns trigger language plpgsql as $$
+begin new.updated_at := now(); new.updated_by := auth.uid(); return new; end $$;
+create trigger staff_private_touch before insert or update on staff_private
+  for each row execute function staff_private_touch();
+
+-- ===== personel işe başlama tarihi (migration_staff_hired_on.sql) =====
+alter table staff add column if not exists hired_on date;

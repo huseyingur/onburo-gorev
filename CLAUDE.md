@@ -5,7 +5,7 @@ Hotel front-office task app (Grand Sapphire, Cyprus). Next.js 14 App Router + pl
 ## Working rules (read first, saves tokens)
 
 - Read only what you need: use the map, `grep -n` the function, view that range. No whole files "to get context".
-- **Never open:** old `migration_v*.sql` files, `onburo/README.md` (outdated).
+- **Never open:** old `migration_v*.sql` files, `onburo/README.md` (outdated), `onburo/CLAUDE.md` and `onburo/PLAN.md` (stale copies of the root files; the root ones win).
 - **Open only when needed:** `globals.css` (styling), `schema.sql` (database work; `grep -n` the table or function).
 - Search code only: `grep -rn X onburo/app onburo/lib`.
 - Plain JavaScript; no TypeScript, linter or CI. Verify with `npm run build` only when asked or when touching build-sensitive code (imports, `'use client'`, routes).
@@ -18,7 +18,7 @@ Hotel front-office task app (Grand Sapphire, Cyprus). Next.js 14 App Router + pl
 cd onburo && npm install
 npm run dev      # local
 npm run build    # production build check
-node --test test/*.test.mjs   # includes check-in / kayıt tests
+node --test test/*.test.mjs   # 49 tests (check-in / kayıt, onay, presence, shift colours); needs npm install first (pdfjs-dist)
 ```
 
 Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `PIN_PEPPER` (never change), `CRON_SECRET`, optional `RESEND_API_KEY`, `MAIL_FROM`, `APP_URL`.
@@ -36,6 +36,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `app/taskform.js` | TaskForm, CancelForm, NotesPanel, PresetForm |
 | `app/report.js` · `manage.js` · `users.js` | Report · Manage · Users |
 | `app/bulkusers.js`, `lib/bulkusers.js` | bulk user add (paste from Excel) |
+| `app/home.js` | "Bugün" page parts: `DaySummary`, `QuickTask` |
 | `app/duty.js` | channel duty card on Görevlerim / Vardiya Görevleri, channel editor, take-over notification |
 | `app/devir.js`, `app/api/devir` | Vardiyayı Kapat (two PIN signatures) and Vardiya Devirleri tracking page |
 | `app/court.js` | Kort Rezervasyon (padel / tennis); self-contained, own theme, double quotes |
@@ -44,12 +45,16 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `app/checklist.js` | sub-items list / editor, cash handover form, `TASK_SELECT` |
 | `app/checkin.js` · `kayit.js` | Check-in Kontrol page (`CheckinPage`): voucher PDF ↔ PMS Excel control and registration-form (kayıt belgesi) shift control; module `checkin` in `perms.js` |
 | `lib/checkin/`, `lib/kayit/` | Check-in Kontrol pure engine: name / voucher parsing, comparison, PMS Excel reader, PDF report model (testable in Node); `lib/pdf.js` (jsPDF, fonts in `public/fonts`), `lib/onay.js` + `app/onaybar.js` (manager approval) |
+| `app/planning.js` | `LeavePage`, `AutoPage` (auto-assign settings), `GenPage` (shift generator page) |
+| `app/shiftgen.js`, `lib/shiftgen.js` | shift generator dialog (draft grid, publish via `publish_shift_draft`) and its pure rules |
+| `lib/staffcard.js`, `lib/staffsort.js` | staff card (seniority, age) and staff ordering; the staff list lives in `plan.js` |
+| `app/checkin-map.js` · `pdfsave.js` | room-type map editor for Check-in Kontrol · PDF download |
 | `app/groups.js` · `plan.js` · `leave.js` · `ops.js` · `setup.js` · `announce.js` · `handover.js` · `audit.js` · `usage.js` · `settings.js` · `perms.js` · `roles.js` · `notify.js` | one screen or feature each |
-| `app/api/login`, `users`, `me`, `cron`, `kur` | server routes (service role only here) |
+| `app/api/login`, `users`, `me`, `devir`, `cron`, `kur` | server routes (service role only here) |
 | `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `LEVELS`, `powerOf`, `canTake` |
 | `lib/presence.js`, `shiftplan.js`, `hotelimport.js`, `hotelstats.js`, `beo.js` | pure parsers / calculators (testable in Node) |
 | `lib/prefs.js`, `supabase.js`, `nostore.js`, `image.js` | prefs, client, server fetch, JPEG compression |
-| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v48; no v4 or v41 file) |
+| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v57; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
 
 ## Code conventions
 
@@ -68,33 +73,35 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v57**.
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v58**. `schema.sql` holds everything through v57 (it was brought up to date on 2026-12-18); keep it that way.
 
 ## Domain gotchas
 
-- Three layers: `role` (admin / supervisor / receptionist; RLS) → `user_group` (admin, manager, supervisor, shift_leader, receptionist, santralist, rezidans, bellboy, bellcaptain, buggy, trainee) → `power` 1–5. **Admin and Manager are both `role = 'admin'`.** Admin and supervisor power is fixed at 5. Task `level` must be ≤ assignee power.
-- Module permissions (`role_permissions`) are enforced in the DB (v51 restrictive policies); `operasyon` is UI-only, and supervisors bypass the `vardiya` / `vardiya_plani` read blocks.
+- Three layers: `role` (admin / supervisor / receptionist; RLS) → `user_group` (admin, manager, supervisor, shift_leader, receptionist, santralist, rezidans, bellboy, bellcaptain, buggy, trainee, gr) → `power` 1–5. **Admin and Manager are both `role = 'admin'`.** Admin and supervisor power is fixed at 5. Task `level` must be ≤ assignee power.
+- Module permissions (`role_permissions`) are enforced in the DB (v51 / v55 restrictive policies). Modules: `gorevlerim`, `vardiya`, `vardiya_plani`, `bilgilendirmeler`, `gruplar`, `checkin`, `devir`, `operasyon`, `kort`, `vardiya_kapat`, `devir_takip`. `gorevlerim` is UI-only and `operasyon` only widens the `beo_groups` read (the `hotel_*` tables are not restricted); supervisors bypass the `vardiya` / `vardiya_plani` read blocks. A new user group needs default `role_permissions` rows (as v52 / v55 do), or `has_perm` returns false for it.
 - "Görev şablonları" in the UI = `task_presets`; recurring definitions = `templates`.
 - Tasks with sub-items have no main assignee and are not "unassigned". Misafir&Takip tasks are unassigned by design.
 - `tasks.audience` / `templates.audience` (v43) limit visibility to teams via `seesTask` in `lib/util.js`; UI filter only, not RLS.
 - `templates.due_after_min` (v44) = deadline N minutes after shift start.
 - `handover_notes.department` (v45) is enforced by RLS via `my_team()`; keep it in step with `TEAMS` in `lib/util.js`.
-- Court page access is `KORT_GROUPS` in `shell.js`. Its `court_*` tables have **no SQL in the repo** (live Supabase only).
+- Court page access is `KORT_GROUPS` in `shell.js`. Its `court_*` tables, `court_can()` and `court_admin()` have **no SQL in the repo** except `migration_v54.sql` (`court_can()` only; not in `schema.sql`).
 - `auto_assigned` is written only by `apply_plan_assignments()`; a manual assignment clears it. Do not set it from the client.
 - `completed_by`, `completed_at` are stamped by the database; do not trust client values.
 - `profiles.email` and `notify_email` are not readable by the browser; use `/api/users` (admin) or `/api/me`.
 - Server routes must use `noStoreFetch` for Supabase clients (Next caches fetch otherwise).
 - Do not change `PIN_PEPPER`; do not log PINs.
 
-- Channel duty (v48): `duty_assignments` is written only by `apply_channel_assignments()` / `claim_channel()`; receptionists only; not tasks.
+- Channel duty (v48–v53): `duty_assignments` is written only by `apply_channel_assignments()` / `claim_channel()` / `assign_channel()`; people come from `duty_pool()` (receptionist, santralist, supervisor, shift_leader; keep `DUTY_GROUPS` in `duty.js` in step); not tasks.
 - Shift closing (v55): `shift_closings` is written only by `devir_ver` / `devir_al` / `devir_iade`, callable by the service role after `/api/devir` verifies the signer's PIN. Resepsiyon only; tasks in the İletişim category are left out (v56, matched by name). `handover_notes` stay open until `closed_at` is set.
 - `shift_leader` has `role = 'supervisor'`; wherever a `user_group` list names `supervisor`, include it too.
+- Shift generator: `shift_drafts` / `shift_gen_settings` are manager-only; `publish_shift_draft()` overwrites that week's `staff_plan` rows for the people in the draft. `staff_private` (phone, e-mail, housing, birth date) is readable by `role = 'admin'` only; never move those fields into `staff`.
 - Check-in reports: status changes only via `onaya_gonder`, `onay_karar`, `kb_iptal` (v47); keep the approver rank in `lib/onay.js` in step with `onay_sira()`.
 
 ## Open items and upcoming features
 
 - Known issues are listed in `PROJECT.md` §10. Do not fix them silently; ask first.
-- Upcoming (`PROJECT.md` §11): onboarding / training / performance evaluation (new build, not the v33–v38 code); front desk end-of-shift controls, rate and check-in. Requirements approved before any code.
+- Upcoming (`PROJECT.md` §11): onboarding / training / performance evaluation (new build, not the v33–v38 code); the front desk "rate" control (check-in control and shift closing already exist). Requirements approved before any code.
+- UI renewal stages are tracked in `PLAN.md` (root).
 
 ## When finishing a task
 
