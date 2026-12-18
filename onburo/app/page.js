@@ -129,6 +129,13 @@ function Main() {
       .then(({ count }) => setLeaveCount(count || 0));
   }, [isAdmin, ver, hashPage]);
 
+  const [wikiCount, setWikiCount] = useState(0); // Bilgi Merkezi: çözülmemiş "yanlış / anlamadım" bildirimleri (yalnız yönetici)
+  useEffect(() => {
+    if (!isAdmin) { setWikiCount(0); return; }
+    supabase.from('wiki_feedback').select('id', { count: 'exact', head: true }).is('resolved_at', null)
+      .then(({ count }) => setWikiCount(count || 0));
+  }, [isAdmin, ver, hashPage]);
+
   const ann = useAnnouncements(me?.active ? me.id : null, ver);
   const account = useAccountPrefs(session === undefined ? undefined : session?.user.id || null);
   useAutoLogout(!!session, () => { signOut('local'); toast('İşlem yapılmadığı için oturum kapatıldı.'); });
@@ -160,7 +167,7 @@ function Main() {
     toast(`Sorumlu: ${names[uid]}`, prev ? { action: () => assign({ ...t, assignee: uid }, prev, patch) } : {});
   };
 
-  const c = { me: view, myProfile: view, preview: !!pv, isAdmin, names, catList, people, isMgr, toggle, assign, ver, bump, reopen, edit: setEditing, reloadPeople: loadPeople, can, permRows, reloadPerms, pendingAnn: pv || !can('bilgilendirmeler', 'view') ? 0 : ann.pending.length };
+  const c = { me: view, myProfile: view, preview: !!pv, isAdmin, names, catList, people, isMgr, toggle, assign, ver, bump, reopen, edit: setEditing, reloadPeople: loadPeople, can, permRows, reloadPerms, pendingAnn: pv || !can('bilgilendirmeler', 'view') ? 0 : ann.pending.length, wikiCount };
 
   function signOut(scope) { window.history.replaceState(null, '', window.location.pathname + window.location.search); window.dispatchEvent(new HashChangeEvent('hashchange')); supabase.auth.signOut(scope === 'local' ? { scope } : undefined); }
 
@@ -184,7 +191,7 @@ function Main() {
 
   return (
     <>
-      <Shell page={page} isMgr={isMgr} isAdmin={isAdmin} can={can} group={view.user_group} userName={view.full_name || view.username} roleName={groupName(view)} unCount={unCount} annCount={c.pendingAnn} leaveCount={leaveCount} onSignOut={() => signOut()}>
+      <Shell page={page} isMgr={isMgr} isAdmin={isAdmin} can={can} group={view.user_group} userName={view.full_name || view.username} roleName={groupName(view)} unCount={unCount} annCount={c.pendingAnn} leaveCount={leaveCount} wikiCount={wikiCount} onSignOut={() => signOut()}>
         {!ok && PAGES[hashPage] && <div className="notice is-warn" role="alert">"{PAGES[hashPage].label}" sayfasını görme yetkiniz yok.</div>}
         {pv && <div className="notice is-warn previewbar" role="status"><b>Önizleme: {groupName(view)}</b><span>{view.full_name || view.username} · salt okunur</span><button type="button" className="btn sm push" onClick={stopPreview}>Önizlemeden çık</button></div>}
         {!pv && <NotifyPrompt />}

@@ -12,6 +12,7 @@ import { useHashRest } from './shell';
 import { useLoad, Loaded, PageHead, fetchAll } from './data';
 import { Empty, Loading, SearchBox, toast, errText } from './ui';
 import { Blocks } from './wikiblocks';
+import { FeedbackSheet } from './wikifeedback';
 import { WikiAdmin } from './wikiadmin';
 import WikiEdit, { yeniYayinlandi } from './wikiedit';
 
@@ -42,16 +43,16 @@ function BulunamadiSayfa() {
   );
 }
 
-function YonetimBaglantisi() {
-  return <a className="btn ghost" href={wikiHref.admin}>Yönetim</a>;
+function YonetimBaglantisi({ acik }) {
+  return <a className="btn ghost" href={wikiHref.admin}>Yönetim{acik > 0 && <span className="count" aria-label={`${acik} açık bildirim`}>{acik}</span>}</a>;
 }
 
-function Ana({ pages, yazar }) {
+function Ana({ pages, yazar, acik }) {
   const [q, setQ] = useState('');
   if (!pages.length) {
     return (
       <>
-        <PageHead page="wiki">{yazar && <YonetimBaglantisi />}</PageHead>
+        <PageHead page="wiki">{yazar && <YonetimBaglantisi acik={acik} />}</PageHead>
         <Empty title="Henüz sayfa yok">{yazar ? 'Yönetim ekranından yeni sayfa ekleyin.' : 'Sayfalar Yönetici veya Manager tarafından eklenir.'}</Empty>
       </>
     );
@@ -63,7 +64,7 @@ function Ana({ pages, yazar }) {
     .map((k) => ({ ...k, n: pages.filter((p) => p.category === k.key).length })).filter((k) => k.n > 0);
   return (
     <>
-      <PageHead page="wiki" sub="Prosedürler, görev tanımları ve otel bilgileri">{yazar && <YonetimBaglantisi />}</PageHead>
+      <PageHead page="wiki" sub="Prosedürler, görev tanımları ve otel bilgileri">{yazar && <YonetimBaglantisi acik={acik} />}</PageHead>
       <div className="wk-search"><SearchBox value={q} onChange={setQ} label="Bilgi Merkezinde ara" /></div>
       {arama ? (
         sonuc.length
@@ -113,7 +114,8 @@ function DuzenleDugmesi({ pageId }) {
   return <button type="button" className="btn" disabled={busy} onClick={ac}>Düzenle</button>;
 }
 
-function Sayfa({ page, yazar }) {
+function Sayfa({ page, yazar, onizleme }) {
+  const [bildir, setBildir] = useState(false);
   const geri = page.category === 'acil' ? wikiHref.acil : wikiHref.cat(page.category);
   return (
     <article className={page.category === 'acil' ? 'wk-sayfa is-acil' : 'wk-sayfa'}>
@@ -122,6 +124,10 @@ function Sayfa({ page, yazar }) {
         {yazar && <DuzenleDugmesi pageId={page.id} />}
       </PageHead>
       <Blocks blocks={page.blocks} />
+      <div className="wk-bildir">
+        <button type="button" className="btn ghost" disabled={onizleme} title={onizleme ? 'Önizlemede kullanılamaz' : undefined} onClick={() => setBildir(true)}>Bu bilgi yanlış / anlamadım</button>
+      </div>
+      {bildir && <FeedbackSheet page={page} onClose={() => setBildir(false)} />}
     </article>
   );
 }
@@ -145,12 +151,12 @@ export default function WikiScreen({ c }) {
     <>
       {s.loading && <PageHead page="wiki" />}
       <Loaded s={s}>
-        {route.view === 'home' && <Ana pages={pages} yazar={c.isAdmin} />}
+        {route.view === 'home' && <Ana pages={pages} yazar={c.isAdmin} acik={c.wikiCount} />}
         {route.view === 'acil' && <Liste title="Acil durum" category="acil" pages={pages} acil />}
         {route.view === 'cat' && <Liste title={WIKI_CATEGORIES.find((k) => k.key === route.category).label} category={route.category} pages={pages} acil={route.category === 'acil'} />}
         {route.view === 'page' && (() => {
           const p = pages.find((x) => x.id === route.id);
-          if (p) return <Sayfa page={p} yazar={c.isAdmin} />;
+          if (p) return <Sayfa page={p} yazar={c.isAdmin} onizleme={c.preview} />;
           // yayından hemen sonra liste yenilenirken "bulunamadı" yerine yükleniyor gösterilir
           return yeniYayinlandi(route.id) ? <Loading /> : <BulunamadiSayfa />;
         })()}

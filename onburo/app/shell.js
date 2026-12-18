@@ -76,7 +76,7 @@ function useNowShift() {
   return shift;
 }
 
-export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, unCount, annCount, leaveCount, onSignOut, children }) {
+export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, unCount, annCount, leaveCount, wikiCount, onSignOut, children }) {
   const [menu, setMenu] = useState(false);
   const shift = useNowShift();
   const now = <div className="shnow" data-shift={shift}><i className="shbadge" aria-hidden="true">{shift}</i>{SHIFT_NAME(shift)}</div>;
@@ -91,6 +91,7 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
       <span>{short ? PAGES[k].short : PAGES[k].label}</span>
       {k === 'un' && unCount > 0 && <span className="count" aria-label={`${unCount} atanmamış görev`}>{unCount}</span>}
       {k === 'leave' && leaveCount > 0 && <span className="count" aria-label={`${leaveCount} izin isteği bekliyor`}>{leaveCount}</span>}
+      {k === 'wiki' && wikiCount > 0 && <span className="count" aria-label={`${wikiCount} açık bilgi bildirimi`}>{wikiCount}</span>}
       {k === 'bilgi' && annCount > 0 && <span className="count is-alert" role="img" aria-label={`${annCount} duyuru onay bekliyor`}>!</span>}
     </a>
   );

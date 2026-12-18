@@ -9,7 +9,8 @@ import { startNewDraft, startEditDraft } from '../lib/wiki/draft';
 import { tarih } from '../lib/wiki/date';
 import { wikiHref } from '../lib/wiki/route';
 import { useLoad, Loaded, PageHead, fetchAll } from './data';
-import { Menu, Empty, ask, toast, errText } from './ui';
+import { Menu, Empty, Segmented, ask, toast, errText } from './ui';
+import { FeedbackList } from './wikifeedback';
 
 const BOS = { pages: [], drafts: [] };
 const yukle = async () => {
@@ -49,6 +50,8 @@ function Satir({ baslik, rozet, meta, href, menu }) {
 export function WikiAdmin({ c }) {
   const s = useLoad(yukle, c.ver, [], BOS);
   const [busy, setBusy] = useState(false);
+  const [secilen, setSekme] = useState(null); // seçilmediyse: açık bildirim varsa Bildirimler, yoksa Sayfalar
+  const sekme = secilen || (c.wikiCount > 0 ? 'bildirim' : 'sayfalar');
   const { pages, drafts } = s.data;
 
   // Her işlem: tekrar tıklamayı engelle, hatayı göster, sonunda (hata olsa da) listeyi yenile
@@ -88,7 +91,11 @@ export function WikiAdmin({ c }) {
       <PageHead page="wiki" title="Yönetim" sub="Sayfaları ekleyin, düzenleyin, sıralayın ve arşive alın">
         <button type="button" className="btn" disabled={busy} onClick={yeniSayfa}>Yeni sayfa</button>
       </PageHead>
-      <Loaded s={s}>
+      <Segmented label="Yönetim bölümleri" value={sekme} onChange={setSekme}
+        options={[['bildirim', `Bildirimler${c.wikiCount > 0 ? ` (${c.wikiCount})` : ''}`], ['sayfalar', 'Sayfalar'], ['cozulen', 'Çözülenler']]} />
+      {sekme === 'bildirim' && <FeedbackList c={c} />}
+      {sekme === 'cozulen' && <FeedbackList c={c} resolved />}
+      {sekme === 'sayfalar' && <Loaded s={s}>
         {!pages.length && !drafts.length && <Empty title="Henüz sayfa yok">"Yeni sayfa" ile ilk sayfayı yazın.</Empty>}
 
         {yeniTaslaklar.length > 0 && (
@@ -135,7 +142,7 @@ export function WikiAdmin({ c }) {
             ))}
           </section>
         )}
-      </Loaded>
+      </Loaded>}
     </>
   );
 }
