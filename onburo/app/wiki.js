@@ -10,9 +10,10 @@ import { fold, searchPages } from '../lib/wiki/search';
 import { parseWikiRoute, routeAllowed, wikiHref } from '../lib/wiki/route';
 import { useHashRest } from './shell';
 import { useLoad, Loaded, PageHead, fetchAll } from './data';
-import { Empty, SearchBox, toast, errText } from './ui';
+import { Empty, Loading, SearchBox, toast, errText } from './ui';
 import { Blocks } from './wikiblocks';
 import { WikiAdmin } from './wikiadmin';
+import WikiEdit, { yeniYayinlandi } from './wikiedit';
 
 const SELECT = 'id, category, title, blocks, sort_order, published_at, updated_at, archived_at';
 // Yalnızca yayındaki sayfalar. Yönetici hesabı (ve rol önizlemesi) arşivlileri de görebildiği için sorguda süzülür
@@ -139,9 +140,7 @@ export default function WikiScreen({ c }) {
     );
   }
   if (route.view === 'admin') return <WikiAdmin c={c} />;
-  if (route.view === 'edit') {
-    return (<><PageHead page="wiki" /><Empty title="Bu ekran sonraki aşamada eklenecek" /></>);
-  }
+  if (route.view === 'edit') return <WikiEdit c={c} id={route.id} />;
   return (
     <>
       {s.loading && <PageHead page="wiki" />}
@@ -151,7 +150,9 @@ export default function WikiScreen({ c }) {
         {route.view === 'cat' && <Liste title={WIKI_CATEGORIES.find((k) => k.key === route.category).label} category={route.category} pages={pages} acil={route.category === 'acil'} />}
         {route.view === 'page' && (() => {
           const p = pages.find((x) => x.id === route.id);
-          return p ? <Sayfa page={p} yazar={c.isAdmin} /> : <BulunamadiSayfa />;
+          if (p) return <Sayfa page={p} yazar={c.isAdmin} />;
+          // yayından hemen sonra liste yenilenirken "bulunamadı" yerine yükleniyor gösterilir
+          return yeniYayinlandi(route.id) ? <Loading /> : <BulunamadiSayfa />;
         })()}
       </Loaded>
     </>

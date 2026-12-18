@@ -602,3 +602,13 @@ select option{background:var(--surface);color:var(--ink)}
 .wk-arow-ana b{overflow-wrap:anywhere}
 a.wk-arow-ana:hover b{text-decoration:underline}
 .wk-arow-alt{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
+.wk-ed{max-width:72ch}
+.wk-ed-alanlar{display:grid;gap:var(--s3);margin-bottom:var(--s4)}
+.wk-bloklar{list-style:none;margin:0 0 var(--s3);padding:0;display:grid;gap:var(--s3)}
+.wk-blok{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:var(--s3);display:grid;gap:var(--s2)}
+.wk-blok-ust{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);flex-wrap:wrap}
+.wk-blok-kon{display:flex;gap:var(--s1)}
+.wk-blok .hint{margin:0}
+.hint.is-err{color:var(--danger)}
+.wk-ed-foto{display:block;max-width:100%;max-height:240px;width:auto;height:auto;border-radius:var(--r-sm);justify-self:start}
+.wk-ekle{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;margin-bottom:var(--s5)}

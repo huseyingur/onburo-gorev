@@ -1,3 +1,5 @@
+import { cleanBlocks, validateBlocks } from './blocks.js';
+
 /* Bilgi Merkezi taslak akışı. `db` Supabase istemcisidir; testlerde sahtesi verilir (test/helpers/fake-db.mjs).
    Hatalar istemcinin döndürdüğü nesneyle (errText okur) veya Error ile fırlatılır. */
 
@@ -32,4 +34,32 @@ export async function startEditDraft({ db, pageId }) {
   const sonra = await mevcutTaslak(db, pageId);
   if (!sonra) throw error;
   return sonra;
+}
+
+const BASLIK_EN_COK = 120;
+
+// Taslağı kaydeder. `expectedUpdatedAt` düzenleyicinin elindeki damgadır (metin; Date'e çevrilmez, mikrosaniye kaybolur).
+// Aynı damgayı taşıyan satır yoksa (başkası araya girdi) 0 satır döner → conflict. Başarıda yeni damga metin olarak döner.
+// → { ok:true, updatedAt } | { ok:false, kind:'invalid'|'conflict'|'error', error }
+export async function saveDraft({ db, id, fields, expectedUpdatedAt }) {
+  const blocks = cleanBlocks(fields.blocks);
+  const kontrol = validateBlocks(blocks);
+  if (!kontrol.ok) return { ok: false, kind: 'invalid', error: kontrol.error };
+  const title = typeof fields.title === 'string' ? fields.title : '';
+  if ([...title].length > BASLIK_EN_COK) return { ok: false, kind: 'invalid', error: `Başlık en çok ${BASLIK_EN_COK} karakter olabilir.` };
+  const { data, error } = await db.from('wiki_drafts')
+    .update({ category: fields.category, title, blocks })
+    .eq('id', id).eq('updated_at', expectedUpdatedAt)
+    .select('id, updated_at');
+  if (error) return { ok: false, kind: 'error', error };
+  if (!data || data.length === 0) return { ok: false, kind: 'conflict' };
+  return { ok: true, updatedAt: data[0].updated_at };
+}
+
+// Taslağı yayınlar (veritabanındaki wiki_publish işlevi; damga uyuşmazsa "Taslak değişmiş" hatası verir).
+// → { ok:true, pageId } | { ok:false, error }
+export async function publishDraft({ db, id, expectedUpdatedAt }) {
+  const { data, error } = await db.rpc('wiki_publish', { p_draft: id, p_expected_updated_at: expectedUpdatedAt });
+  if (error) return { ok: false, error };
+  return { ok: true, pageId: data };
 }
