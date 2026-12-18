@@ -98,6 +98,16 @@ test('snippet eşleşen kelimeyi içerir, en fazla 120 karakterdir ve özgün ya
   assert.ok(r.snippet.includes('çıkış'), r.snippet); // özgün (Türkçe harfli) metinden
 });
 
+test('snippet baştan yarım kelimeyle başlamaz', () => {
+  const metin = `${'abcdefghij '.repeat(30)}hedef ${'abcdefghij '.repeat(30)}`;
+  const p = sayfa('1', 'nasil', 'T', metin);
+  const [r] = searchPages([p], 'hedef');
+  const parcalar = r.snippet.replace(/…/g, '').trim().split(' ');
+  assert.ok(parcalar.every((k) => k === 'abcdefghij' || k === 'hedef'), r.snippet);
+  assert.ok(r.snippet.startsWith('…'), r.snippet);
+  assert.ok(r.snippet.length <= 120);
+});
+
 test('snippet başlıkta eşleşen ama metinde olmayan sorguda da kelimeyi içerir', () => {
   const p = sayfa('1', 'acil', 'Yangın', 'Alarm sesi duyulur.');
   const [r] = searchPages([p], 'yangin');

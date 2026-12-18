@@ -23,29 +23,41 @@ export function fold(s) {
 
 const OZET_UZUNLUK = 118; // başa ve sona "…" eklenince en çok 120 karakter
 
-// Eşleşen en erken kelimenin yeri; yoksa -1.
+// Eşleşen en erken kelimenin yeri ve uzunluğu; yoksa yer -1.
 function ilkYer(f, kelimeler) {
-  let en = -1;
+  let yer = -1;
+  let uzun = 0;
   for (const k of kelimeler) {
     const j = f.indexOf(k);
-    if (j !== -1 && (en === -1 || j < en)) en = j;
+    if (j !== -1 && (yer === -1 || j < yer)) { yer = j; uzun = k.length; }
   }
-  return en;
+  return { yer, uzun };
 }
 
-// Özgün (NFC'li) metinden eşleşen yerin çevresini keser. Önce gövdede, yoksa başlıkta arar.
+// Özgün (NFC'li) metinden eşleşen yerin çevresini keser; baştaki ve sondaki yarım kelime atılır, eşleşen yer korunur.
+// Önce gövdede, yoksa başlıkta arar.
 function ozet(baslik, govde, b, g, kelimeler) {
   let kaynak = govde;
-  let i = ilkYer(g, kelimeler);
+  let { yer: i, uzun } = ilkYer(g, kelimeler);
   if (i === -1) {
     kaynak = baslik;
-    i = Math.max(0, ilkYer(b, kelimeler));
+    ({ yer: i, uzun } = ilkYer(b, kelimeler));
+    if (i === -1) { i = 0; uzun = 0; }
   }
-  const bas = Math.max(0, i - 40);
-  let kesit = kaynak.slice(bas, bas + OZET_UZUNLUK);
+  let a = Math.max(0, i - 40);
+  let z = Math.min(kaynak.length, a + OZET_UZUNLUK);
+  if (a > 0 && /\S/.test(kaynak[a - 1])) { // başta yarım kelime
+    const w = kaynak.slice(a, i).search(/\s/);
+    if (w !== -1) a += w + 1;
+  }
+  if (z < kaynak.length && /\S/.test(kaynak[z])) { // sonda yarım kelime
+    const w = kaynak.slice(i + uzun, z).search(/\s\S*$/);
+    if (w !== -1) z = i + uzun + w;
+  }
+  let kesit = kaynak.slice(a, z);
   kesit = kesit.replace(/^[\uDC00-\uDFFF]/, '').replace(/[\uD800-\uDBFF]$/, ''); // yarım vekil çift
   kesit = kesit.replace(/\s+/g, ' ').trim();
-  return (bas > 0 ? '…' : '') + kesit + (bas + OZET_UZUNLUK < kaynak.length ? '…' : '');
+  return (a > 0 ? '…' : '') + kesit + (z < kaynak.length ? '…' : '');
 }
 
 // Sayfalarda arar: tüm kelimeler geçmeli (VE). Puan: başlıkta geçen her kelime 3, gövdede geçen her kelime 1.
