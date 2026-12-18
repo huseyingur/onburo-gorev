@@ -596,3 +596,9 @@ select option{background:var(--surface);color:var(--ink)}
 .wk-foto-bekle{height:auto;aspect-ratio:4/3;width:100%;max-height:60vh}
 .wk-yok{padding:var(--s3);border:1px dashed var(--line2);border-radius:var(--r-sm);color:var(--mute)}
 .wk-video{margin:0 0 var(--s3)}
+.wk-grup{margin-bottom:var(--s5)}
+.wk-arow{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s2);padding:var(--s1) var(--s1) var(--s1) var(--s4);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);min-height:56px}
+.wk-arow-ana{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:var(--s2) 0;color:var(--ink);text-decoration:none}
+.wk-arow-ana b{overflow-wrap:anywhere}
+a.wk-arow-ana:hover b{text-decoration:underline}
+.wk-arow-alt{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}

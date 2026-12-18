@@ -2,15 +2,17 @@
 /* Bilgi Merkezi: personel ekranları (ana sayfa, kategori, acil, sayfa, arama). Yönetim ve düzenleyici sonraki aşamada. */
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { TZ } from '../lib/util';
 import { WIKI_CATEGORIES, categoryLabel } from '../lib/wiki/categories';
+import { tarih } from '../lib/wiki/date';
+import { startEditDraft } from '../lib/wiki/draft';
 import { visiblePages } from '../lib/wiki/blocks';
 import { fold, searchPages } from '../lib/wiki/search';
 import { parseWikiRoute, routeAllowed, wikiHref } from '../lib/wiki/route';
 import { useHashRest } from './shell';
 import { useLoad, Loaded, PageHead, fetchAll } from './data';
-import { Empty, SearchBox } from './ui';
+import { Empty, SearchBox, toast, errText } from './ui';
 import { Blocks } from './wikiblocks';
+import { WikiAdmin } from './wikiadmin';
 
 const SELECT = 'id, category, title, blocks, sort_order, published_at, updated_at, archived_at';
 // Yalnızca yayındaki sayfalar. Yönetici hesabı (ve rol önizlemesi) arşivlileri de görebildiği için sorguda süzülür
@@ -18,7 +20,6 @@ const SELECT = 'id, category, title, blocks, sort_order, published_at, updated_a
 const yukle = () => fetchAll(() => supabase.from('wiki_pages').select(SELECT).is('archived_at', null));
 
 const sirala = (a, b) => (a.sort_order - b.sort_order) || String(a.title).localeCompare(String(b.title), 'tr');
-const tarih = (iso) => (iso ? new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: TZ }) : '—');
 
 function Satir({ page, snippet }) {
   return (
@@ -40,10 +41,19 @@ function BulunamadiSayfa() {
   );
 }
 
-function Ana({ pages }) {
+function YonetimBaglantisi() {
+  return <a className="btn ghost" href={wikiHref.admin}>Yönetim</a>;
+}
+
+function Ana({ pages, yazar }) {
   const [q, setQ] = useState('');
   if (!pages.length) {
-    return (<><PageHead page="wiki" /><Empty title="Henüz sayfa yok">Sayfalar Yönetici veya Manager tarafından eklenir.</Empty></>);
+    return (
+      <>
+        <PageHead page="wiki">{yazar && <YonetimBaglantisi />}</PageHead>
+        <Empty title="Henüz sayfa yok">{yazar ? 'Yönetim ekranından yeni sayfa ekleyin.' : 'Sayfalar Yönetici veya Manager tarafından eklenir.'}</Empty>
+      </>
+    );
   }
   const arama = fold(q).length >= 2;
   const sonuc = arama ? searchPages(pages, q) : [];
@@ -52,7 +62,7 @@ function Ana({ pages }) {
     .map((k) => ({ ...k, n: pages.filter((p) => p.category === k.key).length })).filter((k) => k.n > 0);
   return (
     <>
-      <PageHead page="wiki" sub="Prosedürler, görev tanımları ve otel bilgileri" />
+      <PageHead page="wiki" sub="Prosedürler, görev tanımları ve otel bilgileri">{yazar && <YonetimBaglantisi />}</PageHead>
       <div className="wk-search"><SearchBox value={q} onChange={setQ} label="Bilgi Merkezinde ara" /></div>
       {arama ? (
         sonuc.length
@@ -92,12 +102,24 @@ function Liste({ title, category, pages, acil }) {
   );
 }
 
-function Sayfa({ page }) {
+function DuzenleDugmesi({ pageId }) {
+  const [busy, setBusy] = useState(false);
+  async function ac() {
+    if (busy) return;
+    setBusy(true);
+    try { window.location.hash = wikiHref.edit(await startEditDraft({ db: supabase, pageId })); } catch (e) { toast(errText(e), { error: true }); } finally { setBusy(false); }
+  }
+  return <button type="button" className="btn" disabled={busy} onClick={ac}>Düzenle</button>;
+}
+
+function Sayfa({ page, yazar }) {
   const geri = page.category === 'acil' ? wikiHref.acil : wikiHref.cat(page.category);
   return (
     <article className={page.category === 'acil' ? 'wk-sayfa is-acil' : 'wk-sayfa'}>
       <a className="wk-back" href={geri}>← {WIKI_CATEGORIES.find((k) => k.key === page.category)?.label || 'Bilgi Merkezi'}</a>
-      <PageHead page="wiki" title={page.title} sub={`${categoryLabel(page.category)} · Son güncelleme: ${tarih(page.updated_at || page.published_at)}`} />
+      <PageHead page="wiki" title={page.title} sub={`${categoryLabel(page.category)} · Son güncelleme: ${tarih(page.updated_at || page.published_at)}`}>
+        {yazar && <DuzenleDugmesi pageId={page.id} />}
+      </PageHead>
       <Blocks blocks={page.blocks} />
     </article>
   );
@@ -116,19 +138,20 @@ export default function WikiScreen({ c }) {
       </>
     );
   }
-  if (route.view === 'admin' || route.view === 'edit') {
+  if (route.view === 'admin') return <WikiAdmin c={c} />;
+  if (route.view === 'edit') {
     return (<><PageHead page="wiki" /><Empty title="Bu ekran sonraki aşamada eklenecek" /></>);
   }
   return (
     <>
       {s.loading && <PageHead page="wiki" />}
       <Loaded s={s}>
-        {route.view === 'home' && <Ana pages={pages} />}
+        {route.view === 'home' && <Ana pages={pages} yazar={c.isAdmin} />}
         {route.view === 'acil' && <Liste title="Acil durum" category="acil" pages={pages} acil />}
         {route.view === 'cat' && <Liste title={WIKI_CATEGORIES.find((k) => k.key === route.category).label} category={route.category} pages={pages} acil={route.category === 'acil'} />}
         {route.view === 'page' && (() => {
           const p = pages.find((x) => x.id === route.id);
-          return p ? <Sayfa page={p} /> : <BulunamadiSayfa />;
+          return p ? <Sayfa page={p} yazar={c.isAdmin} /> : <BulunamadiSayfa />;
         })()}
       </Loaded>
     </>
