@@ -2,7 +2,7 @@
 
 - **Repo:** https://github.com/huseyingur/onburo-gorev (MIT license; moved from `hgfom2/onburo-gorev`)
 - **Live:** https://onburo-gorev.vercel.app
-- **Last updated:** 2026-12-14, latest migration `v44`. The review findings (§10) date from `v40` (2026-12-06) and were not re-checked
+- **Last updated:** 2026-12-18, latest migration `v57`. The repo was rescanned on this date (files, migrations, `schema.sql`, tests). Of the review findings (§10) only the ones marked *re-checked 2026-12-18* were compared with the code again; the rest date from `v40` (2026-12-06)
 - **Scope:** source code, SQL and config in the repo only. The app was not run and the live Supabase / Vercel settings were not inspected, so anything marked *verify* depends on those.
 - **Database rules:** `onburo/supabase/CLAUDE.md`.
 - **Companion file:** `CLAUDE.md` holds the short working rules for AI assistants. This file is the long-form description.
@@ -21,6 +21,11 @@ Core areas:
 - **Operations board:** occupancy, arrivals / departures, VIP / honeymoon guests, groups, events, duty manager, weather, TCMB exchange rates. Fed by Weekly Setup uploads.
 - **Announcements (Duyuru Merkezi):** per-user acknowledgement, attachments, archive, urgent popup.
 - **Court booking:** padel and tennis reservations for Rezidans and management.
+- **Home ("Bugün"):** day summary, own tasks, quick task entry and the channel duty card (`home.js`).
+- **Channel duty (İletişim sorumluları):** WhatsApp groups and mail boxes are shared out per shift by weight, with take-over and a change log (v48–v53).
+- **Shift closing and handover:** two PIN signatures, carried-over tasks with reasons, open handover notes (v55–v56).
+- **Vardiya Kontrolleri (Check-in Kontrol):** voucher PDF versus PMS Excel control and registration-form (kayıt belgesi) shift control, manager approval, PDF reports (v46, v47, v57).
+- **Shift generator and staff list:** weekly shift draft that is published into the plan, staff list with an admin-only staff card.
 - **Handover notes, audit log, usage tracking, per-user settings, role permission matrix with role preview.**
 
 ## 2. Tech stack
@@ -28,25 +33,29 @@ Core areas:
 | Layer | Choice |
 |---|---|
 | Frontend | Next.js 14.2 (App Router), React 18, plain JavaScript (no TypeScript), one global CSS file (`globals.css`, CSS variables, dark theme), no UI library, Inter via `next/font` |
-| Backend | 5 Next.js route handlers + Supabase (Postgres with RLS, Auth, Realtime, Storage) |
-| Client-only libs | `pdfjs-dist` 4.10.38 (BEO PDF parsing in the browser). `.xlsx` files are read by a hand-written zip/XML reader (`lib/shiftplan.js`, uses `DecompressionStream`), no Excel dependency |
+| Backend | 6 Next.js route handlers + Supabase (Postgres with RLS, Auth, Realtime, Storage) |
+| Client-only libs | `pdfjs-dist` 4.10.38 (BEO and voucher PDF parsing in the browser), `jspdf` + `jspdf-autotable` (Check-in / shift-closing PDF reports; DejaVu fonts in `public/fonts`). `.xlsx` files are read by a hand-written zip/XML reader (`lib/shiftplan.js`, uses `DecompressionStream`), no Excel dependency |
 | Hosting | Vercel; daily job in `vercel.json` |
 | Email | Resend (optional morning reminder) |
 | External data | Open-Meteo (weather, called from the browser), TCMB `today.xml` (via `/api/kur`) |
-| Tooling | Two Node tests (`node --test test/*.test.mjs`); no linter, TypeScript config or CI. 5 runtime dependencies |
+| Tooling | Six Node test files, 49 tests (`node --test test/*.test.mjs`, needs `npm install` first; all passed on 2026-12-18); no linter, TypeScript config or CI. 7 runtime dependencies |
 
 ## 3. Repository layout
 
 ```
 onburo-gorev/
 ├── LICENSE, .gitignore, PROJECT.md, CLAUDE.md
+├── PLAN.md                       ← UI renewal plan (stages, mostly done)
 └── onburo/                       ← Next.js app (Vercel Root Directory must be "onburo")
     ├── README.md                 ← outdated (covers v2 only)
+    ├── CLAUDE.md, PLAN.md        ← older copies of the root files (stale, see §10 "Docs and SQL drift")
     ├── package.json, next.config.js (empty), vercel.json
+    ├── public/fonts/             ← DejaVu Sans for the PDF reports
     ├── app/
     │   ├── layout.js, globals.css
     │   ├── page.js               ← app state (`Main`)
     │   ├── login.js, common.js, data.js
+    │   ├── home.js               ← "Bugün": day summary, quick task
     │   ├── task.js, views.js, taskform.js
     │   ├── manage.js, report.js, users.js, bulkusers.js
     │   ├── court.js              ← court booking (padel / tennis)
@@ -54,49 +63,63 @@ onburo-gorev/
     │   ├── shell.js              ← sidebar + bottom bar, PAGES map, hash routing
     │   ├── ui.js                 ← icons, Modal, ask(), toast(), Menu, Field, DateInput, TimeInput, Segmented, states
     │   ├── checklist.js          ← sub-items list / editor, cash handover form
+    │   ├── duty.js               ← channel duty card, channel editor, take-over notice
+    │   ├── devir.js              ← "Vardiyayı Kapat" screen, carried-over banner, "Vardiya Devirleri" tracking
+    │   ├── checkin.js, kayit.js  ← Vardiya Kontrolleri (voucher ↔ PMS, kayıt belgesi); checkin-map.js room-type map; onaybar.js manager approval; pdfsave.js PDF download
     │   ├── groups.js             ← BEO groups, PDF import, group task rules
-    │   ├── plan.js               ← shift plan, Excel import, staff matching, auto-assign dialog
+    │   ├── plan.js               ← shift plan, Excel import, staff matching, staff list and card
+    │   ├── planning.js           ← LeavePage, AutoPage (auto-assign settings), GenPage (shift generator page)
+    │   ├── shiftgen.js           ← shift generator dialog (draft grid, publish)
     │   ├── leave.js              ← off / leave requests
-    │   ├── ops.js                ← operations board (day / week), weather, FX
+    │   ├── ops.js                ← "Haftalık Operasyon" board (day / week), weather, FX
     │   ├── setup.js              ← Weekly Setup: reservations, duty managers, VIP rules, events
     │   ├── announce.js           ← announcements, read tracking, urgent popup
     │   ├── handover.js           ← handover notes, nowShift()
     │   ├── audit.js              ← change log + "who completed what" report
     │   ├── settings.js           ← "Ayarlarım": theme, notifications, auto-logout, PIN, reminder email
-    │   ├── perms.js              ← role permission matrix (canFor, pageVisible, PermissionsCard)
+    │   ├── perms.js              ← role permission matrix (MODULES, canFor, pageVisible, PermissionsCard)
     │   ├── roles.js              ← role preview (read-only view as another group)
     │   ├── notify.js             ← browser notifications, assignment alerts
     │   └── api/
     │       ├── login/route.js    ← username + PIN → session (rate limited)
     │       ├── users/route.js    ← admin-only user management (service role)
     │       ├── me/route.js       ← own reminder email, PIN change
-    │       ├── cron/route.js     ← daily task generation, auto-assign, email reminders, cleanup
+    │       ├── devir/route.js    ← verifies the signer's PIN, then calls `devir_ver` / `devir_al` / `devir_iade` (service role)
+    │       ├── cron/route.js     ← daily task generation, auto-assign, channel duty, email reminders, cleanup
     │       └── kur/route.js      ← TCMB USD / EUR / GBP rates (cached 1 h)
     ├── lib/
-    │   ├── util.js               ← time zone, recurrence (occursOn), deadlines (dueFor, zonedIso), GROUPS, levels, power
+    │   ├── util.js               ← time zone, recurrence (occursOn), deadlines (dueFor, zonedIso), GROUPS, TEAMS, levels, power
     │   ├── supabase.js           ← browser client with read-only guard for role preview
     │   ├── nostore.js            ← fetch with cache:'no-store' for server-side Supabase calls
     │   ├── prefs.js              ← account prefs (user_prefs), device prefs (localStorage), auto-logout
     │   ├── shiftplan.js          ← Excel reader + shift plan parser (pure functions)
+    │   ├── shiftgen.js           ← shift generator rules and defaults (pure)
+    │   ├── staffcard.js, staffsort.js ← seniority / age helpers, staff ordering (pure)
     │   ├── hotelimport.js        ← reservation list and duty manager Excel parsers (pure)
     │   ├── hotelstats.js         ← occupancy, density score, VIP rules, groups (pure)
     │   ├── beo.js                ← BEO PDF → group form fields
+    │   ├── checkin/, kayit/      ← Check-in Kontrol engine: name / voucher parsing, comparison, PMS Excel reader, report model (pure)
+    │   ├── onay.js               ← approver rank for report approval (mirrors SQL `onay_sira()`)
+    │   ├── pdf.js                ← jsPDF report builder
     │   ├── presence.js           ← usage tracking calculations (pure)
     │   ├── bulkusers.js          ← bulk user list parser (pure)
     │   └── image.js              ← browser JPEG compression
-    └── supabase/
-        ├── schema.sql            ← v1–v28, v40, v42, v43 merged (not v29–v32, v44, court)
-        └── migration_v2 … v44.sql (no v4 or v41; v1 is schema.sql)
-    └── test/                     ← presence and shift colour tests
+    ├── supabase/
+    │   ├── schema.sql            ← v1–v57 merged, plus the unnumbered shift generator / staff card files (not v33–v39, v54)
+    │   ├── migration_v2 … v57.sql ← no v4, v41, v49, v50 file (v49 / v50 exist only in schema.sql); v33–v38 deleted
+    │   ├── migration_shift_generator.sql, migration_staff_card.sql, migration_staff_hired_on.sql ← unnumbered
+    │   ├── rollback_v51.sql
+    │   └── CLAUDE.md             ← database rules
+    └── test/                     ← checkin, io (PDF → compare), kayit, onay, presence, shift colour tests + fixtures
 ```
 
 ## 4. Architecture
 
 - **The browser talks directly to Supabase** with the public anon key. Security is enforced by RLS policies and triggers in the database, not by the Next.js layer.
-- **Server routes exist only for what needs the service-role key:** PIN login, user administration, own-account changes, the daily cron.
+- **Server routes exist only for what needs the service-role key:** PIN login, user administration, own-account changes, shift-closing signatures (`/api/devir`), the daily cron.
 - **Login:** username becomes `<username>@onburo.local`; the password is `PIN + PIN_PEPPER`. `/api/login` signs in on the server and returns tokens; the client calls `setSession`. An email / password fallback ("first admin") is on the login page.
 - **Routing:** hash based (`#shift`, `#plan` …) through `useHashPage`; allowed pages come from `PAGES` + `allowed()` + `canFor()`.
-- **Live updates:** the client subscribes to tasks, notes, items, cash handovers, groups, handover notes, leave requests and hotel tables; any change triggers a debounced (800 ms) reload (`c.ver`). Also reloads on tab focus and polls every 5 minutes.
+- **Live updates:** the client subscribes to tasks, notes, items, cash handovers, groups, handover notes, leave requests, channel duty, shift closings and hotel tables; any change triggers a debounced (800 ms) reload (`c.ver`). Also reloads on tab focus and polls every 5 minutes.
 - **Time zone:** `Europe/Nicosia` everywhere (DST aware: `zonedIso`, `dueFor`, SQL `at time zone`). The old hard-coded `+03:00` is gone.
 - **Data loading:** `fetchAll()` pages past the 1000-row Supabase limit; `useLoad()` handles loading / error / stale states.
 - **Role preview:** an admin can open any group's screens read-only; writes are blocked client-side (`setReadOnly`) because the session is still the admin's.
@@ -110,11 +133,15 @@ onburo-gorev/
 | Groups | `beo_groups`, `group_rules` |
 | Shift plan | `shift_types`, `absence_types`, `staff`, `staff_plan`, `daily_stats`, `plan_notes`, `plan_imports`, `leave_requests`, `assign_settings` |
 | Hotel board | `hotel_imports`, `hotel_reservations`, `duty_managers`, `hotel_events`, `hotel_vip_rules` |
-| Court (no SQL in repo) | `court_apartments`, `court_reservations`, `court_log` |
+| Shift generator | `shift_gen_settings`, `shift_drafts`; staff card `staff_private` (admin role only), `staff.hired_on` |
+| Channel duty (v48–v53) | `duty_channels`, `duty_assignments`, `duty_log` |
+| Shift closing (v55) | `shift_closings`; `handover_notes.closed_at` / `closed_by` |
+| Check-in Kontrol (v46, v47, v57) | `kb_sessions`, `kb_entries` (registration forms), `checkin_reports`, `checkin_report_rows`, `checkin_settings`, `concept_map`, `room_alias`, `checkin_room_map` |
+| Court (tables not in repo) | `court_apartments`, `court_reservations`, `court_log`; `court_can()` is in `migration_v54.sql` only |
 | Other | `app_presence`, `handover_notes`, `announcements`, `announcement_reads`, `announcement_files`, `audit_log`, `login_attempts` (service role only) |
 | Storage | `kasa-raporlari` (JPEG, 2 MB), `bilgilendirme-ekleri` (JPG / PNG / PDF, 5 MB); both private |
 
-Key functions and triggers: `my_role`, `my_power`, `power_of`, `has_perm`, `cat_visible`, `norm_name`; `guard_task_update`, `guard_task_others`, `guard_item_update`, `guard_group_update`, `guard_announcement`, `guard_leave`; `check_*_assignee`; `copy_template_items`; `sync_task_from_items`; `stamp_task_completion`, `stamp_announcement`, `flag_auto_assign`; `audit_row`; RPCs `generate_group_tasks`, `import_shift_plan`, `apply_plan_assignments`, `import_reservations`.
+Key functions and triggers: `my_role`, `my_power`, `power_of`, `has_perm`, `cat_visible`, `norm_name`; `guard_task_update`, `guard_task_others`, `guard_item_update`, `guard_group_update`, `guard_announcement`, `guard_leave`; `check_*_assignee`; `copy_template_items`; `sync_task_from_items`; `stamp_task_completion`, `stamp_announcement`, `flag_auto_assign`; `audit_row`; RPCs `generate_group_tasks`, `import_shift_plan`, `apply_plan_assignments`, `import_reservations`, `publish_shift_draft`; channel duty `apply_channel_assignments`, `claim_channel`, `duty_pool`; shift closing `devir_durum`, `devir_onizleme`, `devir_ver`, `devir_al`, `devir_iade`, `devir_notu_kapat`; check-in approval `onaya_gonder`, `onay_karar`, `onay_sira`, `kb_iptal`, `purge_checkin_reports`; `my_team`, `task_mine`.
 
 > Naming trap: in the UI "Görev şablonları" means `task_presets` (quick fill); recurring definitions are `templates` ("Tekrarlayan").
 > Training module: added in v33–v38 and **removed in v39** (tables and functions dropped). Issue #41 (onboarding) will start fresh.
@@ -124,15 +151,15 @@ Key functions and triggers: `my_role`, `my_power`, `power_of`, `has_perm`, `cat_
 Three layers decide what a user can do:
 
 1. **`role`** (DB level): `admin`, `supervisor`, `receptionist`. RLS and triggers use this.
-2. **`user_group`** (`admin`, `manager`, `supervisor`, `receptionist`, `santralist`, `rezidans`, `bellboy`, `bellcaptain`, `buggy`, `trainee`). Admin and Manager both have `role = 'admin'`. Santralist, Rezidans, Bellboy, Buggy and Trainee have `role = 'receptionist'`.
+2. **`user_group`** (`admin`, `manager`, `supervisor`, `shift_leader`, `receptionist`, `santralist`, `rezidans`, `bellboy`, `bellcaptain`, `buggy`, `trainee`, `gr`). Admin and Manager both have `role = 'admin'`. Supervisor and Shift Leader (v55) have `role = 'supervisor'`. Santralist, Rezidans, Bellboy, Bellcaptain, Buggy, Trainee and GR have `role = 'receptionist'`.
 3. **`power`** (1–5): admin and supervisor are fixed at 5 (v40); others default per group and an admin can change them. A task of level N cannot be assigned to or completed by someone with power < N.
 
-Module permissions (`role_permissions`, group × module → view / add / edit / delete) cover `gorevlerim`, `vardiya`, `vardiya_plani`, `bilgilendirmeler`, `gruplar`. **Only `gruplar` and `bilgilendirmeler` are enforced in the database** (v28 via `has_perm`); the others only hide pages in the UI.
+Module permissions (`role_permissions`, group × module → view / add / edit / delete) cover `gorevlerim`, `vardiya`, `vardiya_plani`, `bilgilendirmeler`, `gruplar`, `checkin`, `devir`, `operasyon`, `kort`, `vardiya_kapat`, `devir_takip`. Since v51 / v55 they are enforced in the database through `has_perm` and restrictive policies, with two gaps: `operasyon` only widens the `beo_groups` read (the `hotel_*` tables are not restricted by it), and admin / supervisor roles bypass the `vardiya` / `vardiya_plani` read blocks. Admin and Manager groups always pass `has_perm`.
 
 | Action | Admin / Manager | Supervisor | Receptionist-role groups |
 |---|:-:|:-:|:-:|
 | See tasks | all | all | all except `mgr_only` categories (Yönetim, Grup) |
-| Create tasks, templates, presets | ✔ | ✔ | ✘ (only Misafir&Takip requests, unassigned) |
+| Create tasks, templates, presets | ✔ | ✔ | tasks only: a normal open task in a category they can see, created by themselves (v49; follow-ups stay unassigned); no templates or presets |
 | Edit details, assign, delete | ✔ | ✔ | ✘ |
 | Complete a task | ✔ | ✔ | any task up to their power; others' tasks can be completed or own completion undone; cash handover only as giver / receiver |
 | Tick a checklist item | ✔ | ✔ | any item up to their power |
@@ -148,20 +175,25 @@ Module permissions (`role_permissions`, group × module → view / add / edit / 
 
 | Key | Label | Who |
 |---|---|---|
-| mine | Görev Merkezim | everyone; also tasks where only a sub-item is assigned, plus open follow-ups and handover side cards |
-| ops | Operasyon Merkezi | everyone (data from Weekly Setup) |
+| mine | Bugün | everyone; also tasks where only a sub-item is assigned, open follow-ups, day summary, channel duty, quick task |
+| ops | Haftalık Operasyon | per permission `operasyon` (data from Weekly Setup) |
 | bilgi | Duyuru Merkezi | per permission |
-| shift | Vardiya Görevleri | everyone |
-| plan | Shift | everyone read; managers import / configure |
-| handover | Vardiya Devir Kayıtları | everyone |
-| request | Misafir Talep ve Takip | everyone (creates Misafir&Takip tasks) |
+| shift | Vardiya Görevleri | per permission `vardiya` |
+| plan | Shift | per permission `vardiya_plani`; managers import / configure |
+| handover | Vardiya Devir Notları | per permission `devir` |
+| kapat | Vardiyayı Kapat | per permission `vardiya_kapat` (Resepsiyon) |
+| devirler | Vardiya Devirleri | per permission `devir_takip` |
 | groups | Grup Operasyonları | per permission |
-| manage, un, report | Görev ekle, Atanmamış, Personel raporu | managers (admin / supervisor) |
-| setup, users, roles | Weekly Setup, Kullanıcılar, Rol yetkileri | admin |
-| audit | Denetim | managers |
-| usage | Kullanım takibi | managers |
-| kort | Kort Rezervasyon | Rezidans, Supervisor, Manager, Admin |
+| checkin | Vardiya Kontrolleri | per permission `checkin`; approval by manager rank (`lib/onay.js`) |
+| kort | Kort Rezervasyon | `KORT_GROUPS` (Rezidans, Santralist, Supervisor, Shift Leader, Manager, Admin) and permission `kort` |
+| manage, presets, rec, duty, un | Yeni görev ekle, Hızlı şablonlar, Tekrarlayan görevler, İletişim sorumluları, Atanmamış | managers (admin / supervisor) |
+| staffs, auto, gen, report | Personel listesi, Otomatik atama ayarları, Otomatik planlama, Personel raporu | managers |
+| leave | İzin istekleri | admin |
+| setup, users, roles | Haftalık Operasyon Kurulum, Kullanıcılar, Rol yetkileri | admin |
+| audit, usage | Denetim, Kullanım takibi | managers |
 | settings | Ayarlarım | everyone |
+
+The old `request` page (Misafir Talep ve Takip) is gone; guest requests are created from the home page.
 
 ## 8. Business rules
 
@@ -172,6 +204,10 @@ Module permissions (`role_permissions`, group × module → view / add / edit / 
 - **Follow-up tasks (Misafir&Takip):** created by anyone, always unassigned, visible in every shift from start day until the end date or completion, not counted as "unassigned".
 - **Yönetim / Grup categories:** `mgr_only`; hidden from receptionist-role users. Group tasks are generated in shift B (v24) and never assigned to receptionist-role rule owners.
 - **Auto-assignment (v23, v40):** when enabled in Shift > Otomatik atama, `apply_plan_assignments` distributes unassigned template-generated tasks and open sub-items to people on the day's plan (account linked to `staff`, department in the configured list). Half-shifts (D, E, F, M) map to the shift they overlap most. Least loaded person wins; power must be ≥ task level. Admin and Manager are excluded from the pool. Manual assignments are never touched; system ones carry `auto_assigned` and show a "Plana göre" badge. Runs from cron, plan import, staff matching, the settings dialog and template creation / resume.
+- **Channel duty (v48–v53):** `duty_channels` (WhatsApp / mail, with a weight) are distributed per shift over the people on the plan (`duty_pool`: receptionist, santralist, supervisor, shift leader); least weighted load wins. A person can take a channel over (`self`) or a manager assigns it (`manual`); both survive re-runs. Deleted channels keep their history. Runs from cron and from the screen.
+- **Shift closing (v55, v56):** open Checklist tasks block closing; the outgoing and the incoming person sign with their PIN (`/api/devir`); every carried-over task needs a reason (İletişim category tasks are left out); open handover notes stay open until `closed_at`. A returned closing (`iade`) can be redone.
+- **Check-in reports (v46, v47):** sessions go `acik` → `bekliyor` → `onaylandi` or `geri`; the approver must be supervisor rank or higher, must not be one of the preparers, and must outrank the highest-ranked preparer (an admin may approve an admin's report); ranks: supervisor 2, manager 3, admin 4 (`onay_sira`, mirrored in `lib/onay.js`). Raw PDF / Excel files are not stored; result rows are deleted after the retention period (default 30 days, approved reports 1 year; cron runs `purge_checkin_reports`).
+- **Shift generator:** drafts live in `shift_drafts`; `publish_shift_draft` replaces the week's `staff_plan` rows for the people in the draft and runs auto-assignment.
 - **Late:** open and `due_at` in the past.
 - **Cancel:** reason ≥ 3 characters (DB constraint).
 - **Completion stamp:** `completed_by` / `completed_at` are written by the database (`stamp_task_completion`).
@@ -190,9 +226,9 @@ Module permissions (`role_permissions`, group × module → view / add / edit / 
 | `CRON_SECRET` | ✔ | Bearer token the cron endpoint checks |
 | `RESEND_API_KEY`, `MAIL_FROM`, `APP_URL` | optional | Morning reminder emails |
 
-**New install:** create a Supabase project → run `supabase/schema.sql` → run `migration_v29.sql` … `v32.sql` and `v44.sql` (skip v39, which only drops the removed training module; the court tables have no script yet, see §10) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
+**New install:** create a Supabase project → run `supabase/schema.sql` (it now contains everything through v57 and the shift generator / staff card; do not run v33–v39 and do not run old migration files on top) → create the court tables from the live project or skip the court page (no script in the repo; `migration_v54.sql` only replaces `court_can()` and needs them) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
 
-**Schedule (`onburo/vercel.json`):** daily 07:00 Europe/Nicosia, `GET /api/cron`, checks `CRON_SECRET`. Generates today's tasks (with catch-up), runs auto-assignment, sends reminder emails, deletes old audit / login-attempt rows.
+**Schedule (`onburo/vercel.json`):** daily 07:00 Europe/Nicosia, `GET /api/cron`, checks `CRON_SECRET`. Generates today's tasks (with catch-up), runs auto-assignment and channel duty distribution, sends reminder emails, deletes old audit / login-attempt / presence rows and expired check-in reports.
 
 ## 10. Review findings (status after re-reading `main`)
 
@@ -215,19 +251,21 @@ Severity is my judgement from the code. Items marked *verify* depend on settings
 | # | Sev. | Finding | Suggested fix |
 |---|---|---|---|
 | 1 | Low (settings verified) | `handle_new_user()` creates a profile for every new auth user and `profiles.active` defaults to `true`. Public sign-up is **closed** in the live Supabase project (confirmed by the owner), so this is no longer exploitable. It only matters if sign-up is ever re-enabled, or for a fresh install | Defense in depth: default new profiles to `active = false` (`/api/users` already sets `active: true`). Keep "Allow new users to sign up" off and mention it in the install steps |
-| 2 | Medium (*verify*) | `role_permissions` (v27) has RLS but **no `grant … to authenticated`**; v29 needed v30 for the same reason. If the live database got grants some other way, a fresh install from `schema.sql` would silently fall back to "view only" for everyone because `usePermissions` ignores the error | Add explicit grants (select to authenticated; insert / update / delete to authenticated, RLS limits to admin) in a new migration and in `schema.sql` |
+| 2 | Medium (*verify*; still open, re-checked 2026-12-18) | `role_permissions` (v27) has RLS but **no `grant … to authenticated`** anywhere in `schema.sql` or the migrations; v29 needed v30 for the same reason. If the live database got grants some other way, a fresh install from `schema.sql` would silently fall back to "view only" for everyone because `usePermissions` ignores the error | Add explicit grants (select to authenticated; insert / update / delete to authenticated, RLS limits to admin) in a new migration and in `schema.sql` |
 | 3 | Medium | Cash report photos: any active user can read every file and upload to any path in `kasa-raporlari`; giver / receiver is set by one side without confirmation | Scope storage policies to the task and its participants plus managers |
-| 4 | Medium | Guest data (names, room numbers, VIP lists) in `hotel_reservations` is readable by every active user including Trainee, Bellboy and Buggy, and the Operations page has no permission module | Decide the intended audience; add an `ops` module to `role_permissions` or restrict the table |
+| 4 | Medium (still open, re-checked 2026-12-18) | Guest data (names, room numbers, VIP lists) in `hotel_reservations` is readable by every active user including Trainee, Bellboy and Buggy. Since v51 the Operations page has an `operasyon` module, but it is UI-only for the hotel tables (it only widens the `beo_groups` read) | Add a restrictive policy on `hotel_reservations` / `duty_managers` / `hotel_events` using `has_perm('operasyon','view')` |
 | 5 | Low–Med | Lockout is also a DoS: anyone who knows a username can lock that user out for 15 minutes with 5 bad PINs. PINs are still 4–6 digits | Lock per username + IP pair, or add a short delay; allow longer PINs |
-| 6 | Low | `cancelled_by`, `cancelled_at`, `cancel_reason` and `created_by` can still be set by the client on update / insert (no stamp trigger like `completed_by`) | Stamp them in a trigger |
-| 7 | Low | Module permissions other than `gruplar` / `bilgilendirmeler` (`vardiya`, `vardiya_plani`, `gorevlerim`) are UI-only; the matrix suggests they are enforced | Enforce in RLS or relabel the matrix |
-| 8 | Low | `has_perm` returns false for a supervisor with no `role_permissions` row, `canFor` in the UI returns true | Make both agree |
+| 6 | Low (re-checked 2026-12-18) | `cancelled_by`, `cancelled_at` and `cancel_reason` can still be set by the client on update (no stamp trigger like `completed_by`). `created_by` is now forced to the caller for receptionist-role inserts (v49) but not for admin / supervisor | Stamp them in a trigger |
+| 7 | Low (changed, re-checked 2026-12-18) | v51 / v55 enforce most modules in the database. Still UI-only: `gorevlerim` and `operasyon` (for hotel tables); supervisors bypass the `vardiya` / `vardiya_plani` blocks on purpose | Relabel the matrix for the modules that stay UI-only |
+| 8 | Low (re-checked 2026-12-18) | `has_perm` returns false for any non-admin / non-manager group without a `role_permissions` row, `canFor` in the UI returns true. v51 and v55 insert the missing rows for the known groups, so it only bites a newly added group | Add the default rows whenever a group is added (as v52 / v55 do) or make both agree |
 | 9 | Low | `/api/users` POST is not atomic (auth user created, then profile updated; failure leaves an orphan) | Roll back on failure |
 | 10 | Low | `next.config.js` is empty: no security headers (CSP, frame, referrer) | Add headers |
 | 11 | Low | `leave_requests`: the owner's cancel policy does not restrict `decision_note`, so an employee can write that column while withdrawing | Add the column to the `with check` or drop the grant for non-admins |
 | 12 | Info | Management-only (`mgr_only`) assignment is enforced in UI and auto-assign only; no DB check | Optional trigger |
-| 13 | High | The court tables (`court_apartments`, `court_reservations`, `court_log`) and `task_categories` exist in live Supabase with no SQL in the repo; `court.js` refers to a `migration_v41_court.sql` that is not there | Save the live structure into the repo |
-| 14 | High (*verify*) | Supabase free plan has no automatic backups | Paid plan or scheduled export before training / review records exist |
+| 13 | High (still open, re-checked 2026-12-18) | The court tables (`court_apartments`, `court_reservations`, `court_log`) and `task_categories` exist in live Supabase with no SQL in the repo; `court.js` refers to a `migration_v41_court.sql` that is not there. `migration_v54.sql` and v51 / v55 touch `court_can()` and `mod_kort` policies, and `shell.js` mentions `court_admin()`, which is in no file | Save the live structure (tables, `court_can`, `court_admin`) into the repo |
+| 14 | High (*verify*) | Supabase free plan has no automatic backups. Signed shift closings and approved check-in reports (kept 1 year) now live only in the database | Paid plan or scheduled export |
+| 15 | Medium (new, 2026-12-18) | Unnumbered migrations (`migration_shift_generator.sql`, `migration_staff_card.sql`, `migration_staff_hired_on.sql`) and v49 / v50 (no file) break the "one file per version" rule; the live apply order is not recorded | Fold them into numbered files or note the live state in `schema.sql` |
+| 16 | Low (new, 2026-12-18) | `onburo/CLAUDE.md` and `onburo/PLAN.md` are stale copies of the root files and say "next migration v51" while the root says v58; tools that load every `CLAUDE.md` see conflicting rules | Delete the copies or make them one-line pointers |
 
 ### Product and maintainability gaps
 
@@ -236,8 +274,8 @@ Severity is my judgement from the code. Items marked *verify* depend on settings
 - Permanent task delete still exists (`Görevi sil`); only the audit log keeps a trace.
 - Every realtime change reloads each client's lists. Fine for this team size.
 - Recurrence logic exists in two places: the client inserts today's task when saving a recurring definition and the cron does the same, with `occursOn` / `dueFor` shared from `lib/util.js`.
-- **Few tests**: none yet for the riskiest pure logic (`occursOn`, `dueFor`, `zonedIso`, `parsePlan`, `parseBeo`, `dayStats`). `lib/shiftplan.js`, `lib/hotelimport.js`, `lib/hotelstats.js` are written as pure functions and are easy to test in Node.
-- Docs and SQL drift: `README.md` only covers v2; `schema.sql` stops at v28 + v40; migrations are not idempotent and not in `supabase/migrations`; `meal_notes` and `beo_no` columns on `beo_groups` look unused.
+- **Few tests**: 49 tests cover Check-in / kayıt, approval rank, usage presence and shift colours. Still none for `occursOn`, `dueFor`, `zonedIso`, `parsePlan`, `parseBeo`, `dayStats` or `lib/shiftgen.js`; `lib/shiftplan.js`, `lib/hotelimport.js`, `lib/hotelstats.js` are pure functions and easy to test in Node. `io.test.mjs` needs `npm install` (it imports `pdfjs-dist`).
+- Docs and SQL drift: `README.md` only covers v2; `schema.sql` was brought to v57 on 2026-12-18 (v29–v32 and v57 are appended in a section at the end, not in version order); migrations are not idempotent and not in `supabase/migrations`; `meal_notes` and `beo_no` columns on `beo_groups` look unused.
 - `vercel.json` uses a `schedules` block with `timezone` and `requestMethod` instead of the classic `crons` array (UTC only). *Verify* this is the intended Vercel feature and that the job actually runs at 07:00 Nicosia time.
 
 ## 11. Upcoming features
@@ -262,18 +300,18 @@ Awaiting decision: home app, backup method, pilot position (Bellboy or Reception
 
 ### 11.2 Front desk: end-of-shift controls, rate and check-in
 
-Only the title is defined. To settle:
+Partly built: the check-in and registration-form controls (Vardiya Kontrolleri, v46 / v47 / v57) and shift closing (§11.3). Still undefined: the rate control. To settle:
 - Which end-of-shift controls, who does them, and whether they block closing the shift.
 - What "rate" covers (room rate check against the reservation, exchange rate, or other).
 - Which check-in checks, and their data source (the hotel PMS is Elektraweb; the app has no connection to it).
 
-Related existing pieces: `handover.js` (shift handover notes), cash handover in `checklist.js`, `api/kur` (exchange rates), issue #85.
+Related existing pieces: `handover.js` (shift handover notes), cash handover in `checklist.js`, `api/kur` (exchange rates), `checkin.js` / `kayit.js`, issue #85.
 
 ### 11.3 Shift closing (built, v55)
 
-Page `#kapat`: open checklist tasks block closing; cash form photo plus PIN signatures of the outgoing and incoming person; a reason for every carried-over task; open handover notes carry forward. Page `#devirler` (module `devir_takip`) lists closings and unclosed shifts. v55 adds `shift_leader` to the live `court_can()`; `court_admin()` is not in the repo and was not checked.
+Page `#kapat`: open checklist tasks block closing; cash form photo plus PIN signatures of the outgoing and incoming person; a reason for every carried-over task; open handover notes carry forward. Page `#devirler` (module `devir_takip`) lists closings and unclosed shifts. v56 leaves İletişim category tasks out of the closing. The v55 file adds `shift_leader` to the user groups; `court_can()` in the live database is not in the repo (§10 finding 13).
 
-## 12. Open issues on GitHub (2026-12-14)
+## 12. Open issues on GitHub (2026-12-14, not re-checked on 2026-12-18: no GitHub API access in that session)
 
 | # | Title |
 |---|---|
@@ -291,9 +329,9 @@ Deleted as unused: applied patch files (`page.js.diff`, `shell.js.diff`), the st
 
 ## 14. Suggested roadmap (technical)
 
-**Harden first:** findings 13, 14, 2–4 and 6.
+**Harden first:** findings 13, 14, 2–4, 6 and 15.
 
-**Reliability:** tests for `lib/util.js`, `lib/shiftplan.js`, `lib/hotelstats.js`; consolidate migrations into ordered, idempotent files; bring `schema.sql` to v44; verify the cron schedule.
+**Reliability:** tests for `lib/util.js`, `lib/shiftplan.js`, `lib/hotelstats.js`; consolidate migrations into ordered, idempotent files (`schema.sql` is at v57 as of 2026-12-18 and must stay in step with every new migration); verify the cron schedule.
 
 **Maintainability:** move shared task-generation logic to one place, ESLint and CI, a few end-to-end tests.
 
