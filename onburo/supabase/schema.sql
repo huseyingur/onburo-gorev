@@ -3436,3 +3436,8 @@ select 'kort', m, m = 'kort', false, false, false
 from unnest(array['vardiya','vardiya_plani','bilgilendirmeler','gruplar','checkin','devir','operasyon','kort','vardiya_kapat','devir_takip']) m
 on conflict (user_group, module) do update set can_view = (excluded.module = 'kort');
 
+
+-- ===== v63: Kort grubu görev yapamaz =====
+create or replace function group_ok(p_group text, p_role text, p_groups text[]) returns boolean language sql immutable as $$
+  select p_group is distinct from 'kort'
+     and (coalesce(cardinality(p_groups), 0) = 0 or p_role in ('admin', 'supervisor') or p_group = any (p_groups)) $$;

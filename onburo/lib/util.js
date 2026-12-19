@@ -81,5 +81,5 @@ export const TEAMS = {
 export const teamOf = g => Object.keys(TEAMS).find(k => TEAMS[k].groups.includes(g));
 export const seesTask = (p, t) => !t.audience?.length || p?.role === 'admin' || p?.role === 'supervisor' || t.assignee === p?.id || t.audience.includes(teamOf(p?.user_group));
 // Görevi hangi kullanıcı grupları yapabilir (v60): liste boşsa herkes; yönetici ve süpervizör rolleri (Manager, Shift Leader dahil) her zaman yapabilir.
-export const TASK_GROUPS = Object.keys(GROUPS).filter(k => GROUPS[k].role === 'receptionist');
-export const canTake = (p, allowed) => !!p && (p.role === 'admin' || p.role === 'supervisor' || !allowed?.length || allowed.includes(p.user_group));
+export const TASK_GROUPS = Object.keys(GROUPS).filter(k => GROUPS[k].role === 'receptionist' && k !== 'kort'); // Kort grubu görev yapmaz
+export const canTake = (p, allowed) => !!p && p.user_group !== 'kort' && (p.role === 'admin' || p.role === 'supervisor' || !allowed?.length || allowed.includes(p.user_group));

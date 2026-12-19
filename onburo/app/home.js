@@ -2,7 +2,7 @@
 /* Ana sayfa (Bugün): günün operasyon özeti ve hızlı görev ekleme */
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { todayStr, opDayStr, addDays, monday, zonedIso, SHIFT_END } from '../lib/util';
+import { todayStr, opDayStr, addDays, monday, zonedIso, SHIFT_END, canTake } from '../lib/util';
 import { dayStats } from '../lib/hotelstats';
 import { useWeek } from './ops';
 import { nowShift } from './handover';
@@ -56,7 +56,7 @@ export function QuickTask({ c, onClose }) {
         <label className="pill"><input type="checkbox" checked={f.guest} onChange={e => set('guest', e.target.checked)} />Misafir talebi</label>
         <Field label="Başlık" required><input value={f.title} maxLength={200} onChange={e => set('title', e.target.value)} /></Field>
         <Field label="Açıklama" optional><textarea value={f.desc} onChange={e => set('desc', e.target.value)} /></Field>
-        {!f.guest && <Field label="Kime" optional><select value={f.who} onChange={e => set('who', e.target.value)}><option value="">Atanmamış</option>{c.people.filter(p => p.active).map(p => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}</select></Field>}
+        {!f.guest && <Field label="Kime" optional><select value={f.who} onChange={e => set('who', e.target.value)}><option value="">Atanmamış</option>{c.people.filter(p => p.active && canTake(p, null)).map(p => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}</select></Field>}
         {!f.guest && <Field label="Vardiya"><select value={f.shift} onChange={e => set('shift', e.target.value)}>{Object.keys(SHIFTS).map(k => <option key={k} value={k}>{k}</option>)}</select></Field>}
         <Field label={f.guest ? 'Takip bitiş tarihi' : 'Tarih'}><DateInput min={opDayStr()} value={f.day} onChange={e => set('day', e.target.value || opDayStr())} /></Field>
         <Msg>{msg}</Msg>
