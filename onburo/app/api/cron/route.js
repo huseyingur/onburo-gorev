@@ -38,6 +38,11 @@ export async function GET(req) {
   await db.rpc('purge_checkin_reports'); // check-in kontrol raporları ve vardiya oturumları saklama süresi (varsayılan 30 gün) sonunda silinir
   await db.from('app_presence').delete().lt('slot', new Date(Date.now() - 30 * 24 * 3600e3).toISOString()); // kullanım kayıtları 30 gün saklanır
 
+  // 1b) İletişim görevleri: vardiyası biten açık görevleri kapat. Asıl çalıştırıcı Supabase pg_cron'dur (her saat başı); bu çağrı yedektir.
+  //     Hata cron'u düşürmez.
+  const { error: closeError } = await db.rpc('close_contact_tasks');
+  if (closeError) console.error('cron: iletişim görevleri kapatılamadı', closeError.message);
+
   // 2) Vardiya planına göre otomatik atama (Görev atama sistemi açıksa). Dünün C vardiyası 08:00'e kadar sürdüğü için dünden başlar.
   //    Hata cron'u düşürmez: görevler atamasız kalır, yöneticiler elle atar.
   let assigned = null;

@@ -3678,6 +3678,45 @@ end $$;
 revoke all on function publish_shift_draft(date) from public, anon;
 grant execute on function publish_shift_draft(date) to authenticated;
 
+-- 3) İletişim görevleri vardiya bitince kendiliğinden tamamlanır
+--    * İletişim kategorisi ada göre bulunur (v56 ile aynı ifade). Yalnızca açık, 'normal' türdeki görevler kapanır;
+--      bitiş = görevin vardiyasının bitiş anı (A 16:00, B 24:00, C ertesi gün 08:00, Europe/Nicosia).
+--    * Tamamlayan kişi boş kalır (sistem kapattı); denetim kaydında "Sistem" görünür.
+--    * Tamamlanmamış alt maddesi olan görev kapanmaz (İletişim'de alt madde beklenmez; yalnızca güvenlik koşulu).
+--    * Tekrar çalıştırmak zararsızdır: süresi dolmuş hepsini kapatır, bir çalışma kaçsa sonraki toplar.
+create or replace function close_contact_tasks() returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  perform set_config('app.auto_assign', '1', true);   -- denetim kaydı "Sistem" yazsın
+  with kapat as (
+    update tasks t set status = 'done'
+    from shift_types sh, categories k
+    where sh.code = t.shift and k.id = t.category_id
+      and t.status = 'open' and t.kind = 'normal'
+      and k.name ~ '^\s*[iİ][lL][eE][tT][iİ][sşSŞ][iİ][mM]'
+      and (((t.due_date + sh.end_offset) + sh.end_time) at time zone 'Europe/Nicosia') <= now()
+      and not exists (select 1 from task_items i where i.task_id = t.id and not i.done)
+    returning 1
+  )
+  select count(*) into n from kapat;
+  perform set_config('app.auto_assign', '', true);
+  return n;
+end $$;
+revoke execute on function close_contact_tasks() from public, anon, authenticated;
+grant execute on function close_contact_tasks() to service_role;
+
+-- 4) Zamanlama: her saat başından 1 dakika sonra (Nicosia UTC+2/+3 tam saatte olduğundan yerel saatte de aynıdır).
+--    pg_cron kurulamazsa migration yine de uygulanır: Supabase > Database > Extensions > pg_cron'u açıp bu bloğu yeniden çalıştırın.
+--    O zamana kadar günlük 07:00 cron'u (/api/cron) aynı fonksiyonu yedek olarak çağırır.
+do $$
+begin
+  create extension if not exists pg_cron;
+  perform cron.schedule('iletisim-kapat', '1 * * * *', 'select public.close_contact_tasks()');
+exception when others then
+  raise warning 'pg_cron zamanlaması kurulamadı (%). Supabase > Database > Extensions > pg_cron açıp bu bloğu yeniden çalıştırın.', sqlerrm;
+end $$;
+
 -- ===== Doğrulama (SQL Editor'da elle çalıştırın; hepsi salt okunur) =====
 -- 1) Bitmiş vardiyaların ve elle atanmış görevlerin atamaları yayın öncesi / sonrası aynı olmalı. Yayından ÖNCE ve SONRA çalıştırıp çıktıları karşılaştırın:
 --    select id, assignee, auto_assigned from tasks where due_date = (now() at time zone 'Europe/Nicosia')::date and template_id is not null order by id;
@@ -3695,3 +3734,13 @@ grant execute on function publish_shift_draft(date) to authenticated;
 --      join shift_types st on st.code = sp.start_code
 --      where t.auto_assigned and t.status = 'open' and t.due_at is not null
 --        and ((t.due_date + st.start_offset) + st.start_time) at time zone 'Europe/Nicosia' >= t.due_at;
+-- 5) İletişim kapatma: zamanlama var ve çalışıyor mu? Beklenen: bir satır, active = true; ikinci sorguda status = 'succeeded'
+--    select jobname, schedule, active from cron.job where jobname = 'iletisim-kapat';
+--    select status, return_message, start_time from cron.job_run_details order by start_time desc limit 3;
+--    Süresi dolmuş açık İletişim görevi kalmamalı. Beklenen: 0 satır
+--    select t.id, t.title, t.shift, t.due_date from tasks t join categories k on k.id = t.category_id
+--      join shift_types sh on sh.code = t.shift
+--      where t.status = 'open' and t.kind = 'normal' and k.name ~ '^\s*[iİ][lL][eE][tT][iİ][sşSŞ][iİ][mM]'
+--        and (((t.due_date + sh.end_offset) + sh.end_time) at time zone 'Europe/Nicosia') <= now() - interval '70 minutes';
+--    Sistemin kapattığı görevlerde tamamlayan boş olmalı. Beklenen: completed_by boş, completed_at dolu
+--    select id, title, completed_by, completed_at from tasks where status = 'done' and completed_by is null order by completed_at desc limit 5;
