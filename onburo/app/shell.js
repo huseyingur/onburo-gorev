@@ -163,17 +163,19 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
         <button type="button" className="sidebar-toggle" onClick={toggleCollapsed} aria-label={collapsed ? 'Menüyü genişlet' : 'Menüyü daralt'} title={collapsed ? 'Menüyü genişlet' : 'Menüyü daralt'}>
           <Icon name={collapsed ? 'right' : 'left'} size={16} />
         </button>
-        <a href="#wiki/acil" className="btn danger-solid sideacil" title="Acil durum sayfaları">{collapsed ? 'Acil' : 'Acil durum sayfaları'}</a>
+        {!kortOnly(group) && <a href="#wiki/acil" className="btn danger-solid sideacil" title="Acil durum sayfaları">{collapsed ? 'Acil' : 'Acil durum sayfaları'}</a>}
         <nav aria-label="Ana menü">{sections}</nav>
         {user}
       </aside>
       <header className="topbar">
         <span className="logo" aria-hidden="true">GS</span>
         <div><b>Grand Sapphire</b><span>{userName}</span>{now}</div>
-        <nav className="tbact" aria-label="Bilgi Merkezi">
-          <a href="#wiki" className="btn ghost">Bilgi</a>
-          <a href="#wiki/acil" className="btn danger-solid">Acil</a>
-        </nav>
+        {!kortOnly(group) && (
+          <nav className="tbact" aria-label="Bilgi Merkezi">
+            <a href="#wiki" className="btn ghost">Bilgi</a>
+            <a href="#wiki/acil" className="btn danger-solid">Acil</a>
+          </nav>
+        )}
       </header>
       <main id="icerik" tabIndex={-1}>{children}</main>
       <nav className="bottombar" aria-label="Hızlı menü" style={{ '--tabs': tabs.length + 1 }}>
