@@ -2,7 +2,7 @@
 
 - **Repo:** https://github.com/huseyingur/onburo-gorev (MIT license; moved from `hgfom2/onburo-gorev`)
 - **Live:** https://onburo-gorev.vercel.app
-- **Last updated:** 2026-12-19, latest migration `v59` (v58 / v59: leave requests). The repo was last fully rescanned on 2026-12-18 (files, migrations, `schema.sql`, tests). Of the review findings (§10) only the ones marked *re-checked 2026-12-18* were compared with the code again; the rest date from `v40` (2026-12-06)
+- **Last updated:** 2026-12-19, latest migration `v60` (v58 / v59: leave requests; v60: task levels and role power replaced by allowed groups). The repo was last fully rescanned on 2026-12-18 (files, migrations, `schema.sql`, tests). Of the review findings (§10) only the ones marked *re-checked 2026-12-18* were compared with the code again; the rest date from `v40` (2026-12-06)
 - **Scope:** source code, SQL and config in the repo only. The app was not run and the live Supabase / Vercel settings were not inspected, so anything marked *verify* depends on those.
 - **Database rules:** `onburo/supabase/CLAUDE.md`.
 - **Companion file:** `CLAUDE.md` holds the short working rules for AI assistants. This file is the long-form description.
@@ -15,7 +15,7 @@ A web app for a hotel front office (önbüro; header "Grand Sapphire · Önbüro
 
 Core areas:
 
-- **Tasks:** one-off and recurring tasks, checklists with per-person sub-items, cash handover (kasa devri) with report photo, guest request / follow-up tasks, task level (1–5) versus staff power.
+- **Tasks:** one-off and recurring tasks, checklists with per-person sub-items, cash handover (kasa devri) with report photo, guest request / follow-up tasks, per-task choice of which user groups may do it (`allowed_groups`; empty = everyone).
 - **Shift plan:** weekly Excel plan imported into the app, leave requests, and automatic task assignment from the plan.
 - **Groups (BEO):** group bookings with auto-generated tasks; BEO PDF import.
 - **Operations board:** occupancy, arrivals / departures, VIP / honeymoon guests, groups, events, duty manager, weather, TCMB exchange rates. Fed by Weekly Setup uploads.
@@ -88,7 +88,7 @@ onburo-gorev/
     │       ├── cron/route.js     ← daily task generation, auto-assign, channel duty, email reminders, cleanup
     │       └── kur/route.js      ← TCMB USD / EUR / GBP rates (cached 1 h)
     ├── lib/
-    │   ├── util.js               ← time zone, recurrence (occursOn), deadlines (dueFor, zonedIso), GROUPS, TEAMS, levels, power
+    │   ├── util.js               ← time zone, recurrence (occursOn), deadlines (dueFor, zonedIso), GROUPS, TEAMS, TASK_GROUPS, canTake
     │   ├── supabase.js           ← browser client with read-only guard for role preview
     │   ├── nostore.js            ← fetch with cache:'no-store' for server-side Supabase calls
     │   ├── prefs.js              ← account prefs (user_prefs), device prefs (localStorage), auto-logout
@@ -105,8 +105,8 @@ onburo-gorev/
     │   ├── bulkusers.js          ← bulk user list parser (pure)
     │   └── image.js              ← browser JPEG compression
     ├── supabase/
-    │   ├── schema.sql            ← v1–v59 merged, plus the unnumbered shift generator / staff card files (not v33–v39, v54)
-    │   ├── migration_v2 … v59.sql ← no v4, v41, v49, v50 file (v49 / v50 exist only in schema.sql); v33–v38 deleted
+    │   ├── schema.sql            ← v1–v60 merged, plus the unnumbered shift generator / staff card files (not v33–v39, v54)
+    │   ├── migration_v2 … v60.sql ← no v4, v41, v49, v50 file (v49 / v50 exist only in schema.sql); v33–v38 deleted
     │   ├── migration_shift_generator.sql, migration_staff_card.sql, migration_staff_hired_on.sql ← unnumbered
     │   ├── rollback_v51.sql
     │   └── CLAUDE.md             ← database rules
@@ -128,8 +128,8 @@ onburo-gorev/
 
 | Area | Tables |
 |---|---|
-| People | `profiles` (`role` admin / supervisor / receptionist, `user_group`, `power`, `active`, `username`; `email` and `notify_email` readable by the server only), `user_prefs`, `role_permissions` |
-| Tasks | `categories` (`mgr_only`), `templates`, `template_items`, `tasks` (status, `due_date`, `due_at`, `level`, `kind`, `auto_assigned`, `completed_by`, `group_id`, `rule_id`), `task_items`, `task_notes`, `task_presets`, `cash_handovers` |
+| People | `profiles` (`role` admin / supervisor / receptionist, `user_group`, `power` (unused since v60), `active`, `username`; `email` and `notify_email` readable by the server only), `user_prefs`, `role_permissions` |
+| Tasks | `categories` (`mgr_only`), `templates`, `template_items`, `tasks` (status, `due_date`, `due_at`, `allowed_groups` (v60; `level` column kept but unused), `kind`, `auto_assigned`, `completed_by`, `group_id`, `rule_id`), `task_items`, `task_notes`, `task_presets`, `cash_handovers` |
 | Groups | `beo_groups`, `group_rules` |
 | Shift plan | `shift_types`, `absence_types`, `staff`, `staff_plan`, `daily_stats`, `plan_notes`, `plan_imports`, `leave_requests`, `assign_settings` |
 | Hotel board | `hotel_imports`, `hotel_reservations`, `duty_managers`, `hotel_events`, `hotel_vip_rules` |
@@ -141,7 +141,7 @@ onburo-gorev/
 | Other | `app_presence`, `handover_notes`, `announcements`, `announcement_reads`, `announcement_files`, `audit_log`, `login_attempts` (service role only) |
 | Storage | `kasa-raporlari` (JPEG, 2 MB), `bilgilendirme-ekleri` (JPG / PNG / PDF, 5 MB); both private |
 
-Key functions and triggers: `my_role`, `my_user_group`, `my_power`, `power_of`, `has_perm`, `leave_team`, `cat_visible`, `norm_name`; `guard_task_update`, `guard_task_others`, `guard_item_update`, `guard_group_update`, `guard_announcement`, `guard_leave`; `check_*_assignee`; `copy_template_items`; `sync_task_from_items`; `stamp_task_completion`, `stamp_announcement`, `flag_auto_assign`; `audit_row`; RPCs `generate_group_tasks`, `import_shift_plan`, `apply_plan_assignments`, `import_reservations`, `publish_shift_draft`, `add_manual_leave`; channel duty `apply_channel_assignments`, `claim_channel`, `duty_pool`; shift closing `devir_durum`, `devir_onizleme`, `devir_ver`, `devir_al`, `devir_iade`, `devir_notu_kapat`; check-in approval `onaya_gonder`, `onay_karar`, `onay_sira`, `kb_iptal`, `purge_checkin_reports`; `my_team`, `task_mine`.
+Key functions and triggers: `my_role`, `my_user_group`, `group_ok`, `can_do`, `has_perm`, `leave_team`, `cat_visible`, `norm_name`; `guard_task_update`, `guard_task_others`, `guard_item_update`, `guard_group_update`, `guard_announcement`, `guard_leave`; `check_*_assignee`; `copy_template_items`; `sync_task_from_items`; `stamp_task_completion`, `stamp_announcement`, `flag_auto_assign`; `audit_row`; RPCs `generate_group_tasks`, `import_shift_plan`, `apply_plan_assignments`, `import_reservations`, `publish_shift_draft`, `add_manual_leave`; channel duty `apply_channel_assignments`, `claim_channel`, `duty_pool`; shift closing `devir_durum`, `devir_onizleme`, `devir_ver`, `devir_al`, `devir_iade`, `devir_notu_kapat`; check-in approval `onaya_gonder`, `onay_karar`, `onay_sira`, `kb_iptal`, `purge_checkin_reports`; `my_team`, `task_mine`.
 
 > Naming trap: in the UI "Görev şablonları" means `task_presets` (quick fill); recurring definitions are `templates` ("Tekrarlayan").
 > Training module: added in v33–v38 and **removed in v39** (tables and functions dropped). Issue #41 (onboarding) will start fresh.
@@ -152,7 +152,7 @@ Three layers decide what a user can do:
 
 1. **`role`** (DB level): `admin`, `supervisor`, `receptionist`. RLS and triggers use this.
 2. **`user_group`** (`admin`, `manager`, `supervisor`, `shift_leader`, `receptionist`, `santralist`, `rezidans`, `bellboy`, `bellcaptain`, `buggy`, `trainee`, `gr`). Admin and Manager both have `role = 'admin'`. Supervisor and Shift Leader (v55) have `role = 'supervisor'`. Santralist, Rezidans, Bellboy, Bellcaptain, Buggy, Trainee and GR have `role = 'receptionist'`.
-3. **`power`** (1–5): admin and supervisor are fixed at 5 (v40); others default per group and an admin can change them. A task of level N cannot be assigned to or completed by someone with power < N.
+3. **Allowed groups per task** (v60, replaces task level and role power): `tasks`, `templates` and `task_presets` have `allowed_groups text[]`. Empty / null = everyone can do it; otherwise only the listed receptionist-role groups (`receptionist`, `santralist`, `rezidans`, `bellboy`, `bellcaptain`, `buggy`, `trainee`, `gr`). `admin` and `supervisor` roles (Manager, Shift Leader included) can always do it. Enforced by `can_do()` / `group_ok()` in the assignee and completion triggers. The old `level` and `profiles.power` columns and `my_power()` / `power_of()` stay in the database but no rule uses them (drop in a later version). This is separate from the visibility team choice (`audience`).
 
 Module permissions (`role_permissions`, group × module → view / add / edit / delete) cover `gorevlerim`, `vardiya`, `vardiya_plani`, `bilgilendirmeler`, `gruplar`, `checkin`, `devir`, `operasyon`, `kort`, `vardiya_kapat`, `devir_takip`. Since v51 / v55 they are enforced in the database through `has_perm` and restrictive policies, with two gaps: `operasyon` only widens the `beo_groups` read (the `hotel_*` tables are not restricted by it), and admin / supervisor roles bypass the `vardiya` / `vardiya_plani` read blocks. Admin and Manager groups always pass `has_perm`.
 
@@ -161,8 +161,8 @@ Module permissions (`role_permissions`, group × module → view / add / edit / 
 | See tasks | all | all | all except `mgr_only` categories (Yönetim, Grup) |
 | Create tasks, templates, presets | ✔ | ✔ | tasks only: a normal open task in a category they can see, created by themselves (v49; follow-ups stay unassigned); no templates or presets |
 | Edit details, assign, delete | ✔ | ✔ | ✘ |
-| Complete a task | ✔ | ✔ | any task up to their power; others' tasks can be completed or own completion undone; cash handover only as giver / receiver |
-| Tick a checklist item | ✔ | ✔ | any item up to their power |
+| Complete a task | ✔ | ✔ | any task their group may do; others' tasks can be completed or own completion undone; cash handover only as giver / receiver |
+| Tick a checklist item | ✔ | ✔ | any item of a task their group may do |
 | Cancel a task | ✔ | ✔ | own / created by them |
 | Notes | ✔ | ✔ | on tasks assigned to them |
 | Announcements, groups | ✔ | per `role_permissions` | per `role_permissions` |
@@ -204,7 +204,7 @@ The old `request` page (Misafir Talep ve Takip) is gone; guest requests are crea
 - **Cash handover:** cannot be marked done without a `cash_handovers` row (giver ≠ receiver, JPEG report ≤ 1.8 MB after browser compression).
 - **Follow-up tasks (Misafir&Takip):** created by anyone, always unassigned, visible in every shift from start day until the end date or completion, not counted as "unassigned".
 - **Yönetim / Grup categories:** `mgr_only`; hidden from receptionist-role users. Group tasks are generated in shift B (v24) and never assigned to receptionist-role rule owners.
-- **Auto-assignment (v23, v40):** when enabled in Shift > Otomatik atama, `apply_plan_assignments` distributes unassigned template-generated tasks and open sub-items to people on the day's plan (account linked to `staff`, department in the configured list). Half-shifts (D, E, F, M) map to the shift they overlap most. Least loaded person wins; power must be ≥ task level. Admin and Manager are excluded from the pool. Manual assignments are never touched; system ones carry `auto_assigned` and show a "Plana göre" badge. Runs from cron, plan import, staff matching, the settings dialog and template creation / resume.
+- **Auto-assignment (v23, v40):** when enabled in Shift > Otomatik atama, `apply_plan_assignments` distributes unassigned template-generated tasks and open sub-items to people on the day's plan (account linked to `staff`, department in the configured list). Half-shifts (D, E, F, M) map to the shift they overlap most. Least loaded person wins; the person's group must be in the task's allowed groups (v60; empty = everyone; tasks with fewer allowed groups are placed first). Admin and Manager are excluded from the pool. Manual assignments are never touched; system ones carry `auto_assigned` and show a "Plana göre" badge. Runs from cron, plan import, staff matching, the settings dialog and template creation / resume.
 - **Channel duty (v48–v53):** `duty_channels` (WhatsApp / mail, with a weight) are distributed per shift over the people on the plan (`duty_pool`: receptionist, santralist, supervisor, shift leader); least weighted load wins. A person can take a channel over (`self`) or a manager assigns it (`manual`); both survive re-runs. Deleted channels keep their history. Runs from cron and from the screen.
 - **Shift closing (v55, v56):** open Checklist tasks block closing; the outgoing and the incoming person sign with their PIN (`/api/devir`); every carried-over task needs a reason (İletişim category tasks are left out); open handover notes stay open until `closed_at`. A returned closing (`iade`) can be redone.
 - **Check-in reports (v46, v47):** sessions go `acik` → `bekliyor` → `onaylandi` or `geri`; the approver must be supervisor rank or higher, must not be one of the preparers, and must outrank the highest-ranked preparer (an admin may approve an admin's report); ranks: supervisor 2, manager 3, admin 4 (`onay_sira`, mirrored in `lib/onay.js`). Raw PDF / Excel files are not stored; result rows are deleted after the retention period (default 30 days, approved reports 1 year; cron runs `purge_checkin_reports`).
@@ -247,7 +247,7 @@ Severity is my judgement from the code. Items marked *verify* depend on settings
 | 9 | Checklist did not auto-complete, no progress | DB trigger + UI progress (v12) |
 | 11 | Hard delete with no trace | `audit_log` records changes (delete of manual tasks too); permanent delete still exists |
 | – | Hard-coded `+03:00` | `zonedIso` handles DST; SQL uses `at time zone 'Europe/Nicosia'` |
-| 5 (part) | Assignment dropdowns listed everyone | dropdowns filter by power and `mgr_only`; auto-assign respects both |
+| 5 (part) | Assignment dropdowns listed everyone | dropdowns filter by allowed groups (earlier: power) and `mgr_only`; auto-assign respects both |
 
 ### Open
 

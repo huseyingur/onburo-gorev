@@ -4,17 +4,15 @@ import { noStoreFetch } from '../../../lib/nostore';
 export const dynamic = 'force-dynamic';
 
 const db = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: noStoreFetch } });
-const GROUPS = { admin: { role: 'admin', power: 5 }, manager: { role: 'admin', power: 5 }, rezidans: { role: 'receptionist', power: 2 }, bellboy: { role: 'receptionist', power: 2 }, bellcaptain: { role: 'receptionist', power: 3 }, buggy: { role: 'receptionist', power: 2 }, supervisor: { role: 'supervisor', power: 5 }, receptionist: { role: 'receptionist', power: 3 }, shift_leader: { role: 'supervisor', power: 5 }, santralist: { role: 'receptionist', power: 2 }, trainee: { role: 'receptionist', power: 1 }, gr: { role: 'receptionist', power: 2 } };
-const powerOk = n => Number.isInteger(n) && n >= 1 && n <= 5;
+const GROUPS = { admin: { role: 'admin' }, manager: { role: 'admin' }, rezidans: { role: 'receptionist' }, bellboy: { role: 'receptionist' }, bellcaptain: { role: 'receptionist' }, buggy: { role: 'receptionist' }, supervisor: { role: 'supervisor' }, receptionist: { role: 'receptionist' }, shift_leader: { role: 'supervisor' }, santralist: { role: 'receptionist' }, trainee: { role: 'receptionist' }, gr: { role: 'receptionist' } };
 const userOk = u => /^[a-z0-9._-]{3,30}$/.test(u);
 const pinOk = p => /^\d{4,6}$/.test(p);
 const bad = (m, s = 400) => Response.json({ error: m }, { status: s });
 
-// Grup, izin rolünü ve varsayılan rol gücünü belirler; gücü yönetici ayrıca değiştirebilir (Yönetici, Manager ve Süpervizör her zaman 5)
+// Grup, izin rolünü belirler (rol gücü v60'ta kaldırıldı)
 const grp = b => {
   const g = GROUPS[b.group] || GROUPS.receptionist;
-  const power = ['admin', 'supervisor'].includes(g.role) ? 5 : powerOk(Number(b.power)) ? Number(b.power) : g.power;
-  return { user_group: GROUPS[b.group] ? b.group : 'receptionist', role: g.role, power };
+  return { user_group: GROUPS[b.group] ? b.group : 'receptionist', role: g.role };
 };
 
 async function adminId(req, sb) {
@@ -60,13 +58,11 @@ export async function PATCH(req) {
   const b = await req.json().catch(() => ({}));
   if (!b.id) return bad('Kullanıcı seçilmedi.');
   if (b.group && !GROUPS[b.group]) return bad('Geçersiz kullanıcı grubu.');
-  if (b.power !== undefined && !powerOk(Number(b.power))) return bad('Rol gücü 1 ile 5 arasında olmalı.');
   if (b.id === me && ((b.group && GROUPS[b.group].role !== 'admin') || b.active === false)) return bad('Kendi yönetici yetkinizi veya hesabınızı kapatamazsınız.');
   const { data: cur } = await sb.from('profiles').select('username').eq('id', b.id).single();
   const upd = {}; const auth = {};
   if (b.full_name !== undefined) upd.full_name = String(b.full_name).trim();
   if (b.group) Object.assign(upd, grp(b));
-  else if (b.power !== undefined) upd.power = Number(b.power);
   if (b.active !== undefined) { upd.active = !!b.active; auth.ban_duration = b.active ? 'none' : '876000h'; }
   if (b.notify_email !== undefined) upd.notify_email = b.notify_email || null;
   if (b.username) {

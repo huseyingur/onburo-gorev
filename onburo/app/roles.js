@@ -12,7 +12,7 @@ export const SAMPLE_ID = '00000000-0000-0000-0000-000000000000';
 export function previewProfile(preview, people) {
   const g = GROUPS[preview.group];
   return people.find(p => p.id === preview.userId)
-    || { id: SAMPLE_ID, full_name: `${g.label} (örnek)`, role: g.role, user_group: preview.group, power: g.power, active: true };
+    || { id: SAMPLE_ID, full_name: `${g.label} (örnek)`, role: g.role, user_group: preview.group, active: true };
 }
 
 export function RolesScreen({ c, Head, onStart }) {
@@ -32,7 +32,7 @@ function RoleCard({ k, people, permRows, onStart }) {
   return (
     <div className="card">
       <h2>{g.label} <span className="badge">{users.length} kullanıcı</span></h2>
-      <p className="meta">Rol gücü {g.power} · Menü: {pages.map(p => PAGES[p].label).join(', ')}</p>
+      <p className="meta">Menü: {pages.map(p => PAGES[p].label).join(', ')}</p>
       <Field label="Kimin gözünden"><select value={userId} onChange={e => setUserId(e.target.value)}>
         <option value="">Örnek kullanıcı (görev atanmamış)</option>
         {users.map(p => <option key={p.id} value={p.id}>{p.full_name || p.username}</option>)}

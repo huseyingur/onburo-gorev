@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
-import { GROUPS, powerOf } from '../lib/util';
+import { GROUPS } from '../lib/util';
 import { BulkUsers } from './bulkusers';
 import { Icon, Modal, Field, SearchBox, Msg, Empty, toast, errText } from './ui';
 import { nameOf, lower, groupName } from './common';
@@ -48,13 +48,12 @@ export function Users({ c }) {
     </div>
     {!shown.length ? <Empty title="Eşleşen kullanıcı yok" action={<button type="button" className="btn ghost" onClick={() => setFind('')}>Aramayı temizle</button>} /> : (
       <table className="rtable">
-        <thead><tr>{th('name', 'İsim')}{th('username', 'Kullanıcı adı')}{th('role', 'Grup')}<th>Rol gücü</th>{th('status', 'Durum')}<th><span className="sr">İşlemler</span></th></tr></thead>
+        <thead><tr>{th('name', 'İsim')}{th('username', 'Kullanıcı adı')}{th('role', 'Grup')}{th('status', 'Durum')}<th><span className="sr">İşlemler</span></th></tr></thead>
         <tbody>{shown.map(p => (
           <tr key={p.id}>
             <td className="lead">{p.full_name || '—'}</td>
             <td data-label="Kullanıcı adı">{p.username || <span className="meta">tanımsız</span>}</td>
             <td data-label="Grup">{groupName(p)}</td>
-            <td data-label="Rol gücü">{powerOf(p)}</td>
             <td data-label="Durum"><span className={`badge ${p.active ? 'is-ok' : ''}`}>{p.active ? 'Aktif' : 'Pasif'}</span></td>
             <td className="n act"><button type="button" className="btn ghost sm" aria-label={`Düzenle: ${nameOf(p)}`} onClick={() => setEd(p)}>Düzenle</button></td>
           </tr>))}</tbody>
@@ -78,14 +77,12 @@ export function Users({ c }) {
   </>);
 }
 const GroupFields = ({ v, set, self }) => {
-  const fixed = ['admin', 'supervisor'].includes(GROUPS[v.user_group]?.role);
   return (<>
-    <Field label="Kullanıcı grubu"><select value={v.user_group} onChange={e => set({ ...v, user_group: e.target.value, power: GROUPS[e.target.value].power })}>{Object.entries(GROUPS).map(([k, g]) => <option key={k} value={k}>{g.label}</option>)}</select></Field>
-    <Field label="Rol gücü" hint="Gruptan bağımsız değiştirilebilir. Görev derecesi bu değerden yüksekse kişiye atanamaz."><select value={fixed ? 5 : v.power} disabled={fixed} onChange={e => set({ ...v, power: Number(e.target.value) })}>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}</select></Field>
+    <Field label="Kullanıcı grubu"><select value={v.user_group} onChange={e => set({ ...v, user_group: e.target.value })}>{Object.entries(GROUPS).map(([k, g]) => <option key={k} value={k}>{g.label}</option>)}</select></Field>
   </>);
 };
 function NewUser({ call, onDone, onCancel }) {
-  const [f, setF] = useState({ full_name: '', username: '', pin: '', user_group: 'receptionist', power: 3, notify_email: '' });
+  const [f, setF] = useState({ full_name: '', username: '', pin: '', user_group: 'receptionist', notify_email: '' });
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const add = async e => { e.preventDefault(); setMsg(''); setBusy(true);
     const err = await call('POST', { ...f, group: f.user_group }); setBusy(false); if (err) setMsg(err); else onDone(); };
@@ -110,7 +107,7 @@ function EditUser({ user, contacts, call, onDone, onCancel }) {
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const save = async e => {
     e.preventDefault(); setMsg(''); setBusy(true);
-    const b = { id: ed.id, full_name: ed.full_name, group: ed.user_group, power: ed.power, active: ed.active };
+    const b = { id: ed.id, full_name: ed.full_name, group: ed.user_group, active: ed.active };
     if (known) b.notify_email = ed.notify_email || '';
     if (ed.username) b.username = ed.username; if (ed.pin) b.pin = ed.pin;
     const err = await call('PATCH', b); setBusy(false); if (err) setMsg(err); else onDone();

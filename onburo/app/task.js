@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { todayStr, dateOf, timeOf, fmtD, fmtDT, powerOf, canTake } from '../lib/util';
+import { todayStr, dateOf, timeOf, fmtD, fmtDT, canTake } from '../lib/util';
 import { TASK_SELECT, itemsOf, cashOf, ItemsList, CashInfo } from './checklist';
 import { Icon, Menu } from './ui';
 import { SHIFTS, SHIFT_NAME, nameOf, initials, isChecklist, catColor, byDue } from './common';
@@ -21,16 +21,16 @@ export function Task({ t, c, who, showCat, inShift, fold }) {
   // Veritabanı kurallarıyla aynı: yetkisi olmayan kişide kutu kapalı görünür (kayıt zaten reddedilir)
   const h = cashOf(t);
   const canAct = c.isMgr || mine || t.created_by === c.me.id || items.some(i => i.assignee === c.me.id) || (h && (h.giver === c.me.id || h.receiver === c.me.id));
-  const lvl = t.level || 1; const tooHard = !c.isAdmin && powerOf(c.myProfile) < lvl; // rol gücü derece için yetersiz
+  const tooHard = !canTake(c.myProfile, t.allowed_groups); // grubunuz bu görevi yapamaz
   // Kasa devri dışındaki görevi herkes tamamlayabilir; tamamlananı yalnızca ilgilisi veya tamamlayan geri alır
   const canTick = canAct || (!cash && (t.status !== 'done' || t.completed_by === c.me.id));
   const locked = cancelled || pending || tooHard || (!canTick && !cash);
-  const why = cancelled ? 'İptal edilmiş görev' : tooHard ? `Bu görev derece ${lvl}; rol gücünüz ${powerOf(c.myProfile)}` : pending ? 'Önce tüm alt maddeleri tamamlayın' : !canTick && !cash ? 'Tamamlanan görevi yalnızca tamamlayan, sorumlusu veya yönetim geri alabilir' : undefined;
+  const why = cancelled ? 'İptal edilmiş görev' : tooHard ? 'Bu görevi grubunuz yapamaz' : pending ? 'Önce tüm alt maddeleri tamamlayın' : !canTick && !cash ? 'Tamamlanan görevi yalnızca tamamlayan, sorumlusu veya yönetim geri alabilir' : undefined;
   const onCheck = () => (cash && t.status !== 'done' ? c.edit({ kind: 'cash', data: t }) : c.toggle(t, c.patch));
   const cat = c.catList.find(k => k.id === t.category_id);
   const mgrOnly = !!cat?.mgr_only;
   // Yönetim görevleri resepsiyoniste atanamaz (atanırsa kişi görevi göremez)
-  const choices = c.people.filter(p => p.id === t.assignee || (p.active && canTake(p, lvl) && !(mgrOnly && p.role === 'receptionist')));
+  const choices = c.people.filter(p => p.id === t.assignee || (p.active && canTake(p, t.allowed_groups) && !(mgrOnly && p.role === 'receptionist')));
   const due = !t.due_at ? fmtD(t.due_date) : dateOf(t.due_at) === todayStr() ? timeOf(t.due_at) : fmtDT(t.due_at);
   return (
     <article className={`task ${t.status === 'done' ? 'done' : ''} ${cancelled ? 'cancelled' : ''} ${late ? 'late' : ''}`}>
