@@ -16,9 +16,11 @@ export function Manage({ c, page = 'manage' }) {
   const [bumpT, setBumpT] = useState(0); const [bumpP, setBumpP] = useState(0);
   const tplS = useLoad(() => query(supabase.from('templates').select('*').eq('active', true).order('title')), `${c.ver}.${bumpT}`, []);
   const offS = useLoad(() => query(supabase.from('templates').select('*').eq('active', false).order('title')), `${c.ver}.${bumpT}`, []);
-  const [showOff, setShowOff] = useState(false); const [resuming, setResuming] = useState(null);
+  const [shiftF, setShiftF] = useState(''); const [showOff, setShowOff] = useState(false); const [resuming, setResuming] = useState(null);
   const preS = useLoad(() => query(supabase.from('task_presets').select('*').order('name')), `${c.ver}.${bumpP}`, []);
   const tpls = tplS.data; const presets = preS.data;
+  const byShift = list => (shiftF ? list.filter(t => t.shift === shiftF) : list);
+  const shownTpls = byShift(tpls); const shownOff = byShift(offS.data);
   const loadP = () => setBumpP(x => x + 1);
   const stop = async t => {
     if (!(await ask({ title: 'Tekrarlayan görev durdurulsun mu?', body: `"${t.title}" için artık yeni görev üretilmez. Daha önce oluşturulan görevler kalır.`, confirm: 'Durdur', danger: true }))) return;
@@ -87,9 +89,10 @@ export function Manage({ c, page = 'manage' }) {
     </div>
     <div hidden={view !== 'rec'}>
       <p className="meta">Yeni bir tekrarlayan görev eklemek için "Yeni görev ekle" sayfasında "Tekrar" seçin.</p>
+      <div className="toolbar"><Segmented label="Vardiya" value={shiftF} onChange={setShiftF} options={[['', 'Tümü'], ['A', 'A'], ['B', 'B'], ['C', 'C']]} /></div>
       <Loaded s={tplS}>
-        {!tpls.length && <Empty title="Tekrarlayan görev yok" />}
-        <div className="list">{tpls.map(t => (
+        {!shownTpls.length && <Empty title={shiftF ? `${shiftF} vardiyasında tekrarlayan görev yok` : 'Tekrarlayan görev yok'} />}
+        <div className="list">{shownTpls.map(t => (
           <div className="row" key={t.id}>
             <span className="dot" style={{ background: catColor(c.catList, t.category_id) }} />
             <div className="row-body"><div className="t">{t.title}{t.kind === 'cash_handover' && <span className="badge is-info">Kasa devri</span>}</div>
@@ -102,9 +105,9 @@ export function Manage({ c, page = 'manage' }) {
         </div>
       </Loaded>
       <Loaded s={offS}>
-        {offS.data.length > 0 && (<>
-          <button type="button" className="btn ghost" aria-expanded={showOff} onClick={() => setShowOff(!showOff)}><Icon name={showOff ? 'down' : 'right'} size={16} /> Durdurulanlar ({offS.data.length})</button>
-          {showOff && <div className="list">{offS.data.map(t => (
+        {shownOff.length > 0 && (<>
+          <button type="button" className="btn ghost" aria-expanded={showOff} onClick={() => setShowOff(!showOff)}><Icon name={showOff ? 'down' : 'right'} size={16} /> Durdurulanlar ({shownOff.length})</button>
+          {showOff && <div className="list">{shownOff.map(t => (
             <div className="row" key={t.id}>
               <span className="dot" style={{ background: catColor(c.catList, t.category_id) }} />
               <div className="row-body"><div className="t">{t.title}{t.kind === 'cash_handover' && <span className="badge is-info">Kasa devri</span>}</div>
