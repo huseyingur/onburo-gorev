@@ -16,10 +16,10 @@ export function Manage({ c, page = 'manage' }) {
   const [bumpT, setBumpT] = useState(0); const [bumpP, setBumpP] = useState(0);
   const tplS = useLoad(() => query(supabase.from('templates').select('*').eq('active', true).order('title')), `${c.ver}.${bumpT}`, []);
   const offS = useLoad(() => query(supabase.from('templates').select('*').eq('active', false).order('title')), `${c.ver}.${bumpT}`, []);
-  const [shiftF, setShiftF] = useState(''); const [showOff, setShowOff] = useState(false); const [resuming, setResuming] = useState(null);
+  const [shiftF, setShiftF] = useState(''); const [catF, setCatF] = useState(''); const [showOff, setShowOff] = useState(false); const [resuming, setResuming] = useState(null);
   const preS = useLoad(() => query(supabase.from('task_presets').select('*').order('name')), `${c.ver}.${bumpP}`, []);
   const tpls = tplS.data; const presets = preS.data;
-  const byShift = list => (shiftF ? list.filter(t => t.shift === shiftF) : list);
+  const byShift = list => list.filter(t => (!shiftF || t.shift === shiftF) && (!catF || String(t.category_id) === catF));
   const shownTpls = byShift(tpls); const shownOff = byShift(offS.data);
   const loadP = () => setBumpP(x => x + 1);
   const stop = async t => {
@@ -89,9 +89,10 @@ export function Manage({ c, page = 'manage' }) {
     </div>
     <div hidden={view !== 'rec'}>
       <p className="meta">Yeni bir tekrarlayan görev eklemek için "Yeni görev ekle" sayfasında "Tekrar" seçin.</p>
-      <div className="toolbar"><Segmented label="Vardiya" value={shiftF} onChange={setShiftF} options={[['', 'Tümü'], ['A', 'A'], ['B', 'B'], ['C', 'C']]} /></div>
+      <div className="toolbar"><Segmented label="Vardiya" value={shiftF} onChange={setShiftF} options={[['', 'Tümü'], ['A', 'A'], ['B', 'B'], ['C', 'C']]} />
+        <select aria-label="Kategori" value={catF} onChange={e => setCatF(e.target.value)}><option value="">Tüm kategoriler</option>{c.catList.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}</select></div>
       <Loaded s={tplS}>
-        {!shownTpls.length && <Empty title={shiftF ? `${shiftF} vardiyasında tekrarlayan görev yok` : 'Tekrarlayan görev yok'} />}
+        {!shownTpls.length && <Empty title={shiftF || catF ? 'Bu filtreye uyan tekrarlayan görev yok' : 'Tekrarlayan görev yok'} />}
         <div className="list">{shownTpls.map(t => (
           <div className="row" key={t.id}>
             <span className="dot" style={{ background: catColor(c.catList, t.category_id) }} />
