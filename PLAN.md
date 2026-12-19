@@ -19,8 +19,8 @@ Her aşama ayrı teslim edilir ve ayrı yayınlanır.
 - Veritabanı değişikliği gerekir (v49)
 
 ## 4. Menü düzeni (yapıldı)
-- Görevler: Yeni görev ekle, Hızlı şablonlar, Tekrarlayan görevler, İletişim sorumluları, Atanmamış, Otomatik atama ayarları
-- Shift planlama: İzin istekleri, Otomatik planlama ve ayarları (Shift sayfasından taşınır)
+- Görevler: Yeni görev ekle, Hızlı şablonlar, Tekrarlayan görevler, İletişim sorumluları, Atanmamış, Görev atama sistemi
+- Shift planlama: İzin istekleri, Vardiya planı (Shift sayfasından taşınır)
 - Personel Raporu, Haftalık Operasyon Kurulum
 
 ## 5. Rol yetkileri (yapıldı; migration_v51)

@@ -110,7 +110,7 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
   const go = async w => { if (await discard('Hafta değişirse elle yaptığınız değişiklikler silinir.')) setWs(w); };
   const warnings = grid ? check({ ws, cfg, grid, ...d }) : [];
   return (<div className="card">
-    <h2>Otomatik plan</h2>
+    <h2>Vardiya planı</h2>
     <p>
       <button type="button" className="btn ghost sm" aria-label="Önceki hafta" onClick={() => go(addDays(ws, -7))}>‹</button>{' '}
       <b>{fmtD(ws)} – {fmtD(days[6])}</b>{' '}

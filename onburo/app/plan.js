@@ -383,7 +383,7 @@ export function StaffPage({ c }) {
     const { data, error } = await supabase.from('staff').update(patch).eq('id', s.id).select('id');
     if (error || !data?.length) { toast('Kaydedilemedi: ' + (error ? errText(error) : 'yetkiniz yok.'), { error: true }); return; }
     load(); c.bump();
-    // Hesap eşleşmesi ya da aktiflik değişti: kişi otomatik atama havuzuna girer ya da çıkar
+    // Hesap eşleşmesi ya da aktiflik değişti: kişi görev atama sistemi havuzuna girer ya da çıkar
     const auto = await reapply();
     const text = autoText(auto);
     if (text && (auto.error || auto.data.tasks + auto.data.items + auto.data.cleared > 0)) { toast(text, auto.error ? { error: true } : {}); c.bump(); }
@@ -495,7 +495,7 @@ function CardBody({ s, c, onSaved }) {
   </>);
 }
 
-/* ---------- Otomatik görev atama ayarı (admin / süpervizör) ---------- */
+/* ---------- Görev atama sistemi ayarı (admin / süpervizör) ---------- */
 export function AutoDialog({ staff, onDone }) {
   const [cfg, setCfg] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -519,7 +519,7 @@ export function AutoDialog({ staff, onDone }) {
     if (error || !data?.length) { setBusy(false); setErr('Kaydedilemedi: ' + (error ? errText(error) : 'yetkiniz yok.')); return; }
     const auto = await reapply(); // açıldıysa hemen uygulanır; kapalıysa hiçbir şey yapmaz
     setBusy(false);
-    toast(`Otomatik atama ${cfg.enabled ? 'açık' : 'kapalı'}. ${autoText(auto)}`.trim(), auto.error ? { error: true } : {});
+    toast(`Görev atama sistemi ${cfg.enabled ? 'açık' : 'kapalı'}. ${autoText(auto)}`.trim(), auto.error ? { error: true } : {});
     onDone();
   };
 
@@ -529,7 +529,7 @@ export function AutoDialog({ staff, onDone }) {
       <Msg>{err}</Msg>
       {!cfg && !err && <Loading rows={2} />}
       {cfg && (<>
-        <label className="toggle"><input type="checkbox" checked={cfg.enabled} onChange={e => set({ enabled: e.target.checked })} /><b>Shift planına göre otomatik ata</b></label>
+        <label className="toggle"><input type="checkbox" checked={cfg.enabled} onChange={e => set({ enabled: e.target.checked })} /><b>Görev atama sistemi: shift planına göre ata</b></label>
         <div className="field">
           <span className="label">Hangi bölümlerin personeline atansın?</span>
           <div className="pills" role="group" aria-label="Bölümler">

@@ -131,7 +131,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
       // İşareti kaldırılan vardiyalar durdurulur (silinmez; "Durdurulanlar" listesinden devam ettirilebilir)
       const gone = old.filter(t => !f.shifts.includes(t.shift));
       if (!error && gone.length) error = (await supabase.from('templates').update({ active: false }).in('id', gone.map(t => t.id))).error;
-      // Otomatik atama açıksa bugünkü yeni görev de plana göre dağıtılır (kapalıysa ya da yetki yoksa sessizce atlanır)
+      // Görev atama sistemi açıksa bugünkü yeni görev de plana göre dağıtılır (kapalıysa ya da yetki yoksa sessizce atlanır)
       if (!error && done.length) await supabase.rpc('apply_plan_assignments', { p_from: today, p_to: today });
     } else {
       let due_at;
