@@ -39,10 +39,13 @@ export const PAGES = {
 const ICONS = { kapat: 'handover', devirler: 'audit', kort: 'plan', presets: 'manage', rec: 'manage', duty: 'users', auto: 'settings', leave: 'plan', gen: 'plan' };
 const BOTTOM = ['mine', 'bilgi', 'shift', 'handover'];
 // Kort Rezervasyon yalnızca bu gruplara açıktır (asıl güvenlik veritabanındaki court_can() / court_admin() fonksiyonlarındadır)
-export const KORT_GROUPS = ['rezidans', 'santralist', 'supervisor', 'shift_leader', 'manager', 'admin'];
+export const KORT_GROUPS = ['rezidans', 'santralist', 'supervisor', 'shift_leader', 'manager', 'admin', 'kort'];
+// Kort grubu yalnızca Kort Rezervasyon ve Ayarlarım sayfalarını görür (ana sayfa dahil her şey kapalı)
+export const kortOnly = group => group === 'kort';
 export const allowed = (key, isMgr, isAdmin, can, group) => {
   const p = PAGES[key];
   if (!p) return false;
+  if (kortOnly(group)) return key === 'kort' || key === 'settings';
   if (p.need === 'kort') { if (!KORT_GROUPS.includes(group)) return false; }
   else if (p.need && !(p.need === 'mgr' ? isMgr : isAdmin)) return false;
   return pageVisible(key, can);

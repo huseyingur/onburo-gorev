@@ -19,7 +19,7 @@ import { notifyDuty } from './duty';
 import { SettingsScreen } from './settings';
 import { useAccountPrefs, useAutoLogout } from '../lib/prefs';
 import { CashForm } from './checklist';
-import { Shell, PAGES, allowed, useHashPage } from './shell';
+import { Shell, PAGES, allowed, useHashPage, kortOnly } from './shell';
 import { Modal, Loading, LoadError, Empty, Toasts, AskHost, toast, errText } from './ui';
 import { goto, groupName } from './common';
 import { PageHead } from './data';
@@ -58,7 +58,8 @@ function Main() {
     if (!session) return;
     const [p, k] = await Promise.all([supabase.from('profiles').select('id,full_name,username,role,active,user_group').order('full_name'), supabase.from('categories').select('*').order('id')]);
     if (p.error) { setLoadErr(p.error.message); setMeLoaded(true); return; }
-    setLoadErr(''); setPeople(p.data || []); setCatList(k.data || []);
+    setLoadErr(''); setPeople(p.data || []); const meRow = (p.data || []).find(x => x.id === session.user.id);
+    setCatList((k.data || []).filter(x => !x.admin_only || meRow?.role === 'admin')); // admin_only kategoriler yalnızca Yönetici/Manager'a gösterilir
     setMe((p.data || []).find(x => x.id === session.user.id) || null);
     setMeLoaded(true);
   }, [session]);
@@ -175,7 +176,7 @@ function Main() {
   );
 
   const ok = allowed(hashPage, isMgr, isAdmin, can, view.user_group);
-  const page = ok ? hashPage : 'mine';
+  const page = ok ? hashPage : kortOnly(view.user_group) ? 'kort' : 'mine';
   const close = () => setEditing(null);
   const saved = () => { setEditing(null); bump(); };
   const e = editing;
@@ -184,7 +185,7 @@ function Main() {
   return (
     <>
       <Shell page={page} isMgr={isMgr} isAdmin={isAdmin} can={can} group={view.user_group} userName={view.full_name || view.username} roleName={groupName(view)} unCount={unCount} annCount={c.pendingAnn} leaveCount={leaveCount} onSignOut={() => signOut()}>
-        {!ok && PAGES[hashPage] && <div className="notice is-warn" role="alert">"{PAGES[hashPage].label}" sayfasını görme yetkiniz yok.</div>}
+        {!ok && PAGES[hashPage] && !(kortOnly(view.user_group) && hashPage === 'mine') && <div className="notice is-warn" role="alert">"{PAGES[hashPage].label}" sayfasını görme yetkiniz yok.</div>}
         {pv && <div className="notice is-warn previewbar" role="status"><b>Önizleme: {groupName(view)}</b><span>{view.full_name || view.username} · salt okunur</span><button type="button" className="btn sm push" onClick={stopPreview}>Önizlemeden çık</button></div>}
         {!pv && <NotifyPrompt />}
         {page === 'mine' && <Mine key={view.id} c={c} />}

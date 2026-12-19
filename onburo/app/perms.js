@@ -14,7 +14,7 @@ export const MODULES = {
   devir_takip: { label: 'Vardiya Devirleri (takip)', page: 'devirler' },
   gruplar: { label: 'Grup Operasyonları', page: 'groups', acts: ['add', 'edit', 'delete'] },
   checkin: { label: 'Vardiya Kontrolleri', page: 'checkin', acts: ['add', 'edit', 'delete'] },
-  kort: { label: 'Kort Rezervasyon', page: 'kort', only: ['supervisor', 'shift_leader', 'rezidans', 'santralist'] },
+  kort: { label: 'Kort Rezervasyon', page: 'kort', only: ['supervisor', 'shift_leader', 'rezidans', 'santralist', 'kort'] },
   bilgilendirmeler: { label: 'Duyuru Merkezi', page: 'bilgi', acts: ['add', 'edit', 'delete'] },
 };
 const ACTS = { view: 'Gör', add: 'Ekle', edit: 'Değiştir', delete: 'Sil' };
