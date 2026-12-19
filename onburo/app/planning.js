@@ -12,8 +12,11 @@ const rows = async q => { const { data, error } = await q; if (error) throw erro
 
 export function LeavePage({ c }) {
   const leaves = useLeaves(c.me.id, c.ver);
-  const s = useLoad(async () => Object.fromEntries((await rows(supabase.from('absence_types').select('*').order('sort'))).map(t => [t.code, t])), c.ver, [], {});
-  return (<><PageHead page="leave" /><Loaded s={s}><LeaveTab c={c} leaves={leaves} absences={s.data} /></Loaded></>);
+  const s = useLoad(async () => ({
+    abs: Object.fromEntries((await rows(supabase.from('absence_types').select('*').order('sort'))).map(t => [t.code, t])),
+    staff: await rows(supabase.from('staff').select('id,full_name,department,profile_id,active'))
+  }), c.ver, [], { abs: {}, staff: [] });
+  return (<><PageHead page="leave" /><Loaded s={s}><LeaveTab c={c} leaves={leaves} absences={s.data.abs} staff={s.data.staff} /></Loaded></>);
 }
 
 export function AutoPage({ c }) {

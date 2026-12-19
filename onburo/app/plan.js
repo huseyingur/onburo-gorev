@@ -119,7 +119,7 @@ export function PlanScreen({ c, Head }) {
 
     {d.loading && !d.types && <Loading rows={3} />}
     {d.error && <LoadError error={d.error} onRetry={retry} />}
-    {d.types && !d.error && tab === 'leave' && <LeaveTab c={c} leaves={leaves} absences={d.absences} />}
+    {d.types && !d.error && tab === 'leave' && <LeaveTab c={c} leaves={leaves} absences={d.absences} staff={d.staff} />}
     {d.types && !d.error && tab !== 'leave' && !d.rows.some(r => r.plan_date >= ws && r.plan_date <= addDays(ws, 6)) && (
       <Empty title="Bu hafta için plan yüklenmemiş">{c.isMgr ? 'Sağ üstteki "Excel yükle" ile haftalık planı yükleyebilirsiniz.' : 'Plan yayınlandığında burada görünür.'}</Empty>
     )}
@@ -228,7 +228,7 @@ function MineView({ d, ws, staff, byStaff, today }) {
 }
 
 function WeekView({ d, ws, dept, byStaff, today, myId, isMgr, leaves }) {
-  const asked = (s, x) => s.profile_id && leaves.find(r => r.user_id === s.profile_id && ['pending', 'approved'].includes(r.status) && covers(r, x));
+  const asked = (s, x) => leaves.find(r => (r.staff_id === s.id || (s.profile_id && r.user_id === s.profile_id)) && ['pending', 'approved'].includes(r.status) && covers(r, x));
   const dates = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
   const inWeek = new Set((d.rows || []).filter(r => r.plan_date >= ws).map(r => r.staff_id));
   const list = d.staff.filter(s => (s.active || inWeek.has(s.id)) && (!dept || s.department === dept)).sort(compareStaff);
