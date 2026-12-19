@@ -51,10 +51,10 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `app/checkin-map.js` · `pdfsave.js` | room-type map editor for Check-in Kontrol · PDF download |
 | `app/groups.js` · `plan.js` · `leave.js` · `ops.js` · `setup.js` · `announce.js` · `handover.js` · `audit.js` · `usage.js` · `settings.js` · `perms.js` · `roles.js` · `notify.js` | one screen or feature each |
 | `app/api/login`, `users`, `me`, `devir`, `cron`, `kur` | server routes (service role only here) |
-| `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `LEVELS`, `powerOf`, `canTake` |
+| `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `TASK_GROUPS`, `canTake` |
 | `lib/presence.js`, `shiftplan.js`, `hotelimport.js`, `hotelstats.js`, `beo.js` | pure parsers / calculators (testable in Node) |
 | `lib/prefs.js`, `supabase.js`, `nostore.js`, `image.js` | prefs, client, server fetch, JPEG compression |
-| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v59; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
+| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v60; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
 
 ## Code conventions
 
@@ -73,11 +73,11 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v60**. `schema.sql` holds everything through v59 (it was brought up to date on 2026-12-18); keep it that way.
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v61**. `schema.sql` holds everything through v60 (it was brought up to date on 2026-12-18); keep it that way.
 
 ## Domain gotchas
 
-- Three layers: `role` (admin / supervisor / receptionist; RLS) → `user_group` (admin, manager, supervisor, shift_leader, receptionist, santralist, rezidans, bellboy, bellcaptain, buggy, trainee, gr) → `power` 1–5. **Admin and Manager are both `role = 'admin'`.** Admin and supervisor power is fixed at 5. Task `level` must be ≤ assignee power.
+- Three layers: `role` (admin / supervisor / receptionist; RLS) → `user_group` (admin, manager, supervisor, shift_leader, receptionist, santralist, rezidans, bellboy, bellcaptain, buggy, trainee, gr) → per-task `allowed_groups` (v60; empty = everyone; admin and supervisor roles always allowed; checked by `can_do()` in the DB and `canTake` in the UI). **Admin and Manager are both `role = 'admin'`.** The old `level` / `power` columns are unused; do not reintroduce them.
 - Module permissions (`role_permissions`) are enforced in the DB (v51 / v55 restrictive policies). Modules: `gorevlerim`, `vardiya`, `vardiya_plani`, `bilgilendirmeler`, `gruplar`, `checkin`, `devir`, `operasyon`, `kort`, `vardiya_kapat`, `devir_takip`. `gorevlerim` is UI-only and `operasyon` only widens the `beo_groups` read (the `hotel_*` tables are not restricted); supervisors bypass the `vardiya` / `vardiya_plani` read blocks. A new user group needs default `role_permissions` rows (as v52 / v55 do), or `has_perm` returns false for it.
 - "Görev şablonları" in the UI = `task_presets`; recurring definitions = `templates`.
 - Tasks with sub-items have no main assignee and are not "unassigned". Misafir&Takip tasks are unassigned by design.

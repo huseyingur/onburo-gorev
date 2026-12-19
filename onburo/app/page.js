@@ -56,7 +56,7 @@ function Main() {
 
   const loadPeople = useCallback(async () => {
     if (!session) return;
-    const [p, k] = await Promise.all([supabase.from('profiles').select('id,full_name,username,role,active,user_group,power').order('full_name'), supabase.from('categories').select('*').order('id')]);
+    const [p, k] = await Promise.all([supabase.from('profiles').select('id,full_name,username,role,active,user_group').order('full_name'), supabase.from('categories').select('*').order('id')]);
     if (p.error) { setLoadErr(p.error.message); setMeLoaded(true); return; }
     setLoadErr(''); setPeople(p.data || []); setCatList(k.data || []);
     setMe((p.data || []).find(x => x.id === session.user.id) || null);

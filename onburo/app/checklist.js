@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { compressJpeg } from '../lib/image';
 import { Icon, Field, Msg, toast, errText } from './ui';
-import { canTake, powerOf } from '../lib/util';
+import { canTake } from '../lib/util';
 
 /* Görev sorgularına alt maddeleri ve kasa devri kaydını ekler */
 export const TASK_SELECT = '*, task_items(id,label,assignee,done,sort,auto_assigned), cash_handovers(giver,receiver,report_path)';
@@ -48,14 +48,14 @@ export function ItemsList({ t, c, fold }) {
       {open && items.map(i => (
         <div key={i.id} className={`item ${i.done ? 'done' : ''} ${i.assignee === c.me.id ? 'mine' : ''}`}>
           <label>
-            <input type="checkbox" checked={i.done} disabled={t.status === 'cancelled' || powerOf(c.me) < (t.level || 1)} title={powerOf(c.me) < (t.level || 1) ? 'Rol gücünüz bu görev derecesi için yetersiz' : undefined} onChange={() => tick(i)} />
+            <input type="checkbox" checked={i.done} disabled={t.status === 'cancelled' || !canTake(c.me, t.allowed_groups)} title={!canTake(c.me, t.allowed_groups) ? 'Grubunuz bu görevi yapamaz' : undefined} onChange={() => tick(i)} />
             <span>{i.label}</span>
           </label>
           {i.auto_assigned && i.assignee && <span className="badge" title="Shift planına göre otomatik atandı. Elle değiştirirseniz işaret kalkar ve plan bu maddeye bir daha dokunmaz.">Plana göre</span>}
           {c.isMgr
             ? <select className="assign" value={i.assignee || ''} onChange={e => reassign(i, e.target.value)} aria-label={`Sorumlu: ${i.label}`}>
                 <option value="">Atanmamış</option>
-                {c.people.filter(p => p.id === i.assignee || (p.active && canTake(p, t.level) && !(mgrOnly && p.role === 'receptionist'))).map(p => <option key={p.id} value={p.id}>{p.full_name || p.username}</option>)}
+                {c.people.filter(p => p.id === i.assignee || (p.active && canTake(p, t.allowed_groups) && !(mgrOnly && p.role === 'receptionist'))).map(p => <option key={p.id} value={p.id}>{p.full_name || p.username}</option>)}
               </select>
             : <span className="meta">{c.names[i.assignee] || 'Atanmamış'}</span>}
         </div>
@@ -66,10 +66,10 @@ export function ItemsList({ t, c, fold }) {
 
 /* ---------- Şablon formunda alt madde düzenleyici ---------- */
 // Her madde: { label, by: { A: kişiId, B: kişiId, ... } } — sorumlu seçili her vardiya için ayrı seçilir
-export function ItemsEditor({ items, setItems, people, mgrOnly, shifts, level = 1 }) {
+export function ItemsEditor({ items, setItems, people, mgrOnly, shifts, allowed = [] }) {
   const upd = (k, f) => setItems(items.map((x, n) => (n === k ? { ...x, ...f } : x)));
   const setBy = (k, s, v) => upd(k, { by: { ...(items[k].by || {}), [s]: v } });
-  const staff = people.filter(p => p.active && canTake(p, level) && !(mgrOnly && p.role === 'receptionist'));
+  const staff = people.filter(p => p.active && canTake(p, allowed) && !(mgrOnly && p.role === 'receptionist'));
   return (
     <div className="field">
       <span className="label">Alt maddeler <span className="opt">(isteğe bağlı)</span></span>

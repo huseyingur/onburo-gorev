@@ -1,12 +1,28 @@
 'use client';
 import { useEffect, useState, useRef } from 'react';
 import { supabase } from '../lib/supabase';
-import { todayStr, addDays, SHIFT_END, NIGHT_END, shiftDateOf, timeOf, fmtDT, toLocalInput, occursOn, dueFor, zonedIso, LEVELS, canTake, TEAMS, GROUPS, SHIFT_START } from '../lib/util';
+import { todayStr, addDays, SHIFT_END, NIGHT_END, shiftDateOf, timeOf, fmtDT, toLocalInput, occursOn, dueFor, zonedIso, TASK_GROUPS, canTake, TEAMS, GROUPS, SHIFT_START } from '../lib/util';
 import { nowShift } from './handover';
 import { ItemsEditor } from './checklist';
 import { Field, Msg, toast, ask, errText, useModalClean, DateInput, TimeInput } from './ui';
 import { SHIFTS, SHIFT_NAME, SHIFT_SHORT, NIGHT_HINT, autoDue, nameOf, DAYS, REPEATS, KINDS } from './common';
 import { useLoad, Loaded } from './data';
+
+/* Görevi hangi kullanıcı grupları yapabilir: hiçbiri işaretli değilse herkes (v60). Görünürlük (ekip) seçiminden ayrıdır. */
+export function GroupPicker({ value, onChange }) {
+  return (
+    <div className="field">
+      <span className="label">Bu işi hangi gruplar yapabilir?</span>
+      <div className="pills" role="group" aria-label="Yapabilecek gruplar">
+        <label className="pill"><input type="checkbox" checked={!value.length} onChange={() => onChange([])} />Hepsi</label>
+        {TASK_GROUPS.map(k => (
+          <label key={k} className="pill"><input type="checkbox" checked={value.includes(k)} onChange={() => onChange(value.includes(k) ? value.filter(x => x !== k) : [...value, k])} />{GROUPS[k].label}</label>
+        ))}
+      </div>
+      <div className="hint">Hiçbiri işaretli değilse herkes yapabilir. Yönetici ve süpervizörler her zaman yapabilir.</div>
+    </div>
+  );
+}
 
 /* ---------- Görev formu (yeni / düzenle / şablon düzenle) ---------- */
 export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
@@ -19,7 +35,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
     repeat: isTpl ? i.recurrence : 'none', weekdays: i.weekdays || [1, 2, 3, 4, 5, 6, 7], due_time: (i.due_time || '').slice(0, 5),
     tmode: i.due_after_min ? 'after' : i.due_time ? 'time' : 'end', // tekrarlayan görevde bitiş: vardiya sonu / belirli saat / vardiya başladıktan sonra
     after_n: i.due_after_min ? (i.due_after_min % 60 === 0 ? i.due_after_min / 60 : i.due_after_min) : 1, after_unit: i.due_after_min && i.due_after_min % 60 !== 0 ? 'dakika' : 'saat',
-    kind: i.kind || 'normal', level: i.level || 1,
+    kind: i.kind || 'normal', allowed: i.allowed_groups?.length ? i.allowed_groups : [], // boş = herkes yapabilir
     audience: i.audience?.length ? i.audience : [], // boş = hepsi (tüm gruplar görür)
     shifts: [startShift], by: {} // yeni tekrarlayan görev: seçili vardiyalar ve her vardiyanın sorumlusu
   });
@@ -57,7 +73,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
   };
   const persist = async () => {
     if (!f.title.trim()) { setMsg('Görev başlığını yazın.'); return; }
-    const mk = (s, who) => ({ title: f.title.trim(), description: f.description || null, category_id: f.category_id || null, shift: s, assignee: who || null, kind: f.kind, level: Number(f.level), audience: f.audience.length ? f.audience : null });
+    const mk = (s, who) => ({ title: f.title.trim(), description: f.description || null, category_id: f.category_id || null, shift: s, assignee: who || null, kind: f.kind, allowed_groups: f.allowed.length ? f.allowed : null, audience: f.audience.length ? f.audience : null });
     const base = mk(f.shift, f.assignee);
     const wd = f.repeat === 'weekly' ? f.weekdays : [1, 2, 3, 4, 5, 6, 7];
     if (f.repeat === 'weekly' && !wd.length) { setMsg('En az bir gün seçin.'); return; }
@@ -72,8 +88,8 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
     const cleanFor = s => (recurring && f.kind === 'normal' ? items.filter(x => x.label.trim()).map((x, n) => ({ label: x.label.trim(), assignee: x.by?.[s] || null, sort: n })) : []);
     const whoFor = s => (multi ? f.by[s] : f.assignee) || null;
     if (mgrOnly && shiftList.some(s => isRec(whoFor(s)) || cleanFor(s).some(x => isRec(x.assignee)))) { setMsg('Yönetim kategorisindeki görevler resepsiyonistlere atanamaz.'); return; }
-    const weak = id => id && !canTake(c.people.find(p => p.id === id), f.level);
-    if (shiftList.some(s => weak(whoFor(s)) || cleanFor(s).some(x => weak(x.assignee)))) { setMsg(`Derece ${f.level} görev, rol gücü yetersiz bir kullanıcıya atanamaz. Dereceyi düşürün veya başka kişi seçin.`); return; }
+    const weak = id => id && !canTake(c.people.find(p => p.id === id), f.allowed);
+    if (shiftList.some(s => weak(whoFor(s)) || cleanFor(s).some(x => weak(x.assignee)))) { setMsg('Seçilen kullanıcının grubu bu görevi yapamaz. Yapabilen grupları değiştirin veya başka kişi seçin.'); return; }
     const syncItems = async (tid, clean) => {
       const d = await supabase.from('template_items').delete().eq('template_id', tid);
       if (d.error || !clean.length) return d.error;
@@ -115,7 +131,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
     const name = await ask({ title: 'Hızlı şablon olarak kaydet', label: 'Şablon adı', input: f.title.trim(), confirm: 'Kaydet' }); if (!name) return;
     const rel = f.dmode === 'rel' && Number(f.rel_n) > 0;
     const { error } = await supabase.from('task_presets').insert({ name: name.trim(), title: f.title.trim(), description: f.description || null,
-      category_id: f.category_id || null, shift: f.shift, assignee: f.assignee || null, level: Number(f.level), due_n: rel ? Number(f.rel_n) : null, due_unit: rel ? f.rel_unit : null });
+      category_id: f.category_id || null, shift: f.shift, assignee: f.assignee || null, allowed_groups: f.allowed.length ? f.allowed : null, due_n: rel ? Number(f.rel_n) : null, due_unit: rel ? f.rel_unit : null });
     if (error) setMsg('Şablon kaydedilemedi: ' + errText(error)); else { setMsg(''); toast('Şablon kaydedildi.'); if (onPreset) onPreset(); }
   };
   const del = async () => {
@@ -124,7 +140,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
     if (error) setMsg('Silinemedi: ' + errText(error)); else { toast('Görev silindi.'); onSaved(); }
   };
 
-  const staffOptions = () => c.people.filter(p => p.active && canTake(p, f.level) && !(mgrOnly && p.role === 'receptionist')).map(p => <option key={p.id} value={p.id}>{nameOf(p)}</option>);
+  const staffOptions = () => c.people.filter(p => p.active && canTake(p, f.allowed) && !(mgrOnly && p.role === 'receptionist')).map(p => <option key={p.id} value={p.id}>{nameOf(p)}</option>);
   const modal = !isNew;
   return (
     <form className={modal ? 'form' : 'form card'} onSubmit={save}>
@@ -134,10 +150,10 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
         <Field label="Açıklama" optional><textarea value={f.description} onChange={e => set('description', e.target.value)} /></Field>
         <div className="grid">
           <Field label="Kategori"><select value={f.category_id} onChange={e => set('category_id', e.target.value)}>{c.catList.map(k => <option key={k.id} value={k.id}>{k.name}{k.mgr_only ? ' (yalnızca yönetim)' : ''}</option>)}</select></Field>
-          <Field label="Görev derecesi" hint="1 basit, 5 en zor. Rol gücü bu dereceden düşük olan kişi görevi yapamaz."><select value={f.level} onChange={e => set('level', Number(e.target.value))}>{Object.entries(LEVELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
           {(isNew || isTpl) && <Field label="Tür"><select value={f.kind} onChange={e => set('kind', e.target.value)}>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>}
           {(isNew || isTpl) && <Field label="Tekrar"><select value={f.repeat} onChange={e => set('repeat', e.target.value)}>{Object.entries(REPEATS).filter(([k]) => !(isTpl && k === 'none')).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>}
         </div>
+        <GroupPicker value={f.allowed} onChange={v => set('allowed', v)} />
         <div className="field">
           <span className="label">Görevi hangi gruplar görsün?</span>
           <div className="pills" role="group" aria-label="Görünürlük">
@@ -175,7 +191,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
             ? f.shifts.map(s => <Field key={s} label={f.shifts.length > 1 ? `Sorumlu (${SHIFT_NAME(s)})` : 'Sorumlu'}><select value={f.by[s] || ''} onChange={e => set('by', { ...f.by, [s]: e.target.value })}><option value="">Atanmamış</option>{staffOptions()}</select></Field>)
             : <Field label="Sorumlu"><select value={f.assignee} onChange={e => set('assignee', e.target.value)}><option value="">Atanmamış</option>{staffOptions()}</select></Field>}
         </div>
-        {recurring && f.kind === 'normal' && <ItemsEditor items={items} setItems={setItems} people={c.people} mgrOnly={mgrOnly} shifts={shiftList} level={f.level} />}
+        {recurring && f.kind === 'normal' && <ItemsEditor items={items} setItems={setItems} people={c.people} mgrOnly={mgrOnly} shifts={shiftList} allowed={f.allowed} />}
       </fieldset>
 
       <fieldset>
@@ -280,12 +296,12 @@ export function NotesPanel({ t, c }) {
 export function PresetForm({ initial, c, onSaved, onCancel }) {
   const i = initial || {};
   const [f, setF] = useState({ name: i.name || '', title: i.title || '', description: i.description || '', category_id: i.category_id ?? (c.catList[0]?.id || ''),
-    shift: i.shift || 'A', assignee: i.assignee || '', level: i.level || 1, due_n: i.due_n || '', due_unit: i.due_unit || 'saat' });
+    shift: i.shift || 'A', assignee: i.assignee || '', allowed: i.allowed_groups?.length ? i.allowed_groups : [], due_n: i.due_n || '', due_unit: i.due_unit || 'saat' });
   const [msg, setMsg] = useState(''); const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   const save = async e => {
     e.preventDefault(); setMsg('');
     const row = { name: f.name.trim(), title: f.title.trim(), description: f.description || null, category_id: f.category_id || null, shift: f.shift,
-      assignee: f.assignee || null, level: Number(f.level), due_n: f.due_n ? Number(f.due_n) : null, due_unit: f.due_n ? f.due_unit : null };
+      assignee: f.assignee || null, allowed_groups: f.allowed.length ? f.allowed : null, due_n: f.due_n ? Number(f.due_n) : null, due_unit: f.due_n ? f.due_unit : null };
     const { error } = i.id ? await supabase.from('task_presets').update(row).eq('id', i.id) : await supabase.from('task_presets').insert(row);
     if (error) setMsg('Kaydedilemedi: ' + errText(error)); else onSaved();
   };
@@ -297,11 +313,11 @@ export function PresetForm({ initial, c, onSaved, onCancel }) {
       <div className="grid">
         <Field label="Kategori"><select value={f.category_id} onChange={e => set('category_id', e.target.value)}>{c.catList.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}</select></Field>
         <Field label="Vardiya"><select value={f.shift} onChange={e => set('shift', e.target.value)}>{Object.entries(SHIFT_SHORT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-        <Field label="Varsayılan sorumlu" optional><select value={f.assignee} onChange={e => set('assignee', e.target.value)}><option value="">Atanmamış</option>{c.people.filter(p => p.active && canTake(p, f.level)).map(p => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}</select></Field>
-        <Field label="Görev derecesi"><select value={f.level} onChange={e => setF(x => ({ ...x, level: Number(e.target.value), assignee: canTake(c.people.find(p => p.id === x.assignee), Number(e.target.value)) ? x.assignee : '' }))}>{Object.entries(LEVELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+        <Field label="Varsayılan sorumlu" optional><select value={f.assignee} onChange={e => set('assignee', e.target.value)}><option value="">Atanmamış</option>{c.people.filter(p => p.active && canTake(p, f.allowed)).map(p => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}</select></Field>
         <Field label="Varsayılan süre" optional><input type="number" min="1" value={f.due_n} onChange={e => set('due_n', e.target.value)} /></Field>
         <Field label="Süre birimi"><select value={f.due_unit} onChange={e => set('due_unit', e.target.value)}><option value="saat">saat</option><option value="gün">gün</option></select></Field>
       </div>
+      <GroupPicker value={f.allowed} onChange={v => setF(x => ({ ...x, allowed: v, assignee: canTake(c.people.find(p => p.id === x.assignee), v) ? x.assignee : '' }))} />
       <Msg>{msg}</Msg>
       <div className="actions"><button className="btn">Kaydet</button><button type="button" className="btn ghost" onClick={onCancel}>Vazgeç</button></div>
     </form>

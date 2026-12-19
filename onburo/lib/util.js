@@ -57,18 +57,18 @@ export function dueFor(t, date) {
 
 // Kullanıcı grupları ve rol gücü: görev derecesi (1 basit … 5 en zor) rol gücünü aşan kişiye atanamaz / onun tarafından tamamlanamaz
 export const GROUPS = {
-  admin: { label: 'Yönetici', role: 'admin', power: 5 },
-  manager: { label: 'Manager', role: 'admin', power: 5 },
-  supervisor: { label: 'Süpervizör', role: 'supervisor', power: 5 },
-  shift_leader: { label: 'Shift Leader', role: 'supervisor', power: 5 },
-  receptionist: { label: 'Resepsiyonist', role: 'receptionist', power: 3 },
-  santralist: { label: 'Santralist', role: 'receptionist', power: 2 },
-  rezidans: { label: 'Rezidans', role: 'receptionist', power: 2 },
-  bellboy: { label: 'Bellboy', role: 'receptionist', power: 2 },
-  bellcaptain: { label: 'Bellcaptain', role: 'receptionist', power: 3 },
-  buggy: { label: 'Buggy Driver', role: 'receptionist', power: 2 },
-  trainee: { label: 'Trainee', role: 'receptionist', power: 1 },
-  gr: { label: 'GR', role: 'receptionist', power: 2 }
+  admin: { label: 'Yönetici', role: 'admin' },
+  manager: { label: 'Manager', role: 'admin' },
+  supervisor: { label: 'Süpervizör', role: 'supervisor' },
+  shift_leader: { label: 'Shift Leader', role: 'supervisor' },
+  receptionist: { label: 'Resepsiyonist', role: 'receptionist' },
+  santralist: { label: 'Santralist', role: 'receptionist' },
+  rezidans: { label: 'Rezidans', role: 'receptionist' },
+  bellboy: { label: 'Bellboy', role: 'receptionist' },
+  bellcaptain: { label: 'Bellcaptain', role: 'receptionist' },
+  buggy: { label: 'Buggy Driver', role: 'receptionist' },
+  trainee: { label: 'Trainee', role: 'receptionist' },
+  gr: { label: 'GR', role: 'receptionist' }
 };
 // Görev görünürlüğü için ekipler: görevin `audience` alanı boşsa (null) herkes görür; doluysa yalnızca seçili ekipler.
 // Yönetici, Manager ve Süpervizör her zaman tüm görevleri görür.
@@ -79,6 +79,6 @@ export const TEAMS = {
 };
 export const teamOf = g => Object.keys(TEAMS).find(k => TEAMS[k].groups.includes(g));
 export const seesTask = (p, t) => !t.audience?.length || p?.role === 'admin' || p?.role === 'supervisor' || t.assignee === p?.id || t.audience.includes(teamOf(p?.user_group));
-export const LEVELS = { 1: '1 · Basit', 2: '2 · Kolay', 3: '3 · Orta', 4: '4 · Zor', 5: '5 · En zor' };
-export const powerOf = p => (!p ? 0 : p.role === 'admin' || p.role === 'supervisor' ? 5 : p.power ?? 3);
-export const canTake = (p, level) => powerOf(p) >= (level || 1);
+// Görevi hangi kullanıcı grupları yapabilir (v60): liste boşsa herkes; yönetici ve süpervizör rolleri (Manager, Shift Leader dahil) her zaman yapabilir.
+export const TASK_GROUPS = Object.keys(GROUPS).filter(k => GROUPS[k].role === 'receptionist');
+export const canTake = (p, allowed) => !!p && (p.role === 'admin' || p.role === 'supervisor' || !allowed?.length || allowed.includes(p.user_group));

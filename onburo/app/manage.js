@@ -28,17 +28,17 @@ export function Manage({ c, page = 'manage' }) {
   };
   const resume = async t => {
     setResuming(t.id);
-    // Sorumlu artık uygun değilse (pasif, rol gücü yetersiz, yönetim kategorisi) görev atamasız devam eder
+    // Sorumlu artık uygun değilse (pasif, grubu yapamıyor, yönetim kategorisi) görev atamasız devam eder
     const p = c.people.find(x => x.id === t.assignee);
     const mgrOnly = !!c.catList.find(k => k.id === t.category_id)?.mgr_only;
-    const ok = !!p && p.active && canTake(p, t.level || 1) && !(mgrOnly && p.role === 'receptionist');
+    const ok = !!p && p.active && canTake(p, t.allowed_groups) && !(mgrOnly && p.role === 'receptionist');
     const dropped = !!t.assignee && !ok;
     const { data, error } = await supabase.from('templates').update({ active: true, ...(dropped ? { assignee: null } : {}) }).eq('id', t.id).select('*').single();
     if (error) { setResuming(null); toast('Devam ettirilemedi: ' + errText(error), { error: true }); return; }
     const today = todayStr(); let e2 = null;
     if (occursOn(data, today)) {
       ({ error: e2 } = await supabase.from('tasks').upsert({ title: data.title, description: data.description, category_id: data.category_id, shift: data.shift, assignee: data.assignee,
-        level: data.level || 1, kind: data.kind || 'normal', due_date: today, due_at: dueFor(data, today), template_id: data.id }, { onConflict: 'template_id,due_date', ignoreDuplicates: true }));
+        allowed_groups: data.allowed_groups || null, kind: data.kind || 'normal', due_date: today, due_at: dueFor(data, today), template_id: data.id }, { onConflict: 'template_id,due_date', ignoreDuplicates: true }));
       if (!e2) await supabase.rpc('apply_plan_assignments', { p_from: today, p_to: today });
     }
     setResuming(null); setBumpT(x => x + 1); c.bump();
@@ -51,7 +51,7 @@ export function Manage({ c, page = 'manage' }) {
     if (error) { toast('Silinemedi: ' + errText(error), { error: true }); return; }
     if (use && use.id === p.id) setUse(null); toast('Şablon silindi.'); loadP();
   };
-  const initial = use ? { title: use.title, description: use.description, category_id: use.category_id, shift: use.shift || 'A', assignee: use.assignee, level: use.level,
+  const initial = use ? { title: use.title, description: use.description, category_id: use.category_id, shift: use.shift || 'A', assignee: use.assignee, allowed_groups: use.allowed_groups,
     dmode: use.due_n ? 'rel' : 'exact', rel_n: use.due_n || 2, rel_unit: use.due_unit || 'saat' } : undefined;
   return (<>
     <PageHead page={page} />
