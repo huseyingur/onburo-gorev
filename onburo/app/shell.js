@@ -85,9 +85,27 @@ function useSidebarCollapsed() {
   return [collapsed, toggle];
 }
 
+/* Menü grupları (Günlük, Görevler, Personel yönetimi…) ayrı ayrı açık/kapalı tutulur; açık sayfanın grubu her zaman açık kalır */
+const GROUP_KEY = 'navGroupsClosed';
+function useGroupState(activeGroup) {
+  const [closed, setClosed] = useState(() => new Set());
+  useEffect(() => {
+    try { setClosed(new Set(JSON.parse(localStorage.getItem(GROUP_KEY) || '[]'))); } catch { /* yoksay */ }
+  }, []);
+  const toggle = g => setClosed(prev => {
+    const next = new Set(prev);
+    if (next.has(g)) next.delete(g); else next.add(g);
+    try { localStorage.setItem(GROUP_KEY, JSON.stringify([...next])); } catch { /* yoksay */ }
+    return next;
+  });
+  const isClosed = g => g !== activeGroup && closed.has(g);
+  return [isClosed, toggle];
+}
+
 export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, unCount, annCount, leaveCount, onSignOut, children }) {
   const [menu, setMenu] = useState(false);
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
+  const [isGroupClosed, toggleGroup] = useGroupState(PAGES[page]?.group);
   const shift = useNowShift();
   const now = <div className="shnow" data-shift={shift}><i className="shbadge" aria-hidden="true">{shift}</i>{SHIFT_NAME(shift)}</div>;
   useEffect(() => { setMenu(false); }, [page]);
@@ -104,12 +122,20 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
       {k === 'bilgi' && annCount > 0 && <span className="count is-alert" role="img" aria-label={`${annCount} duyuru onay bekliyor`}>!</span>}
     </a>
   );
-  const sections = [...new Set(keys.map(k => PAGES[k].group))].map(g => (
-    <div key={g} className="navgroup">
-      <div className="navtitle">{g}</div>
-      {keys.filter(k => PAGES[k].group === g).map(k => link(k))}
-    </div>
-  ));
+  const sections = [...new Set(keys.map(k => PAGES[k].group))].map(g => {
+    const shut = isGroupClosed(g);
+    return (
+      <div key={g} className="navgroup">
+        <button type="button" className="navtitle" aria-expanded={!shut} onClick={() => toggleGroup(g)}>
+          <span>{g}</span>
+          <Icon name={shut ? 'right' : 'down'} size={14} />
+        </button>
+        <div className={`navgroup-items${shut ? ' is-shut' : ''}`}>
+          {keys.filter(k => PAGES[k].group === g).map(k => link(k))}
+        </div>
+      </div>
+    );
+  });
   const user = (
     <div className="userbox">
       <a href="#settings" className="userlink" onClick={() => setMenu(false)}><b>{userName}</b><span>{roleName}</span></a>
