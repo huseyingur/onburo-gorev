@@ -157,7 +157,22 @@ input.num{width:90px}
 .count-quiet{font-size:var(--fs-sm);font-weight:500;color:var(--mute);background:var(--surface2);border-radius:999px;padding:0 8px}
 .userbox{margin-top:auto;border-top:1px solid var(--line);padding:var(--s3) var(--s2) 0;display:flex;justify-content:space-between;align-items:center;gap:var(--s2)}
 .topbar,.bottombar{display:none}
-.shell>main{margin-left:var(--side-w);padding:var(--s5) var(--s5) var(--s6);max-width:calc(var(--side-w) + 1080px)}
+.shell>main{margin-left:var(--side-w);padding:var(--s5) var(--s5) var(--s6);max-width:calc(var(--side-w) + 1080px);transition:margin-left .15s ease}
+
+/* Sol menü: açık/kapalı geçişi */
+.sidebar{transition:width .15s ease}
+.sidebar-toggle{display:flex;align-items:center;justify-content:center;gap:var(--s2);min-height:30px;margin:0 var(--s2) var(--s3);border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface2);color:var(--mute);cursor:pointer}
+.sidebar-toggle:hover{color:var(--ink);background:var(--surface)}
+.sidebar.is-collapsed{align-items:center}
+.sidebar.is-collapsed .brand{padding:0 0 var(--s4);justify-content:center}
+.sidebar.is-collapsed .navgroup{width:100%}
+.sidebar.is-collapsed .navtitle{display:none}
+.sidebar.is-collapsed .navlink{justify-content:center;padding:0;gap:0}
+.sidebar.is-collapsed .navlink span{display:none}
+.sidebar.is-collapsed .navlink .count{position:absolute;top:2px;right:2px;margin-left:0;min-width:16px;font-size:10px;line-height:16px}
+.sidebar.is-collapsed .userbox{justify-content:center}
+.sidebar.is-collapsed .userlink{display:none}
+.sidebar.is-collapsed .userbox .btn-label{display:none}
 .centered{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:var(--s4)}
 .narrow{width:100%;max-width:420px}
 .login{width:100%;max-width:360px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:var(--s5);box-shadow:var(--shadow-lg);display:flex;flex-direction:column}
