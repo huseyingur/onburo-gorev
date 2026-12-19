@@ -2,7 +2,7 @@
 
 - **Repo:** https://github.com/huseyingur/onburo-gorev (MIT license; moved from `hgfom2/onburo-gorev`)
 - **Live:** https://onburo-gorev.vercel.app
-- **Last updated:** 2026-12-18, latest migration `v57`. The repo was rescanned on this date (files, migrations, `schema.sql`, tests). Of the review findings (§10) only the ones marked *re-checked 2026-12-18* were compared with the code again; the rest date from `v40` (2026-12-06)
+- **Last updated:** 2026-12-19, latest migration `v59` (v58 / v59: leave requests). The repo was last fully rescanned on 2026-12-18 (files, migrations, `schema.sql`, tests). Of the review findings (§10) only the ones marked *re-checked 2026-12-18* were compared with the code again; the rest date from `v40` (2026-12-06)
 - **Scope:** source code, SQL and config in the repo only. The app was not run and the live Supabase / Vercel settings were not inspected, so anything marked *verify* depends on those.
 - **Database rules:** `onburo/supabase/CLAUDE.md`.
 - **Companion file:** `CLAUDE.md` holds the short working rules for AI assistants. This file is the long-form description.
@@ -70,7 +70,7 @@ onburo-gorev/
     │   ├── plan.js               ← shift plan, Excel import, staff matching, staff list and card
     │   ├── planning.js           ← LeavePage, AutoPage (auto-assign settings), GenPage (shift generator page)
     │   ├── shiftgen.js           ← shift generator dialog (draft grid, publish)
-    │   ├── leave.js              ← off / leave requests
+    │   ├── leave.js              ← off / leave requests; admin entry of approved leave, week / department filters, read-only team view (v58 / v59)
     │   ├── ops.js                ← "Haftalık Operasyon" board (day / week), weather, FX
     │   ├── setup.js              ← Weekly Setup: reservations, duty managers, VIP rules, events
     │   ├── announce.js           ← announcements, read tracking, urgent popup
@@ -105,8 +105,8 @@ onburo-gorev/
     │   ├── bulkusers.js          ← bulk user list parser (pure)
     │   └── image.js              ← browser JPEG compression
     ├── supabase/
-    │   ├── schema.sql            ← v1–v57 merged, plus the unnumbered shift generator / staff card files (not v33–v39, v54)
-    │   ├── migration_v2 … v57.sql ← no v4, v41, v49, v50 file (v49 / v50 exist only in schema.sql); v33–v38 deleted
+    │   ├── schema.sql            ← v1–v59 merged, plus the unnumbered shift generator / staff card files (not v33–v39, v54)
+    │   ├── migration_v2 … v59.sql ← no v4, v41, v49, v50 file (v49 / v50 exist only in schema.sql); v33–v38 deleted
     │   ├── migration_shift_generator.sql, migration_staff_card.sql, migration_staff_hired_on.sql ← unnumbered
     │   ├── rollback_v51.sql
     │   └── CLAUDE.md             ← database rules
@@ -141,7 +141,7 @@ onburo-gorev/
 | Other | `app_presence`, `handover_notes`, `announcements`, `announcement_reads`, `announcement_files`, `audit_log`, `login_attempts` (service role only) |
 | Storage | `kasa-raporlari` (JPEG, 2 MB), `bilgilendirme-ekleri` (JPG / PNG / PDF, 5 MB); both private |
 
-Key functions and triggers: `my_role`, `my_power`, `power_of`, `has_perm`, `cat_visible`, `norm_name`; `guard_task_update`, `guard_task_others`, `guard_item_update`, `guard_group_update`, `guard_announcement`, `guard_leave`; `check_*_assignee`; `copy_template_items`; `sync_task_from_items`; `stamp_task_completion`, `stamp_announcement`, `flag_auto_assign`; `audit_row`; RPCs `generate_group_tasks`, `import_shift_plan`, `apply_plan_assignments`, `import_reservations`, `publish_shift_draft`; channel duty `apply_channel_assignments`, `claim_channel`, `duty_pool`; shift closing `devir_durum`, `devir_onizleme`, `devir_ver`, `devir_al`, `devir_iade`, `devir_notu_kapat`; check-in approval `onaya_gonder`, `onay_karar`, `onay_sira`, `kb_iptal`, `purge_checkin_reports`; `my_team`, `task_mine`.
+Key functions and triggers: `my_role`, `my_user_group`, `my_power`, `power_of`, `has_perm`, `leave_team`, `cat_visible`, `norm_name`; `guard_task_update`, `guard_task_others`, `guard_item_update`, `guard_group_update`, `guard_announcement`, `guard_leave`; `check_*_assignee`; `copy_template_items`; `sync_task_from_items`; `stamp_task_completion`, `stamp_announcement`, `flag_auto_assign`; `audit_row`; RPCs `generate_group_tasks`, `import_shift_plan`, `apply_plan_assignments`, `import_reservations`, `publish_shift_draft`, `add_manual_leave`; channel duty `apply_channel_assignments`, `claim_channel`, `duty_pool`; shift closing `devir_durum`, `devir_onizleme`, `devir_ver`, `devir_al`, `devir_iade`, `devir_notu_kapat`; check-in approval `onaya_gonder`, `onay_karar`, `onay_sira`, `kb_iptal`, `purge_checkin_reports`; `my_team`, `task_mine`.
 
 > Naming trap: in the UI "Görev şablonları" means `task_presets` (quick fill); recurring definitions are `templates` ("Tekrarlayan").
 > Training module: added in v33–v38 and **removed in v39** (tables and functions dropped). Issue #41 (onboarding) will start fresh.
@@ -167,7 +167,8 @@ Module permissions (`role_permissions`, group × module → view / add / edit / 
 | Notes | ✔ | ✔ | on tasks assigned to them |
 | Announcements, groups | ✔ | per `role_permissions` | per `role_permissions` |
 | Shift plan import, auto-assign settings, staff matching | ✔ | ✔ | ✘ |
-| Leave requests: decide | ✔ | ✘ | ✘ (can file and withdraw own) |
+| Leave requests: decide, enter leave for any staff member (v58) | ✔ | ✘ | ✘ (can file and withdraw own; cannot request `R.I` Resmi izin) |
+| Leave requests: see others' (v59, read-only) | all | `supervisor` group: all teams (Shift Leader: own only) | `bellcaptain`: Bell & Buggy team only; others: own only |
 | Audit log | ✔ | ✔ | ✘ |
 | Weekly Setup, Users, Role permissions | ✔ | ✘ | ✘ |
 
@@ -211,7 +212,9 @@ The old `request` page (Misafir Talep ve Takip) is gone; guest requests are crea
 - **Late:** open and `due_at` in the past.
 - **Cancel:** reason ≥ 3 characters (DB constraint).
 - **Completion stamp:** `completed_by` / `completed_at` are written by the database (`stamp_task_completion`).
-- **Leave requests:** file → admin approves / rejects; approval does not change the imported plan.
+- **Leave requests:** file → admin approves / rejects; approval does not change the imported plan. Employees cannot request `R.I` (Resmi izin; v58, also enforced by the insert policy); `R.I` stays in `absence_types` for the Excel plan.
+- **Manual leave (v58):** admin / manager enters approved leave for any staff member (also staff without an app account) through `add_manual_leave()`, e.g. annual leave nobody requested. `leave_requests.staff_id` links the row to `staff`; `user_id` may be null. Approved leave is a fixed absence in the shift generator draft; pending leave is only a warning.
+- **Leave visibility (v59):** `leave_read` lets a user see own rows, admin all, `user_group = 'supervisor'` all (read-only, not Shift Leader) and `bellcaptain` the Bell & Buggy team (`leave_team()`, same default as `teamOf` in `lib/shiftgen.js`: account group, title and department; a per-person team override in the generator settings is not used, so a bell person with a different title is not visible to the bellcaptain). The admin leave card has Tümü / Haftalık (week navigation) and department filters.
 - **Deactivating a user:** `active = false` (RLS then denies everything) and the auth user is banned.
 - **Retention:** audit log 1 year, `login_attempts` 24 h (cron cleans both).
 
@@ -226,7 +229,7 @@ The old `request` page (Misafir Talep ve Takip) is gone; guest requests are crea
 | `CRON_SECRET` | ✔ | Bearer token the cron endpoint checks |
 | `RESEND_API_KEY`, `MAIL_FROM`, `APP_URL` | optional | Morning reminder emails |
 
-**New install:** create a Supabase project → run `supabase/schema.sql` (it now contains everything through v57 and the shift generator / staff card; do not run v33–v39 and do not run old migration files on top) → create the court tables from the live project or skip the court page (no script in the repo; `migration_v54.sql` only replaces `court_can()` and needs them) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
+**New install:** create a Supabase project → run `supabase/schema.sql` (it now contains everything through v59 and the shift generator / staff card; do not run v33–v39 and do not run old migration files on top) → create the court tables from the live project or skip the court page (no script in the repo; `migration_v54.sql` only replaces `court_can()` and needs them) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
 
 **Schedule (`onburo/vercel.json`):** daily 07:00 Europe/Nicosia, `GET /api/cron`, checks `CRON_SECRET`. Generates today's tasks (with catch-up), runs auto-assignment and channel duty distribution, sends reminder emails, deletes old audit / login-attempt / presence rows and expired check-in reports.
 
@@ -275,7 +278,7 @@ Severity is my judgement from the code. Items marked *verify* depend on settings
 - Every realtime change reloads each client's lists. Fine for this team size.
 - Recurrence logic exists in two places: the client inserts today's task when saving a recurring definition and the cron does the same, with `occursOn` / `dueFor` shared from `lib/util.js`.
 - **Few tests**: 49 tests cover Check-in / kayıt, approval rank, usage presence and shift colours. Still none for `occursOn`, `dueFor`, `zonedIso`, `parsePlan`, `parseBeo`, `dayStats` or `lib/shiftgen.js`; `lib/shiftplan.js`, `lib/hotelimport.js`, `lib/hotelstats.js` are pure functions and easy to test in Node. `io.test.mjs` needs `npm install` (it imports `pdfjs-dist`).
-- Docs and SQL drift: `README.md` only covers v2; `schema.sql` was brought to v57 on 2026-12-18 (v29–v32 and v57 are appended in a section at the end, not in version order); migrations are not idempotent and not in `supabase/migrations`; `meal_notes` and `beo_no` columns on `beo_groups` look unused.
+- Docs and SQL drift: `README.md` only covers v2; `schema.sql` was brought to v57 on 2026-12-18 and v58 / v59 were appended on 2026-12-19 (v29–v32 and v57–v59 are appended in a section at the end, not in version order); migrations are not idempotent and not in `supabase/migrations`; `meal_notes` and `beo_no` columns on `beo_groups` look unused.
 - `vercel.json` uses a `schedules` block with `timezone` and `requestMethod` instead of the classic `crons` array (UTC only). *Verify* this is the intended Vercel feature and that the job actually runs at 07:00 Nicosia time.
 
 ## 11. Upcoming features
