@@ -51,6 +51,9 @@ run_sql "migration_v58.sql" "$ROOT/supabase/migration_v58.sql"
 node "$HERE/gen_block_cases.mjs" > "$WORK/blocks.sql"
 run_sql "wiki-blocks.json örnekleri" "$WORK/blocks.sql"
 
+# Test dosyaları depo yollarını (\i supabase/...) onburo/ köküne göre verir
+cd "$ROOT"
+
 # Her test dosyası kendi işleminde çalışır ve geri alınır; dosyalar birbirinin verisini görmez
 for f in "$HERE"/${WIKI_TEST_FILTER:-*}.test.sql; do
   [ -e "$f" ] || continue
