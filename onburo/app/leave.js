@@ -3,7 +3,7 @@
    Onay, Excel'den yüklenen planı değiştirmez. */
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { todayStr, addDays, fmtD } from '../lib/util';
+import { todayStr, addDays, monday, fmtD } from '../lib/util';
 import { Field, Segmented, Msg, Loading, LoadError, Empty, toast, ask, errText, DateInput } from './ui';
 
 const STATUS = { pending: ['Bekliyor', 'is-new'], approved: ['Onaylandı', 'is-ok'], rejected: ['Reddedildi', 'is-late'], cancelled: ['Geri çekildi', ''] };
@@ -24,11 +24,15 @@ export function useLeaves(meId, ver) {
   return { ...s, reload: () => setLocal(v => v + 1) };
 }
 
-export function LeaveTab({ c, leaves, absences }) {
+export function LeaveTab({ c, leaves, absences, staff = [] }) {
   const { list, error, reload } = leaves;
+  // Salt okunur görünüm: supervisor (shift leader değil) tüm ekipleri, bellcaptain bell & buggy ekibini görür (kural veritabanında da aynı)
+  const watch = !c.isAdmin && (c.me.user_group === 'supervisor' || c.me.user_group === 'bellcaptain');
   if (!list) return error ? <LoadError error={error} onRetry={reload} /> : <Loading rows={3} />;
   return (<>
-    {c.isAdmin && <AdminLeaves c={c} list={list} absences={absences} reload={reload} />}
+    {c.isAdmin && <ManualLeave absences={absences} staff={staff} reload={reload} />}
+    {c.isAdmin && <AdminLeaves c={c} list={list} absences={absences} staff={staff} reload={reload} />}
+    {watch && <AdminLeaves c={c} list={list.filter(r => r.user_id !== c.me.id)} absences={absences} staff={staff} reload={reload} readOnly />}
     <NewLeave absences={absences} reload={reload} />
     <MyLeaves list={list.filter(r => r.user_id === c.me.id)} absences={absences} reload={reload} />
   </>);
@@ -55,7 +59,7 @@ function NewLeave({ absences, reload }) {
     <form className="card" onSubmit={submit}>
       <h2>Yeni off / izin talebi</h2>
       <div className="grid">
-        <Field label="Tür"><select value={f.code} onChange={e => setF({ ...f, code: e.target.value })}>{Object.values(absences).filter(a => a.code !== 'CITY').map(a => <option key={a.code} value={a.code}>{a.label}</option>)}</select></Field>
+        <Field label="Tür"><select value={f.code} onChange={e => setF({ ...f, code: e.target.value })}>{Object.values(absences).filter(a => a.code !== 'CITY' && a.code !== 'R.I').map(a => <option key={a.code} value={a.code}>{a.label}</option>)}</select></Field>
         <Field label="Başlangıç" required><DateInput min={todayStr()} value={f.date_from} onChange={e => setF({ ...f, date_from: e.target.value, date_to: f.date_to < e.target.value ? '' : f.date_to })} /></Field>
         <Field label="Bitiş" optional hint="Tek gün için boş bırakın."><DateInput min={f.date_from || todayStr()} value={f.date_to} onChange={e => setF({ ...f, date_to: e.target.value })} /></Field>
         <Field label="Açıklama" optional wide><input value={f.note} maxLength={300} onChange={e => setF({ ...f, note: e.target.value })} /></Field>
@@ -100,31 +104,80 @@ function MyLeaves({ list, absences, reload }) {
   );
 }
 
-function AdminLeaves({ c, list, absences, reload }) {
+/* Yönetici girişi: talep beklemeden doğrudan onaylı izin (ör. yıllık izin). Hesabı olmayan personel için de çalışır. */
+function ManualLeave({ absences, staff, reload }) {
+  const empty = { staff: '', code: 'Y.I', date_from: '', date_to: '', note: '' };
+  const [f, setF] = useState(empty); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const people = staff.filter(s => s.active).sort((a, b) => (a.department || '').localeCompare(b.department || '', 'tr') || a.full_name.localeCompare(b.full_name, 'tr'));
+  const submit = async e => {
+    e.preventDefault(); setMsg('');
+    if (!f.staff) return setMsg('Personel seçin.');
+    setBusy(true);
+    const { error } = await supabase.rpc('add_manual_leave', { p_staff: f.staff, p_code: f.code, p_from: f.date_from, p_to: f.date_to || f.date_from, p_note: f.note.trim() || null });
+    setBusy(false);
+    if (error) { setMsg(errText(error)); return; }
+    setF({ ...empty, code: f.code }); toast('İzin kaydedildi (onaylı).'); reload();
+  };
+  return (
+    <form className="card" onSubmit={submit}>
+      <h2>Personele izin gir</h2>
+      <div className="grid">
+        <Field label="Personel" required><select value={f.staff} onChange={e => setF({ ...f, staff: e.target.value })}><option value="">Seçin…</option>{people.map(s => <option key={s.id} value={s.id}>{s.full_name}{s.department ? ` · ${s.department}` : ''}</option>)}</select></Field>
+        <Field label="Tür"><select value={f.code} onChange={e => setF({ ...f, code: e.target.value })}>{Object.values(absences).filter(a => a.code !== 'CITY').map(a => <option key={a.code} value={a.code}>{a.label}</option>)}</select></Field>
+        <Field label="Başlangıç" required><DateInput value={f.date_from} onChange={e => setF({ ...f, date_from: e.target.value, date_to: f.date_to < e.target.value ? '' : f.date_to })} /></Field>
+        <Field label="Bitiş" optional hint="Tek gün için boş bırakın. En fazla 60 gün."><DateInput min={f.date_from || undefined} value={f.date_to} onChange={e => setF({ ...f, date_to: e.target.value })} /></Field>
+        <Field label="Açıklama" optional wide><input value={f.note} maxLength={300} onChange={e => setF({ ...f, note: e.target.value })} /></Field>
+      </div>
+      <Msg>{msg}</Msg>
+      <div className="actions"><button className="btn" disabled={busy}>{busy ? 'Kaydediliyor…' : 'İzni kaydet'}</button></div>
+      <p className="hint">Kayıt onaylı düşer; otomatik planlama taslağında sabit izin olarak kullanılır.</p>
+    </form>
+  );
+}
+
+function AdminLeaves({ c, list, absences, staff, reload, readOnly }) {
   const [view, setView] = useState('pending');
-  const shown = list.filter(r => r.status === view);
-  const name = id => c.names[id] || 'Bilinmiyor';
+  const [week, setWeek] = useState(null); // null = tümü; aksi halde haftanın pazartesisi
+  const [dept, setDept] = useState('');
+  const byId = Object.fromEntries(staff.map(s => [s.id, s]));
+  const byProfile = Object.fromEntries(staff.filter(s => s.profile_id).map(s => [s.profile_id, s]));
+  const staffOf = r => byId[r.staff_id] || byProfile[r.user_id];
+  const who = r => r.staff_id || r.user_id;
+  const name = r => staffOf(r)?.full_name || c.names[r.user_id] || 'Bilinmiyor';
+  const depts = [...new Set(staff.map(s => s.department).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'));
+  const inScope = r => (!week || (r.date_from <= addDays(week, 6) && r.date_to >= week)) && (!dept || staffOf(r)?.department === dept);
+  const base = list.filter(inScope);
+  const shown = base.filter(r => r.status === view);
   // Aynı günlere denk gelen diğer bekleyen / onaylı talepler
-  const clash = r => list.filter(x => x.id !== r.id && x.user_id !== r.user_id && ['pending', 'approved'].includes(x.status) && x.date_from <= r.date_to && x.date_to >= r.date_from);
+  const clash = r => list.filter(x => x.id !== r.id && who(x) !== who(r) && ['pending', 'approved'].includes(x.status) && x.date_from <= r.date_to && x.date_to >= r.date_from);
   const reject = async r => {
-    const why = await ask({ title: `${name(r.user_id)}: talep reddedilsin mi?`, label: 'Red sebebi', input: '', confirm: 'Reddet', danger: true });
+    const why = await ask({ title: `${name(r)}: talep reddedilsin mi?`, label: 'Red sebebi', input: '', confirm: 'Reddet', danger: true });
     if (why) update(r.id, { status: 'rejected', decision_note: why }, 'Talep reddedildi.', reload);
   };
   return (
     <div className="card">
-      <h2>Gelen talepler</h2>
-      <Segmented label="Durum" value={view} onChange={setView} options={['pending', 'approved', 'rejected'].map(k => [k, `${STATUS[k][0]} (${list.filter(r => r.status === k).length})`])} />
-      {!shown.length ? <Empty title="Bu durumda talep yok" /> : (
+      <h2>{readOnly ? 'Ekibin izin istekleri (salt okunur)' : 'Gelen talepler'}</h2>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <Segmented label="Dönem" value={week ? 'week' : 'all'} onChange={k => setWeek(k === 'all' ? null : monday(todayStr()))} options={[['all', 'Tümü'], ['week', 'Haftalık']]} />
+        {week && (<span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <button type="button" className="btn ghost sm" aria-label="Önceki hafta" onClick={() => setWeek(addDays(week, -7))}>‹</button>
+          <span>{fmtD(week)} – {fmtD(addDays(week, 6))}</span>
+          <button type="button" className="btn ghost sm" aria-label="Sonraki hafta" onClick={() => setWeek(addDays(week, 7))}>›</button>
+        </span>)}
+        <Field label="Departman"><select value={dept} onChange={e => setDept(e.target.value)}><option value="">Tüm departmanlar</option>{depts.map(d => <option key={d} value={d}>{d}</option>)}</select></Field>
+      </div>
+      <Segmented label="Durum" value={view} onChange={setView} options={['pending', 'approved', 'rejected'].map(k => [k, `${STATUS[k][0]} (${base.filter(r => r.status === k).length})`])} />
+      {!shown.length ? <Empty title={week || dept ? 'Bu filtrede talep yok' : 'Bu durumda talep yok'} /> : (
         <ul className="planlist">
           {shown.map(r => { const other = clash(r); return (
-            <Row key={r.id} r={r} name={name(r.user_id)} absences={absences}>
-              {!!other.length && <span className="badge" title={other.map(x => `${name(x.user_id)}: ${range(x)}`).join('\n')}>Aynı günlerde {new Set(other.map(x => x.user_id)).size} kişi daha</span>}
-              {r.status !== 'approved' && <button type="button" className="btn sm" onClick={() => update(r.id, { status: 'approved', decision_note: null }, 'Talep onaylandı.', reload)}>Onayla</button>}
-              {r.status !== 'rejected' && <button type="button" className="btn ghost sm" onClick={() => reject(r)}>Reddet</button>}
+            <Row key={r.id} r={r} name={name(r)} absences={absences}>
+              {!!other.length && <span className="badge" title={other.map(x => `${name(x)}: ${range(x)}`).join('\n')}>Aynı günlerde {new Set(other.map(who)).size} kişi daha</span>}
+              {!readOnly && r.status !== 'approved' && <button type="button" className="btn sm" onClick={() => update(r.id, { status: 'approved', decision_note: null }, 'Talep onaylandı.', reload)}>Onayla</button>}
+              {!readOnly && r.status !== 'rejected' && <button type="button" className="btn ghost sm" onClick={() => reject(r)}>Reddet</button>}
             </Row>); })}
         </ul>
       )}
-      <p className="hint">Onay, yüklenen shift planını değiştirmez; Excel planına ayrıca işleyin.</p>
+      {!readOnly && <p className="hint">Onaylı izinler otomatik planlama taslağında sabit izin olarak kullanılır; yüklenen Excel planını değiştirmez.</p>}
     </div>
   );
 }

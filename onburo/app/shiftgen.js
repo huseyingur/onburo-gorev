@@ -72,7 +72,7 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
       const history = {}, leave = {}, pending = {}, stats = {};
       for (const r of pl) (history[r.staff_id] ||= {})[r.plan_date] = r.absence_code || (r.end_code && r.end_code !== r.start_code ? `${r.start_code}-${r.end_code}` : r.start_code);
       for (const r of lv) {
-        const s = st.find(x => x.profile_id === r.user_id);
+        const s = st.find(x => x.id === r.staff_id || (r.user_id && x.profile_id === r.user_id));
         if (s) for (const day of days.filter(x => x >= r.date_from && x <= r.date_to)) ((r.status === 'approved' ? leave : pending)[s.id] ||= {})[day] = r.code;
       }
       if (res.length) for (const day of days) {
