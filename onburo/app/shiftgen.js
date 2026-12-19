@@ -2,11 +2,12 @@
 import { Fragment, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { addDays, fmtD, monday, todayStr } from '../lib/util';
-import { DEFAULTS, TEAMS, teamOf, generate, check, parseCode } from '../lib/shiftgen';
+import { DEFAULTS, TEAMS, teamOf, generate, check, parseCode, gridFromPlan } from '../lib/shiftgen';
 import { dayStats } from '../lib/hotelstats';
 import { compareStaff, isFom } from '../lib/staffsort';
 import { fetchAll } from './data';
 import { Loading, Modal, toast, ask, errText } from './ui';
+import { autoText } from './assign';
 
 const CODES = ['', 'A', 'B', 'C', 'D', 'E', 'F', 'M', 'D-B', 'B-M', 'OFF', 'Y.I', 'A.I', 'U.I', 'R.I', 'CITY'];
 const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
@@ -39,8 +40,10 @@ function StatRows({ days, stats, style }) {
 }
 
 export function ShiftGen({ ws: shown, onClose, onPublished }) {
-  const next = addDays(monday(todayStr()), 7);
-  const [ws, setWs] = useState(shown > monday(todayStr()) ? shown : next);
+  const thisWeek = monday(todayStr());
+  const next = addDays(thisWeek, 7);
+  const [ws, setWs] = useState(shown >= thisWeek ? shown : next);
+  const live = ws === thisWeek; // bu hafta: yayınlanmış plan düzenlenir (taslak değil)
   const [dirty, setDirty] = useState(false);
   const [preview, setPreview] = useState(null);
   const [ed, setEd] = useState(null); // elle kod girilen hücre: { key, text }
@@ -61,14 +64,15 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
         supabase.from('shift_gen_settings').select('config').eq('id', 1).maybeSingle(),
         supabase.from('shift_drafts').select('grid').eq('week_start', ws).maybeSingle(),
         supabase.from('hotel_vip_rules').select('*'),
-        supabase.from('hotel_events').select('*').gte('event_date', ws).lte('event_date', days[6])
+        supabase.from('hotel_events').select('*').gte('event_date', ws).lte('event_date', days[6]),
+        supabase.from('staff_plan').select('*').gte('plan_date', ws).lte('plan_date', days[6]).limit(1000) // yayınlanmış plan
       ]);
       const error = q.find(x => x.error)?.error;
       if (error) { toast(errText(error)); onClose(); return; }
       let res = [];
       try { res = await fetchAll(() => supabase.from('hotel_reservations').select('id,arrival,departure,rooms').eq('week_start', ws)); }
       catch (e) { toast(errText(e)); }
-      const [st, pl, lv, se, dr] = q.map(x => x.data);
+      const [st, pl, lv, se, dr, , , wk] = q.map(x => x.data);
       const history = {}, leave = {}, pending = {}, stats = {};
       for (const r of pl) (history[r.staff_id] ||= {})[r.plan_date] = r.absence_code || (r.end_code && r.end_code !== r.start_code ? `${r.start_code}-${r.end_code}` : r.start_code);
       for (const r of lv) {
@@ -81,8 +85,10 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
       }
       if (!live) return;
       setCfg({ ...DEFAULTS, ...se?.config, min: { ...DEFAULTS.min, ...se?.config?.min } });
-      setGrid(dr?.grid || null);
-      setD({ staff: st, history, leave, pending, stats });
+      // Bu hafta yayınlanmış plan esas alınır (eski bir taslak Excel yüklemesini ezmesin); sonraki haftalarda önce taslak
+      const published = wk?.length ? Object.assign(gridFromPlan(wk), Object.fromEntries(st.filter(s => !wk.some(r => r.staff_id === s.id)).map(s => [s.id, {}]))) : null;
+      setGrid((ws === thisWeek ? published || dr?.grid : dr?.grid || published) || null);
+      setD({ staff: st, history, leave, pending, stats, hasPlan: !!wk?.length });
     })();
     return () => { live = false; };
   }, [ws]);
@@ -94,14 +100,15 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
   const sel = (value, onChange, opts, style) => <select style={style} value={value || ''} onChange={e => onChange(e.target.value)}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>;
 
   async function save(publish) {
-    if (publish && !await ask({ title: 'Planı yayınla', body: `${fmtD(ws)} – ${fmtD(days[6])} haftasının mevcut planı bu taslakla değiştirilecek.`, confirm: 'Yayınla', cancel: 'Vazgeç' })) return;
+    if (publish && !await ask({ title: 'Planı yayınla ve görevleri yeniden ata', body: `${fmtD(ws)} – ${fmtD(days[6])} haftasının mevcut planı bu plan ile değiştirilecek. Görev atama sistemi açıksa görevler yeni plana göre yeniden atanır; elle atanan görevlere ve biten vardiyalara dokunulmaz.`, confirm: 'Yayınla ve yeniden ata', cancel: 'Vazgeç' })) return;
     setBusy(true);
+    let res = null;
     let { error } = await supabase.from('shift_gen_settings').upsert({ id: 1, config: cfg });
     if (!error && grid) ({ error } = await supabase.from('shift_drafts').upsert({ week_start: ws, grid }));
-    if (!error && publish) ({ error } = await supabase.rpc('publish_shift_draft', { ws }));
+    if (!error && publish) ({ data: res, error } = await supabase.rpc('publish_shift_draft', { ws }));
     setBusy(false);
     if (error) return toast(errText(error));
-    toast(publish ? 'Plan yayınlandı' : 'Kaydedildi');
+    toast(publish ? `Plan yayınlandı. ${autoText({ data: res })}`.trim() : 'Kaydedildi');
     setDirty(false);
     if (publish) onPublished(ws);
   }
@@ -112,11 +119,13 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
   return (<div className="card">
     <h2>Vardiya planı</h2>
     <p>
-      <button type="button" className="btn ghost sm" aria-label="Önceki hafta" onClick={() => go(addDays(ws, -7))}>‹</button>{' '}
+      <button type="button" className="btn ghost sm" aria-label="Önceki hafta" disabled={ws <= thisWeek} onClick={() => go(addDays(ws, -7))}>‹</button>{' '}
       <b>{fmtD(ws)} – {fmtD(days[6])}</b>{' '}
       <button type="button" className="btn ghost sm" aria-label="Sonraki hafta" onClick={() => go(addDays(ws, 7))}>›</button>{' '}
+      {ws !== thisWeek && <button type="button" className="btn ghost sm" onClick={() => go(thisWeek)}>Bu hafta</button>}{' '}
       {ws !== next && <button type="button" className="btn ghost sm" onClick={() => go(next)}>Gelecek hafta</button>}
     </p>
+    {live && <p className="meta">Bu hafta yayınlanmış plan düzenlenir. Hücreyi değiştirip "Yayınla ve görevleri yeniden ata" deyin: görevler yeni plana göre yeniden atanır, biten vardiyalara ve elle atanan görevlere dokunulmaz.</p>}
     {!Object.keys(d.stats).length && <p>Bu hafta için Weekly Setup verisi yok, yoğunluk hesaba katılmayacak.</p>}
     <details>
       <summary>Ayarlar</summary>
@@ -131,9 +140,9 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
           <td>{sel(p.block, v => person(s.id, 'block', v), BLOCKS)}</td></tr>); })}</tbody></table></div>
     </details>
     <p>
-      <button type="button" className="btn" disabled={busy} onClick={() => setPreview(generate({ ws, cfg, ...d }))}>Taslak oluştur</button>{' '}
-      <button type="button" className="btn ghost" disabled={busy} onClick={() => save(false)}>Kaydet</button>{' '}
-      <button type="button" className="btn" disabled={busy || !grid} onClick={() => save(true)}>Yayınla</button>{' '}
+      {(!live || !d.hasPlan) && <button type="button" className="btn" disabled={busy} onClick={() => setPreview(generate({ ws, cfg, ...d }))}>Taslak oluştur</button>}{' '}
+      {!live && <button type="button" className="btn ghost" disabled={busy} onClick={() => save(false)}>Kaydet</button>}{' '}
+      <button type="button" className="btn" disabled={busy || !grid} onClick={() => save(true)}>Yayınla ve görevleri yeniden ata</button>{' '}
       <button type="button" className="btn ghost" onClick={async () => { if (await discard('Kapatırsanız elle yaptığınız değişiklikler silinir.')) onClose(); }}>Kapat</button>
     </p>
     {warnings.length > 0 && <details open><summary>{warnings.length} uyarı</summary><ul>{warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></details>}
