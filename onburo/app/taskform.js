@@ -44,22 +44,31 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
     after_n: i.due_after_min ? (i.due_after_min % 60 === 0 ? i.due_after_min / 60 : i.due_after_min) : 1, after_unit: i.due_after_min && i.due_after_min % 60 !== 0 ? 'dakika' : 'saat',
     kind: i.kind || 'normal', allowed: i.allowed_groups?.length ? i.allowed_groups : [], // boş = herkes yapabilir
     audience: i.audience?.length ? i.audience : [], // boş = hepsi (tüm gruplar görür)
-    shifts: [startShift], by: {} // yeni tekrarlayan görev: seçili vardiyalar ve her vardiyanın sorumlusu
+    shifts: i.series?.length ? i.series.map(t => t.shift) : [startShift], // tekrarlayan görev: seçili vardiyalar ve her vardiyanın sorumlusu
+    by: i.series?.length ? Object.fromEntries(i.series.map(t => [t.shift, t.assignee || ''])) : isTpl ? { [startShift]: i.assignee || '' } : {}
   });
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false); const saving = useRef(false); // çift tıklamada iki görev oluşmasın
   const [items, setItems] = useState([]); // şablonun alt maddeleri: { label, by: { vardiya: kişiId } }
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   const recurring = isTpl || (isNew && f.repeat !== 'none');
-  const multi = isNew && recurring; // birden çok vardiya seçilebilir; her vardiya için ayrı şablon oluşur
+  const multi = recurring; // birden çok vardiya seçilebilir; her vardiya için ayrı şablon saklanır, düzenleme hepsini birlikte günceller
   const shiftList = multi ? f.shifts : [f.shift];
   const mgrOnly = !!c.catList.find(k => String(k.id) === String(f.category_id))?.mgr_only;
   const isRec = id => c.people.find(p => p.id === id)?.role === 'receptionist';
   useEffect(() => {
     if (!isTpl) return;
-    supabase.from('template_items').select('label,assignee,sort').eq('template_id', i.id).order('sort')
-      .then(({ data }) => setItems((data || []).map(x => ({ label: x.label, by: { [i.shift]: x.assignee || '' } }))));
-  }, [isTpl, i.id, i.shift]);
+    const S = i.series?.length ? i.series : [i];
+    supabase.from('template_items').select('template_id,label,assignee,sort').in('template_id', S.map(t => t.id)).order('sort')
+      .then(({ data }) => {
+        const shiftOf = Object.fromEntries(S.map(t => [t.id, t.shift])); const byLabel = new Map();
+        for (const x of data || []) { // aynı maddeler vardiyalar arasında birleştirilir; her vardiyanın kişisi ayrı tutulur
+          const it = byLabel.get(x.label) || { label: x.label, by: {} };
+          it.by[shiftOf[x.template_id]] = x.assignee || ''; byLabel.set(x.label, it);
+        }
+        setItems([...byLabel.values()]);
+      });
+  }, [isTpl, i.id, i.series]);
   const toggleShift = s => setF(x => {
     const on = x.shifts.includes(s);
     return { ...x, shifts: Object.keys(SHIFTS).filter(k => (k === s ? !on : x.shifts.includes(k))) };
@@ -103,23 +112,25 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
       return (await supabase.from('template_items').insert(clean.map(x => ({ ...x, template_id: tid })))).error;
     };
     let error;
-    if (isTpl) {
-      ({ error } = await supabase.from('templates').update({ ...base, recurrence: f.repeat, weekdays: wd, ...dueCols }).eq('id', i.id));
-      if (!error) error = await syncItems(i.id, cleanFor(f.shift));
-    } else if (recurring) {
+    if (recurring) {
       const done = []; const today = todayStr();
-      for (const s of f.shifts) { // her vardiya için ayrı tekrarlayan görev
-        const row = mk(s, whoFor(s));
-        const { data, error: e1 } = await supabase.from('templates').insert({ ...row, recurrence: f.repeat, weekdays: wd, ...dueCols }).select().single();
+      const old = isTpl ? (i.series?.length ? i.series : [i]) : [];
+      for (const s of f.shifts) { // her vardiya için ayrı tekrarlayan görev; düzenlemede mevcut olanlar güncellenir, yeni işaretlenen vardiya eklenir
+        const row = mk(s, whoFor(s)); const ex = old.find(t => t.shift === s);
+        const cols = { ...row, recurrence: f.repeat, weekdays: wd, ...dueCols };
+        const { data, error: e1 } = ex ? await supabase.from('templates').update(cols).eq('id', ex.id).select().single() : await supabase.from('templates').insert(cols).select().single();
         error = e1;
         if (!error) error = await syncItems(data.id, cleanFor(s)); // önce maddeler: bugünün görevi eklenince tetikleyici bunları kopyalar
-        if (!error && occursOn(data, today)) error = (await supabase.from('tasks').insert({ ...row, due_date: today, due_at: dueFor(data, today), template_id: data.id })).error;
+        if (!error && !ex && occursOn(data, today)) error = (await supabase.from('tasks').insert({ ...row, due_date: today, due_at: dueFor(data, today), template_id: data.id })).error;
         if (error) {
-          if (done.length) { setMsg(`${done.join(', ')} vardiyası eklendi, ${s} eklenemedi: ${error.message}. Aynı vardiyayı tekrar eklememek için "Tekrarlayan" listesini kontrol edin.`); c.bump(); return; }
+          if (done.length) { setMsg(`${done.join(', ')} vardiyası kaydedildi, ${s} kaydedilemedi: ${error.message}. Aynı vardiyayı tekrar eklememek için "Tekrarlayan" listesini kontrol edin.`); c.bump(); return; }
           break;
         }
         done.push(s);
       }
+      // İşareti kaldırılan vardiyalar durdurulur (silinmez; "Durdurulanlar" listesinden devam ettirilebilir)
+      const gone = old.filter(t => !f.shifts.includes(t.shift));
+      if (!error && gone.length) error = (await supabase.from('templates').update({ active: false }).in('id', gone.map(t => t.id))).error;
       // Otomatik atama açıksa bugünkü yeni görev de plana göre dağıtılır (kapalıysa ya da yetki yoksa sessizce atlanır)
       if (!error && done.length) await supabase.rpc('apply_plan_assignments', { p_from: today, p_to: today });
     } else {
@@ -198,6 +209,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
             ))}
           </div>
           {shiftList.includes('C') && <div className="hint">{NIGHT_HINT}</div>}
+          {isTpl && (i.series?.length || 0) > 0 && <div className="hint">Değişiklikler işaretli tüm vardiyalara uygulanır. İşareti kaldırdığınız vardiya durdurulur, yeni işaretlediğiniz eklenir.</div>}
         </div>
         <div className="grid">
           {multi

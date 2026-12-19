@@ -29,3 +29,18 @@ test('seçicide gruplar ve roller', () => {
   assert.deepEqual(visibleRoleGroups([]).map(g => g.key), ['yonetim', 'resepsiyon', 'bell', 'rezidans']);
 });
 test('kullanıcı yoksa yapamaz', () => { assert.ok(!canTake(null, null)); });
+
+import { groupTemplates } from '../lib/util.js';
+const tpl = (id, shift, extra = {}) => ({ id, shift, title: 'Kasa kontrol', description: null, category_id: 1, recurrence: 'daily', weekdays: [1, 2, 3, 4, 5, 6, 7], kind: 'normal', due_time: null, due_after_min: null, allowed_groups: null, audience: null, ...extra });
+test('aynı ayarlı vardiya şablonları tek görev olarak toplanır', () => {
+  const g = groupTemplates([tpl('a', 'B'), tpl('b', 'A', { assignee: 'x' }), tpl('c', 'C')]);
+  assert.equal(g.length, 1);
+  assert.deepEqual(g[0].series.map(t => t.shift), ['A', 'B', 'C']);
+});
+test('ayarı farklı olan şablon ayrı görev kalır', () => {
+  assert.equal(groupTemplates([tpl('a', 'A'), tpl('b', 'B', { title: 'Başka' }), tpl('c', 'C', { weekdays: [1] })]).length, 3);
+});
+test('gün ve grup sırası fark yaratmaz; aynı vardiya iki kez aynı grupta olmaz', () => {
+  assert.equal(groupTemplates([tpl('a', 'A', { weekdays: [2, 1] }), tpl('b', 'B', { weekdays: [1, 2] })]).length, 1);
+  assert.equal(groupTemplates([tpl('a', 'A'), tpl('b', 'A')]).length, 2);
+});

@@ -89,6 +89,20 @@ export const ROLE_GROUPS = [
   { key: 'rezidans', label: 'Rezidans', team: 'rezidans', roles: ['rezidans'] }
 ];
 export const TASK_GROUPS = ROLE_GROUPS.flatMap(g => g.roles);
+// Tekrarlayan görevler vardiya başına bir şablon olarak saklanır; vardiya dışında tüm ayarları aynı olanlar tek görev sayılır
+const sorted = a => [...(a || [])].sort();
+export const templateKey = t => JSON.stringify([t.title, t.description || '', t.category_id, t.recurrence, sorted(t.weekdays), t.kind || 'normal',
+  (t.due_time || '').slice(0, 5), t.due_after_min || 0, sorted(t.allowed_groups), sorted(t.audience)]);
+export function groupTemplates(list) {
+  const byKey = new Map();
+  for (const t of list) {
+    const k = templateKey(t); const gs = byKey.get(k) || [];
+    let g = gs.find(x => !x.series.some(s => s.shift === t.shift)); // aynı vardiya iki kez aynı grupta olmaz
+    if (!g) { g = { series: [] }; gs.push(g); }
+    g.series.push(t); byKey.set(k, gs);
+  }
+  return [...byKey.values()].flat().map(g => { g.series.sort((a, b) => a.shift.localeCompare(b.shift)); return { series: g.series, t: g.series[0] }; });
+}
 export const NO_TASK_GROUPS = ['trainee', 'gr', 'kort']; // bu gruplara hiç görev atanmaz, görev tamamlayamazlar
 export const visibleRoleGroups = audience => ROLE_GROUPS.filter(g => !g.team || !audience?.length || audience.includes(g.team));
 // Liste boşsa NO_TASK_GROUPS dışındaki herkes; doluysa yalnızca listedeki gruplar (yönetim rolleri dahil, istisna yok)
