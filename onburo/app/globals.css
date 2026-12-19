@@ -576,3 +576,6 @@ select option{background:var(--surface);color:var(--ink)}
   body.printing .print-target{position:absolute;left:0;top:0;width:100%;border:0;box-shadow:none}
   body.printing .print-target .btn,body.printing .print-target .linkbtn{display:none}
 }
+
+.rolegroup{display:flex;align-items:center;gap:var(--s2) var(--s3);flex-wrap:wrap;margin-top:var(--s2)}
+.rolegroup>.btn{min-width:96px;justify-content:flex-start}

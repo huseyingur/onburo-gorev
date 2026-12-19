@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useRef } from 'react';
 import { supabase } from '../lib/supabase';
-import { todayStr, addDays, SHIFT_END, NIGHT_END, shiftDateOf, timeOf, fmtDT, toLocalInput, occursOn, dueFor, zonedIso, TASK_GROUPS, canTake, TEAMS, GROUPS, SHIFT_START } from '../lib/util';
+import { todayStr, addDays, SHIFT_END, NIGHT_END, shiftDateOf, timeOf, fmtDT, toLocalInput, occursOn, dueFor, zonedIso, visibleRoleGroups, canTake, TEAMS, GROUPS, SHIFT_START } from '../lib/util';
 import { nowShift } from './handover';
 import { ItemsEditor } from './checklist';
 import { Field, Msg, toast, ask, errText, useModalClean, DateInput, TimeInput } from './ui';
@@ -9,17 +9,24 @@ import { SHIFTS, SHIFT_NAME, SHIFT_SHORT, NIGHT_HINT, autoDue, nameOf, DAYS, REP
 import { useLoad, Loaded } from './data';
 
 /* Görevi hangi kullanıcı grupları yapabilir: hiçbiri işaretli değilse herkes (v60). Görünürlük (ekip) seçiminden ayrıdır. */
-export function GroupPicker({ value, onChange }) {
+export function GroupPicker({ value, onChange, audience }) {
+  const toggle = k => onChange(value.includes(k) ? value.filter(x => x !== k) : [...value, k]);
+  const toggleGroup = g => onChange(g.roles.every(r => value.includes(r)) ? value.filter(x => !g.roles.includes(x)) : [...new Set([...value, ...g.roles])]);
   return (
     <div className="field">
-      <span className="label">Bu işi hangi gruplar yapabilir?</span>
-      <div className="pills" role="group" aria-label="Yapabilecek gruplar">
+      <span className="label">Bu işi kimler yapabilir?</span>
+      <div className="pills" role="group" aria-label="Yapabilecekler">
         <label className="pill"><input type="checkbox" checked={!value.length} onChange={() => onChange([])} />Hepsi</label>
-        {TASK_GROUPS.map(k => (
-          <label key={k} className="pill"><input type="checkbox" checked={value.includes(k)} onChange={() => onChange(value.includes(k) ? value.filter(x => x !== k) : [...value, k])} />{GROUPS[k].label}</label>
-        ))}
       </div>
-      <div className="hint">Hiçbiri işaretli değilse herkes yapabilir. Yönetici ve süpervizörler her zaman yapabilir.</div>
+      {visibleRoleGroups(audience).map(g => (
+        <div key={g.key} className="rolegroup" role="group" aria-label={g.label}>
+          <button type="button" className="btn ghost sm" onClick={() => toggleGroup(g)} title="Gruptaki tüm rolleri seç / bırak">{g.label}</button>
+          <div className="pills">{g.roles.map(k => (
+            <label key={k} className="pill"><input type="checkbox" checked={value.includes(k)} onChange={() => toggle(k)} />{GROUPS[k].label}</label>
+          ))}</div>
+        </div>
+      ))}
+      <div className="hint">Hiçbiri işaretli değilse herkes yapabilir. Trainee, GR ve Kort gruplarına hiçbir görev atanmaz.</div>
     </div>
   );
 }
@@ -140,6 +147,12 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
     if (error) setMsg('Silinemedi: ' + errText(error)); else { toast('Görev silindi.'); onSaved(); }
   };
 
+  // Ekip seçimi daralınca görünmeyen gruplardaki roller seçimden düşer; atanan kişi artık yapamıyorsa atama kalkar
+  const setAudience = aud => setF(x => {
+    const vis = visibleRoleGroups(aud).flatMap(g => g.roles);
+    const allowed = x.allowed.filter(r => vis.includes(r));
+    return { ...x, audience: aud, allowed, assignee: canTake(c.people.find(p => p.id === x.assignee), allowed) ? x.assignee : '' };
+  });
   const staffOptions = () => c.people.filter(p => p.active && canTake(p, f.allowed) && !(mgrOnly && p.role === 'receptionist')).map(p => <option key={p.id} value={p.id}>{nameOf(p)}</option>);
   const modal = !isNew;
   return (
@@ -153,19 +166,19 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
           {(isNew || isTpl) && <Field label="Tür"><select value={f.kind} onChange={e => set('kind', e.target.value)}>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>}
           {(isNew || isTpl) && <Field label="Tekrar"><select value={f.repeat} onChange={e => set('repeat', e.target.value)}>{Object.entries(REPEATS).filter(([k]) => !(isTpl && k === 'none')).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>}
         </div>
-        <GroupPicker value={f.allowed} onChange={v => set('allowed', v)} />
         <div className="field">
           <span className="label">Görevi hangi gruplar görsün?</span>
           <div className="pills" role="group" aria-label="Görünürlük">
-            <label className="pill"><input type="checkbox" checked={!f.audience.length} onChange={() => set('audience', [])} />Hepsi</label>
+            <label className="pill"><input type="checkbox" checked={!f.audience.length} onChange={() => setAudience([])} />Hepsi</label>
             {Object.entries(TEAMS).map(([k, t]) => (
               <label key={k} className="pill" title={t.groups.map(g => GROUPS[g].label).join(', ')}>
-                <input type="checkbox" checked={f.audience.includes(k)} onChange={() => set('audience', f.audience.includes(k) ? f.audience.filter(x => x !== k) : [...f.audience, k])} />{t.label}
+                <input type="checkbox" checked={f.audience.includes(k)} onChange={() => setAudience(f.audience.includes(k) ? f.audience.filter(x => x !== k) : [...f.audience, k])} />{t.label}
               </label>
             ))}
           </div>
           <span className="hint">Yönetici, Manager ve Süpervizör tüm görevleri görür. Göreve atanan kişi, grubu seçili olmasa da görevi görür.</span>
         </div>
+        <GroupPicker value={f.allowed} audience={f.audience} onChange={v => set('allowed', v)} />
         {f.repeat === 'weekly' && <div className="field"><span className="label">Günler</span><div className="pills" role="group" aria-label="Günler">{DAYS.map((d, n) => <label key={d} className="pill"><input type="checkbox" checked={f.weekdays.includes(n + 1)} onChange={e => set('weekdays', e.target.checked ? [...f.weekdays, n + 1] : f.weekdays.filter(x => x !== n + 1))} />{d}</label>)}</div></div>}
         {f.kind === 'cash_handover' && <div className="notice">Kasa devri tamamlanırken kasayı devreden, kasayı alan ve kasa raporu fotoğrafı zorunludur.</div>}
       </fieldset>

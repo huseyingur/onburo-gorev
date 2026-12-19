@@ -81,5 +81,15 @@ export const TEAMS = {
 export const teamOf = g => Object.keys(TEAMS).find(k => TEAMS[k].groups.includes(g));
 export const seesTask = (p, t) => !t.audience?.length || p?.role === 'admin' || p?.role === 'supervisor' || t.assignee === p?.id || t.audience.includes(teamOf(p?.user_group));
 // Görevi hangi kullanıcı grupları yapabilir (v60): liste boşsa herkes; yönetici ve süpervizör rolleri (Manager, Shift Leader dahil) her zaman yapabilir.
-export const TASK_GROUPS = Object.keys(GROUPS).filter(k => GROUPS[k].role === 'receptionist' && k !== 'kort'); // Kort grubu görev yapmaz
-export const canTake = (p, allowed) => !!p && p.user_group !== 'kort' && (p.role === 'admin' || p.role === 'supervisor' || !allowed?.length || allowed.includes(p.user_group));
+// Görev seçicideki gruplar ve altındaki roller. team: "Görevi hangi gruplar görsün?" seçimindeki ekip (Yönetim her zaman görünür)
+export const ROLE_GROUPS = [
+  { key: 'yonetim', label: 'Yönetim', team: null, roles: ['admin', 'manager', 'supervisor'] },
+  { key: 'resepsiyon', label: 'Resepsiyon', team: 'resepsiyon', roles: ['shift_leader', 'receptionist', 'santralist'] },
+  { key: 'bell', label: 'Bellteam', team: 'bellboy_buggy', roles: ['bellcaptain', 'bellboy', 'buggy'] },
+  { key: 'rezidans', label: 'Rezidans', team: 'rezidans', roles: ['rezidans'] }
+];
+export const TASK_GROUPS = ROLE_GROUPS.flatMap(g => g.roles);
+export const NO_TASK_GROUPS = ['trainee', 'gr', 'kort']; // bu gruplara hiç görev atanmaz, görev tamamlayamazlar
+export const visibleRoleGroups = audience => ROLE_GROUPS.filter(g => !g.team || !audience?.length || audience.includes(g.team));
+// Liste boşsa NO_TASK_GROUPS dışındaki herkes; doluysa yalnızca listedeki gruplar (yönetim rolleri dahil, istisna yok)
+export const canTake = (p, allowed) => !!p && !NO_TASK_GROUPS.includes(p.user_group) && (!allowed?.length || allowed.includes(p.user_group));
