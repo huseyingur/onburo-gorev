@@ -46,7 +46,8 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `app/checkin.js` · `kayit.js` | Check-in Kontrol page (`CheckinPage`): voucher PDF ↔ PMS Excel control and registration-form (kayıt belgesi) shift control; module `checkin` in `perms.js` |
 | `lib/checkin/`, `lib/kayit/` | Check-in Kontrol pure engine: name / voucher parsing, comparison, PMS Excel reader, PDF report model (testable in Node); `lib/pdf.js` (jsPDF, fonts in `public/fonts`), `lib/onay.js` + `app/onaybar.js` (manager approval) |
 | `app/planning.js` | `LeavePage`, `AutoPage` (auto-assign settings), `GenPage` (shift generator page) |
-| `app/shiftgen.js`, `lib/shiftgen.js` | shift generator dialog (draft grid, publish via `publish_shift_draft`) and its pure rules |
+| `app/shiftgen.js`, `lib/shiftgen.js` | Vardiya planı (shift generator): draft grid, publish via `publish_shift_draft` (returns the assignment result); the current week opens from the published plan (`gridFromPlan`) and is edited in place; pure rules |
+| `app/assign.js` | Görev atama sistemi helpers shared by `plan.js` / `shiftgen.js`: `reassign(from?, to?)` (calls `apply_plan_assignments`) and `autoText` (result sentence) |
 | `lib/staffcard.js`, `lib/staffsort.js` | staff card (seniority, age) and staff ordering; the staff list lives in `plan.js` |
 | `app/checkin-map.js` · `pdfsave.js` | room-type map editor for Check-in Kontrol · PDF download |
 | `app/groups.js` · `plan.js` · `leave.js` · `ops.js` · `setup.js` · `announce.js` · `handover.js` · `audit.js` · `usage.js` · `settings.js` · `perms.js` · `roles.js` · `notify.js` | one screen or feature each |
@@ -54,7 +55,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `TASK_GROUPS`, `canTake` |
 | `lib/presence.js`, `shiftplan.js`, `hotelimport.js`, `hotelstats.js`, `beo.js` | pure parsers / calculators (testable in Node) |
 | `lib/prefs.js`, `supabase.js`, `nostore.js`, `image.js` | prefs, client, server fetch, JPEG compression |
-| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v60; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
+| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v65; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
 
 ## Code conventions
 
@@ -73,7 +74,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v61**. `schema.sql` holds everything through v60 (it was brought up to date on 2026-12-18); keep it that way.
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v66**. `schema.sql` holds everything through v65; keep it that way.
 
 ## Domain gotchas
 
@@ -86,6 +87,8 @@ Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migratio
 - `handover_notes.department` (v45) is enforced by RLS via `my_team()`; keep it in step with `TEAMS` in `lib/util.js`.
 - Court page access is `KORT_GROUPS` in `shell.js`. Its `court_*` tables, `court_can()` and `court_admin()` have **no SQL in the repo** except `migration_v54.sql` (`court_can()` only; not in `schema.sql`).
 - `auto_assigned` is written only by `apply_plan_assignments()`; a manual assignment clears it. Do not set it from the client.
+- Assignment rules (v65): `apply_plan_assignments` gives a task only to someone whose real plan start is before the task's `due_at` (a D person starting 12:00 never gets a task due 09:00; nobody eligible = stays unassigned, shown in Atanmamış) and skips people with approved `leave_requests` for that day (matched like leave above; no `staff_plan` row is written). Tasks without `due_at` have no start rule.
+- Contact tasks (v65): `close_contact_tasks()` sets open `normal` tasks of the İletişim category (matched by name, as in v56) to `done` once their shift has ended (A 16:00, B 24:00, C 08:00 next day, Europe/Nicosia); `completed_by` stays empty. Run hourly by pg_cron (`iletisim-kapat`), with `/api/cron` as backup.
 - `completed_by`, `completed_at` are stamped by the database; do not trust client values.
 - `profiles.email` and `notify_email` are not readable by the browser; use `/api/users` (admin) or `/api/me`.
 - Server routes must use `noStoreFetch` for Supabase clients (Next caches fetch otherwise).
