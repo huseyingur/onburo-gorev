@@ -28,6 +28,7 @@ const COLS = {
   adults: ['Yetişkin', 'Yetiskin', 'Adult', 'Adults'],
   chd1: ['Çck1', 'Cck1', 'Çocuk1'], chd2: ['Çck2', 'Cck2', 'Çocuk2'], infants: ['Bebek', 'Infant'],
   price: ['Fiyat', 'Price'], currency: ['Döviz', 'Para Birimi', 'Currency'], total: ['Toplam Fiyat', 'Toplam', 'Total'],
+  phone: ['Kontak Telefonu', 'Kontak Tel', 'Telefon', 'Phone'],
   voucher: ['Voucher No', 'Voucher', 'Voucher Numarası']
 };
 const LABEL = { room: 'Oda No', guests: 'Misafirler', arrival: 'Geliş', departure: 'Ayrılış' };
@@ -62,6 +63,7 @@ export function parsePms(sheets, { required = ['room', 'guests', 'arrival', 'dep
         room_type: text(g(r, 'roomType')), board: text(g(r, 'board')),
         nights: int(g(r, 'nights')), adults: int(g(r, 'adults')), chd1: int(g(r, 'chd1')), chd2: int(g(r, 'chd2')), infants: int(g(r, 'infants')),
         price: Number(g(r, 'price')) || 0, currency: text(g(r, 'currency')), total: Number(g(r, 'total')) || 0,
+        phone: col.phone ? text(g(r, 'phone')) : undefined, // undefined = listede telefon sütunu yok
         voucher: text(g(r, 'voucher')).replace(/\.0$/, '')
       });
     }
