@@ -51,10 +51,18 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
   const list = staff.filter(s => s.active);
   const past = (id, code) => Object.values(history[id] || {}).filter(v => first(v) === code).length;
 
+  // Bell gece değişimi: geçen haftanın gececisi Pzt C çalışıp Sal OFF kullanır; yeni gececi Pzt OFF kullanıp Sal-Paz C çalışır
+  const bell = list.filter(s => teamOf(s, cfg) === 'Bell' && !cfg.people[s.id]?.fixed);
+  const prevNight = bell.find(s => last(history[s.id]?.[addDays(ws, -1)]) === 'C');
+  const night = (bell.filter(s => s !== prevNight).length ? bell.filter(s => s !== prevNight) : bell)
+    .sort((a, b) => past(a.id, 'C') - past(b.id, 'C'))[0];
+
   // 1) İzinler ve haftalık OFF
   for (const s of list) {
     const g = grid[s.id] = {}, p = cfg.people[s.id] || {}, team = teamOf(s, cfg);
     days.forEach(d => { if (leave[s.id]?.[d]) g[d] = { v: leave[s.id][d] }; });
+    const forced = s === night ? days[0] : s === prevNight ? days[1] : null;
+    if (forced && !g[forced]) { g[forced] = { v: 'OFF' }; offCount[team + forced] = (offCount[team + forced] || 0) + 1; }
     if (days.some(d => g[d]?.v === 'OFF')) continue;
     let run = 0;
     for (let i = 1; i <= 7 && works(history[s.id]?.[addDays(ws, -i)]); i++) run++;
@@ -67,10 +75,6 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
     g[off] = { v: 'OFF' };
     offCount[team + off] = (offCount[team + off] || 0) + 1;
   }
-
-  // 2) Bell gece sırası: en az C çalışmış kişi bu haftayı alır
-  const night = list.filter(s => teamOf(s, cfg) === 'Bell' && !cfg.people[s.id]?.fixed)
-    .sort((a, b) => past(a.id, 'C') - past(b.id, 'C'))[0];
 
   // 3) Gün gün vardiya dağıtımı
   days.forEach(d => {
@@ -85,6 +89,9 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
     const fixedOf = s => cfg.people[s.id]?.fixed || (s === night ? 'C' : '');
     const usual = s => ['A', 'B', 'C'].sort((a, b) => past(s.id, b) - past(s.id, a))[0];
 
+    // Haftanın ilk gecesini geçen haftanın gececisi tamamlar
+    if (d === days[0] && prevNight && !grid[prevNight.id][d]) set(prevNight, 'C');
+
     // Santralist izinli/OFF ise çalışan tek kişi D vardiyasında
     const santral = list.filter(s => teamOf(s, cfg) === 'Santral');
     const here = santral.filter(s => !grid[s.id][d]);
@@ -98,7 +105,8 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
     for (const [key, n] of slots) {
       const [team, block, code] = key.split('|');
       if (team === 'Santral' && santral.some(s => grid[s.id][d]?.v === 'D')) continue;
-      for (let i = 0; i < n; i++) {
+      const have = list.filter(s => teamOf(s, cfg) === team && (!block || grid[s.id][d]?.block === block) && grid[s.id][d]?.v === code).length;
+      for (let i = have; i < n; i++) {
         const score = s => (cfg.people[s.id]?.fixed === code ? 100 : 0) + (s === night && code === 'C' ? 80 : 0) +
           (first(prev(s)) === code ? 20 : 0) + (usual(s) === code ? 10 : 0) +
           (block && cfg.people[s.id]?.block === block ? 15 : 0) - past(s.id, code) * (code === 'C' && team === 'Bell' ? 2 : 0);
