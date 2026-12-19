@@ -52,16 +52,19 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
   const past = (id, code) => Object.values(history[id] || {}).filter(v => first(v) === code).length;
 
   // Bell gece değişimi: geçen haftanın gececisi Pzt C çalışıp Sal OFF kullanır; yeni gececi Pzt OFF kullanıp Sal-Paz C çalışır
-  const bell = list.filter(s => teamOf(s, cfg) === 'Bell' && !cfg.people[s.id]?.fixed);
-  const prevNight = bell.find(s => last(history[s.id]?.[addDays(ws, -1)]) === 'C');
-  const night = (bell.filter(s => s !== prevNight).length ? bell.filter(s => s !== prevNight) : bell)
-    .sort((a, b) => past(a.id, 'C') - past(b.id, 'C'))[0];
+  // Sabit C'si olan Bell personeli o haftanın gececisidir; yoksa sabit olmayanlar arasında sırayla belirlenir
+  const bellAll = list.filter(s => teamOf(s, cfg) === 'Bell');
+  const pool = bellAll.filter(s => !cfg.people[s.id]?.fixed);
+  const prevNight = bellAll.find(s => last(history[s.id]?.[addDays(ws, -1)]) === 'C' && (!cfg.people[s.id]?.fixed || cfg.people[s.id].fixed === 'C'));
+  const night = bellAll.find(s => cfg.people[s.id]?.fixed === 'C') ||
+    (pool.some(s => s !== prevNight) ? pool.filter(s => s !== prevNight) : pool).sort((a, b) => past(a.id, 'C') - past(b.id, 'C'))[0];
+  const handover = !!(prevNight && night && prevNight !== night);
 
   // 1) İzinler ve haftalık OFF
   for (const s of list) {
     const g = grid[s.id] = {}, p = cfg.people[s.id] || {}, team = teamOf(s, cfg);
     days.forEach(d => { if (leave[s.id]?.[d]) g[d] = { v: leave[s.id][d] }; });
-    const forced = s === night ? days[0] : s === prevNight ? days[1] : null;
+    const forced = !handover ? null : s === night ? days[0] : s === prevNight ? days[1] : null;
     if (forced && !g[forced]) { g[forced] = { v: 'OFF' }; offCount[team + forced] = (offCount[team + forced] || 0) + 1; }
     if (days.some(d => g[d]?.v === 'OFF')) continue;
     let run = 0;
@@ -90,7 +93,7 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
     const usual = s => ['A', 'B', 'C'].sort((a, b) => past(s.id, b) - past(s.id, a))[0];
 
     // Haftanın ilk gecesini geçen haftanın gececisi tamamlar
-    if (d === days[0] && prevNight && !grid[prevNight.id][d]) set(prevNight, 'C');
+    if (d === days[0] && handover && !grid[prevNight.id][d]) set(prevNight, 'C');
 
     // Santralist izinli/OFF ise çalışan tek kişi D vardiyasında
     const santral = list.filter(s => teamOf(s, cfg) === 'Santral');
@@ -146,7 +149,8 @@ export function generate({ ws, staff, cfg, history, leave, stats }) {
     }
     for (const s of list.filter(x => !grid[x.id][d])) {
       const order = [fixedOf(s), first(prev(s)), usual(s), 'A', 'B'].filter(c => ['A', 'B', 'C'].includes(c));
-      const okC = c => !clash(s, c) && !hardRest(prev(s), c) && (c !== 'C' || fixedOf(s) === 'C');
+      const nightOk = cfg.people[s.id]?.fixed === 'C' || cnt(teamOf(s, cfg), 'C') < (need[teamOf(s, cfg) + '||C'] || 0);
+      const okC = c => !clash(s, c) && !hardRest(prev(s), c) && (c !== 'C' || (fixedOf(s) === 'C' && nightOk));
       const code = order.find(c => okC(c) && !(cfg.restRule && badRest(prev(s), c))) || order.find(okC) || 'B';
       set(s, code, teamOf(s, cfg) === 'Rezidans' ? cfg.people[s.id]?.block || 'A' : undefined);
     }
