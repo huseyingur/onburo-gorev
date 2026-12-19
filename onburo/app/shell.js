@@ -71,8 +71,23 @@ function useNowShift() {
   return shift;
 }
 
+/* Sol menü açık/kapalı tercihi bu tarayıcıda hatırlanır */
+function useSidebarCollapsed() {
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    try { setCollapsed(localStorage.getItem('sidebarCollapsed') === '1'); } catch { /* yoksay */ }
+  }, []);
+  const toggle = () => setCollapsed(v => {
+    const next = !v;
+    try { localStorage.setItem('sidebarCollapsed', next ? '1' : '0'); } catch { /* yoksay */ }
+    return next;
+  });
+  return [collapsed, toggle];
+}
+
 export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, unCount, annCount, leaveCount, onSignOut, children }) {
   const [menu, setMenu] = useState(false);
+  const [collapsed, toggleCollapsed] = useSidebarCollapsed();
   const shift = useNowShift();
   const now = <div className="shnow" data-shift={shift}><i className="shbadge" aria-hidden="true">{shift}</i>{SHIFT_NAME(shift)}</div>;
   useEffect(() => { setMenu(false); }, [page]);
@@ -81,7 +96,7 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
   const keys = Object.keys(PAGES).filter(k => allowed(k, isMgr, isAdmin, can, group));
   const tabs = BOTTOM.filter(k => keys.includes(k));
   const link = (k, short) => (
-    <a key={k} href={`#${k}`} className="navlink" aria-current={page === k ? 'page' : undefined} onClick={() => setMenu(false)}>
+    <a key={k} href={`#${k}`} className="navlink" aria-current={page === k ? 'page' : undefined} onClick={() => setMenu(false)} title={PAGES[k].label}>
       <Icon name={ICONS[k] || k} />
       <span>{short ? PAGES[k].short : PAGES[k].label}</span>
       {k === 'un' && unCount > 0 && <span className="count" aria-label={`${unCount} atanmamış görev`}>{unCount}</span>}
@@ -98,15 +113,21 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
   const user = (
     <div className="userbox">
       <a href="#settings" className="userlink" onClick={() => setMenu(false)}><b>{userName}</b><span>{roleName}</span></a>
-      <button type="button" className="btn ghost sm" onClick={onSignOut}><Icon name="out" size={16} />Çıkış</button>
+      <button type="button" className="btn ghost sm" onClick={onSignOut} title="Çıkış"><Icon name="out" size={16} /><span className="btn-label">Çıkış</span></button>
     </div>
   );
 
   return (
-    <div className="shell">
+    <div className="shell" style={{ '--side-w': collapsed ? '72px' : '232px' }}>
       <a className="skip" href="#icerik" onClick={e => { e.preventDefault(); document.getElementById('icerik').focus(); }}>İçeriğe geç</a>
-      <aside className="sidebar">
-        <div className="brand"><span className="logo" aria-hidden="true">GS</span><div><b>Grand Sapphire</b><span>Önbüro Görevler</span>{now}</div></div>
+      <aside className={`sidebar${collapsed ? ' is-collapsed' : ''}`}>
+        <div className="brand">
+          <span className="logo" aria-hidden="true">GS</span>
+          {!collapsed && <div><b>Grand Sapphire</b><span>Önbüro Görevler</span>{now}</div>}
+        </div>
+        <button type="button" className="sidebar-toggle" onClick={toggleCollapsed} aria-label={collapsed ? 'Menüyü genişlet' : 'Menüyü daralt'} title={collapsed ? 'Menüyü genişlet' : 'Menüyü daralt'}>
+          <Icon name={collapsed ? 'right' : 'left'} size={16} />
+        </button>
         <nav aria-label="Ana menü">{sections}</nav>
         {user}
       </aside>
