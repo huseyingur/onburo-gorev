@@ -44,7 +44,7 @@ export function Task({ t, c, who, showCat, inShift, fold }) {
           {late && <span className="badge is-late">Gecikti</span>}
           {cancelled && <span className="badge">İptal edildi</span>}
           {fresh && <span className="badge is-new">Yeni</span>}
-          {lvl > 1 && <span className="badge" title={`Görev derecesi ${lvl} (1 basit, 5 en zor)`}>Derece {lvl}</span>}
+
           {cash && <span className="badge is-info">Kasa devri</span>}
           {t.auto_assigned && t.assignee && !cancelled && <span className="badge" title="Shift planına göre otomatik atandı. Elle değiştirirseniz işaret kalkar ve plan bu göreve bir daha dokunmaz.">Plana göre</span>}
           {!follow && !inShift && <span className="shbadge" data-shift={t.shift} title={SHIFT_NAME(t.shift)}>{t.shift}</span>}
