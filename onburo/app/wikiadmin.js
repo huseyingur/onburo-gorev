@@ -11,6 +11,7 @@ import { wikiHref } from '../lib/wiki/route';
 import { useLoad, Loaded, PageHead, fetchAll } from './data';
 import { Menu, Empty, Segmented, ask, toast, errText } from './ui';
 import { FeedbackList } from './wikifeedback';
+import { yedekIndir } from './wikibackup';
 
 const BOS = { pages: [], drafts: [] };
 const yukle = async () => {
@@ -60,6 +61,15 @@ export function WikiAdmin({ c }) {
     setBusy(true);
     try { await is(); if (tamam) toast(tamam); } catch (e) { toast(errText(e), { error: true }); } finally { setBusy(false); c.bump(); }
   }
+  const [yedekte, setYedekte] = useState(false);
+  async function yedekAl() {
+    if (yedekte) return;
+    setYedekte(true);
+    try {
+      const r = await yedekIndir();
+      toast(`Yedek indirildi: ${r.sayfa} sayfa, ${r.taslak} taslak, ${r.foto} fotoğraf.`);
+    } catch (e) { toast(errText(e), { error: true }); } finally { setYedekte(false); }
+  }
   const yeniSayfa = () => calistir(async () => { git(wikiHref.edit(await startNewDraft({ db: supabase }))); });
   const duzenle = (p) => calistir(async () => { git(wikiHref.edit(await startEditDraft({ db: supabase, pageId: p.id }))); });
   const arsiv = (p, ac) => calistir(async () => {
@@ -89,6 +99,7 @@ export function WikiAdmin({ c }) {
     <>
       <a className="wk-back" href={wikiHref.home}>← Bilgi Merkezi</a>
       <PageHead page="wiki" title="Yönetim" sub="Sayfaları ekleyin, düzenleyin, sıralayın ve arşive alın">
+        <button type="button" className="btn ghost" disabled={busy || yedekte} onClick={yedekAl}>{yedekte ? 'Hazırlanıyor…' : 'Dışa aktar (yedek)'}</button>
         <button type="button" className="btn" disabled={busy} onClick={yeniSayfa}>Yeni sayfa</button>
       </PageHead>
       <Segmented label="Yönetim bölümleri" value={sekme} onChange={setSekme}
