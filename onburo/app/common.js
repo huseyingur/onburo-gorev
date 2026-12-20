@@ -17,7 +17,7 @@ export const goto = k => { window.location.hash = k; };
 export const groupName = p => GROUPS[p.user_group]?.label || GROUPS[p.role]?.label || p.role;
 export const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 export const REPEATS = { none: 'Tek seferlik', daily: 'Her gün', weekly: 'Haftanın belirli günleri', monthly_first: 'Her ayın ilk günü', monthly_last: 'Her ayın son günü' };
-const CAT_COLORS = { 'Operasyon': '#1f5bc4', 'İdari': '#c62828', 'Misafir&Takip': '#e0a800', 'Checklist': '#2e7d32', 'Yönetim': '#6a1b9a', 'Grup': '#00838f' };
+const CAT_COLORS = { 'Operasyon': '#1f5bc4', 'İdari': '#c62828', 'Checklist': '#2e7d32', 'Yönetim': '#6a1b9a', 'Grup': '#00838f' };
 export const KINDS = { normal: 'Normal görev', cash_handover: 'Kasa devri' };
 export const isChecklist = (c, t) => c.catList.find(k => k.id === t.category_id)?.name === 'Checklist';
 export const catColor = (catList, id) => CAT_COLORS[catList.find(c => c.id === id)?.name] || '#6b7280';

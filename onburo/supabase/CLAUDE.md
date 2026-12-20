@@ -5,5 +5,4 @@
 - Functions: `security definer set search_path = public`, `revoke execute … from public, anon` (and `authenticated` for trigger functions), then grant what the client needs.
 - BEFORE triggers run in **alphabetical order**: `tasks_check_assignee` < `tasks_flag_auto` < `tasks_guard` < `tasks_guard_others` < `tasks_stamp`. Pick names with that in mind.
 - Patching functions with `pg_get_functiondef` + `replace` (v28, v40) is fragile; prefer a full `create or replace`.
-- v65 schedules `close_contact_tasks()` with pg_cron (job `iletisim-kapat`, every hour at :01). If pg_cron was not enabled when v65 ran, enable it under Database > Extensions and re-run the `do $$` block at the end of `migration_v65.sql`; the 07:00 `/api/cron` call is only a backup.
 - Keep the apply-order note at the top of every migration (SQL first, then deploy, or the reverse).

@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { todayStr, dateOf, timeOf, fmtD, fmtDT, canTake, completerName } from '../lib/util';
+import { todayStr, dateOf, timeOf, fmtD, fmtDT, canTake } from '../lib/util';
 import { TASK_SELECT, itemsOf, cashOf, ItemsList, CashInfo } from './checklist';
 import { Icon, Menu } from './ui';
 import { SHIFTS, SHIFT_NAME, nameOf, initials, isChecklist, catColor, byDue } from './common';
@@ -15,7 +15,6 @@ export function Task({ t, c, who, showCat, inShift, fold }) {
   const items = itemsOf(t);
   const cash = t.kind === 'cash_handover'; const hasItems = items.length > 0;
   const fresh = !t.template_id && !t.group_id && t.status === 'open';
-  const follow = c.catList.find(k => k.id === t.category_id)?.name === 'Misafir&Takip'; // takip: vardiyadan bağımsız, başlangıç–bitiş günleri arası
   const left = items.filter(i => !i.done).length;
   const pending = hasItems && t.status !== 'done' && left > 0; // alt maddeler bitmeden ana görev tamamlanamaz
   // Veritabanı kurallarıyla aynı: yetkisi olmayan kişide kutu kapalı görünür (kayıt zaten reddedilir)
@@ -47,9 +46,9 @@ export function Task({ t, c, who, showCat, inShift, fold }) {
 
           {cash && <span className="badge is-info">Kasa devri</span>}
           {t.auto_assigned && t.assignee && !cancelled && <span className="badge" title="Shift planına göre otomatik atandı. Elle değiştirirseniz işaret kalkar ve plan bu göreve bir daha dokunmaz.">Plana göre</span>}
-          {!follow && !inShift && <span className="shbadge" data-shift={t.shift} title={SHIFT_NAME(t.shift)}>{t.shift}</span>}
+          {!inShift && <span className="shbadge" data-shift={t.shift} title={SHIFT_NAME(t.shift)}>{t.shift}</span>}
           <span className="meta">
-            {follow ? `Takip · ${fmtD(t.due_date)} – ${fmtD(t.due_at ? dateOf(t.due_at) : t.due_date)}` : `Son: ${due}`}
+            {`Son: ${due}`}
           </span>
           {showCat && cat && <span className="meta"><span className="dot" style={{ background: catColor(c.catList, cat.id) }} />{cat.name}</span>}
           {hasItems && !fold && <span className="meta progress-text">{items.length - left}/{items.length} madde</span>}
@@ -64,7 +63,7 @@ export function Task({ t, c, who, showCat, inShift, fold }) {
           ) : who && (t.assignee || !hasItems) && <span className="meta">{c.names[t.assignee] || 'Atanmamış'}</span>}
         </div>
         {t.status === 'done' && t.completed_at && (
-          <div className="desc">✓ {completerName(c.names, t.completed_by)} · {dateOf(t.completed_at) === t.due_date ? timeOf(t.completed_at) : fmtDT(t.completed_at)}</div>
+          <div className="desc">✓ {c.names[t.completed_by] || 'Bilinmiyor'} · {dateOf(t.completed_at) === t.due_date ? timeOf(t.completed_at) : fmtDT(t.completed_at)}</div>
         )}
         {cancelled && <div className="desc">İptal sebebi: {t.cancel_reason}{t.cancelled_by ? ` (${c.names[t.cancelled_by] || ''})` : ''}</div>}
         {pending && !cancelled && t.kind === 'normal' && <div className="hint">Tüm maddeler işaretlenince görev kendiliğinden tamamlanır.</div>}
