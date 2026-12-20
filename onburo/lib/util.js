@@ -106,4 +106,6 @@ export function groupTemplates(list) {
 export const NO_TASK_GROUPS = ['trainee', 'gr', 'kort']; // bu gruplara hiç görev atanmaz, görev tamamlayamazlar
 export const visibleRoleGroups = audience => ROLE_GROUPS.filter(g => !g.team || !audience?.length || audience.includes(g.team));
 // Liste boşsa NO_TASK_GROUPS dışındaki herkes; doluysa yalnızca listedeki gruplar (yönetim rolleri dahil, istisna yok)
+/* Görevi tamamlayanın adı: kimlik boşsa sistem kapatmıştır (ör. vardiyası biten İletişim görevleri) */
+export const completerName = (names, id) => names[id] || (id ? 'Bilinmiyor' : 'Sistem');
 export const canTake = (p, allowed) => !!p && !NO_TASK_GROUPS.includes(p.user_group) && (!allowed?.length || allowed.includes(p.user_group));
