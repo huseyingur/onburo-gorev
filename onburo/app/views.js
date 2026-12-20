@@ -15,27 +15,6 @@ import { DaySummary, QuickTask } from './home';
 /* ---------- Ekranlar ---------- */
 /* Geniş ekranda yan sütun açık, dar ekranda kapalı başlar */
 const isWide = () => typeof window !== 'undefined' && window.matchMedia('(min-width:900px)').matches;
-/* Görevlerim yanında: açık takip görevleri (tüm vardiyalar için) */
-function FollowBanner({ c }) {
-  const mt = c.catList.find(k => k.name === 'Misafir&Takip')?.id;
-  const [list, setList] = useState([]); const [err, setErr] = useState(false);
-  const [open] = useState(isWide);
-  useEffect(() => {
-    if (!mt) return;
-    supabase.from('tasks').select('id,title,due_date,due_at').eq('category_id', mt).eq('status', 'open').order('due_at').limit(20)
-      .then(({ data, error }) => { setErr(!!error); if (!error) setList(data || []); });
-  }, [mt, c.ver]);
-  if (err) return <div className="notice is-warn" role="alert">Açık takipler yüklenemedi.</div>;
-  if (!list.length) return null;
-  return (
-    <details className="aside-card" open={open}>
-      <summary><b>Açık takipler ({list.length})</b><span className="preview">{list[0].title}</span></summary>
-      {list.slice(0, 5).map(t => <div key={t.id} className="hn">{t.title}<div className="meta">{fmtD(t.due_date)} – {fmtD(t.due_at ? dateOf(t.due_at) : t.due_date)}</div></div>)}
-      {list.length > 5 && <div className="meta">… ve {list.length - 5} takip daha</div>}
-      {c.can('vardiya', 'view') && <a className="more" href="#shift">Tümünü gör</a>}
-    </details>
-  );
-}
 export function Mine({ c: base }) {
   const { me } = base; const today = todayStr();
   const [tasks, c, s] = useTaskScreen(base, async () => {
@@ -75,7 +54,6 @@ export function Mine({ c: base }) {
       <div className="home-sum"><DaySummary c={base} /></div>
       <div className="home-tasks">
         <CarriedBanner c={base} />
-        <FollowBanner c={base} />
         <Loaded s={s}>
           {!tasks.length && <Empty title="Size atanmış görev yok" action={base.can('vardiya', 'view') && <a className="btn ghost" href="#shift">Vardiyanın tüm görevlerine bak</a>} />}
           <Sections list={tasks} c={c} />
@@ -89,28 +67,23 @@ export function Mine({ c: base }) {
 }
 export function ShiftView({ c: base }) {
   const today = opDayStr(); // 08:00'e kadar hâlâ dünün gece (C) vardiyası sürer
-  const mt = base.catList.find(k => k.name === 'Misafir&Takip')?.id;
   const [date, setDate] = useState(today); const [shift, setShift] = useState('');
   const [find, setFind] = useState(''); const [status, setStatus] = useState(''); // '' hepsi, 'open' açık, 'closed' tamamlanan + iptal
   const [tasks, c, s] = useTaskScreen(base, async () => {
     const q1 = fetchAll(() => { let q = supabase.from('tasks').select(TASK_SELECT).eq('due_date', date); if (shift) q = q.eq('shift', shift); return q; });
     const q2 = date === today ? fetchAll(() => { let q = supabase.from('tasks').select(TASK_SELECT).eq('status', 'open').lt('due_date', today); if (shift) q = q.eq('shift', shift); return q; }) : Promise.resolve([]);
-    // Takip görevleri vardiyadan bağımsızdır: başladığı günden itibaren açık oldukça her gün ve her vardiyada görünür
-    const q3 = mt ? fetchAll(() => supabase.from('tasks').select(TASK_SELECT).eq('category_id', mt).eq('status', 'open').lte('due_date', date)) : Promise.resolve([]);
-    const [a, b, f] = await Promise.all([q1, q2, q3]);
-    return [...new Map([...a, ...b, ...f].map(t => [t.id, t])).values()];
-  }, [date, shift, today, mt]);
-  const isFollowOpen = t => t.category_id === mt && t.status === 'open';
+    const [a, b] = await Promise.all([q1, q2]);
+    return [...new Map([...a, ...b].map(t => [t.id, t])).values()];
+  }, [date, shift, today]);
   const q = lower(find.trim());
   const match = t => (!status || (t.status === 'open') === (status === 'open')) && (!q || [t.title, t.description, c.names[t.assignee], ...itemsOf(t).flatMap(i => [i.label, c.names[i.assignee]])].some(x => lower(x).includes(q)));
-  const follow = tasks.filter(t => isFollowOpen(t) && match(t)).sort(byDue);
-  const dayAll = tasks.filter(t => t.due_date === date && !isFollowOpen(t));
+  const dayAll = tasks.filter(t => t.due_date === date);
   const day = dayAll.filter(match);
-  const late = tasks.filter(t => t.due_date < date && t.status === 'open' && !isFollowOpen(t) && match(t)).sort(byDue);
+  const late = tasks.filter(t => t.due_date < date && t.status === 'open' && match(t)).sort(byDue);
   const total = dayAll.filter(t => t.status !== 'cancelled').length;
   const done = dayAll.filter(t => t.status === 'done').length;
   const cancelledN = dayAll.filter(t => t.status === 'cancelled').length;
-  const nothing = !day.length && !follow.length && !late.length;
+  const nothing = !day.length && !late.length;
   const filtering = !!q || !!status;
   const fold = { key: date, force: !!q, closed: status === 'closed' }; // arama ve "Kapalı" filtresinde eşleşmeler gizli kalmasın
   return (<>
@@ -139,24 +112,21 @@ export function ShiftView({ c: base }) {
         </div>
       )}
       {late.length > 0 && <section className="shiftblock is-late"><h2>Geciken açık görevler <span className="count-quiet">{late.length}</span></h2><div className="list">{late.map(t => <Task key={t.id} t={t} c={c} who showCat fold={fold} />)}</div></section>}
-      {follow.length > 0 && <section className="shiftblock"><h2>Açık takipler <span className="count-quiet">{follow.length}</span></h2><div className="list">{follow.map(t => <Task key={t.id} t={t} c={c} who fold={fold} />)}</div></section>}
       {nothing && (filtering
         ? <Empty title="Aramanızla eşleşen görev yok" action={<button type="button" className="btn ghost" onClick={() => { setFind(''); setStatus(''); }}>Filtreleri temizle</button>} />
         : <Empty title="Bu gün için görev yok">Başka bir tarih veya vardiya seçebilirsiniz.</Empty>)}
       <ShiftGroups list={day} c={c} who now={date === today ? nowShift() : null} fold={fold} />
     </Loaded>
       </div>
-      <aside className="split-side" aria-label="Devir ve takip özeti">
+      <aside className="split-side" aria-label="Devir özeti">
         <HandoverBanner c={base} open={isWide()} />
-        <FollowBanner c={base} />
       </aside>
     </div>
   </>);
 }
 export function Unassigned({ c: base }) {
-  const mt = base.catList.find(k => k.name === 'Misafir&Takip')?.id; // talep/takip görevleri atanmaz, "atanmamış" sayılmaz
   const [tasks, c, s] = useTaskScreen(base, async () => (await fetchAll(() => supabase.from('tasks').select(TASK_SELECT).is('assignee', null).eq('status', 'open')))
-    .filter(t => !itemsOf(t).length && t.category_id !== mt).sort(byDue), [mt]);
+    .filter(t => !itemsOf(t).length).sort(byDue), []);
   return (<>
     <PageHead page="un" title="Atanmamış görevler" sub={'"Kişi ata…" listesinden birini seçtiğinizde görev hemen o kişiye atanır.'} />
     <Loaded s={s}>

@@ -14,7 +14,7 @@ import { PlanScreen, StaffPage } from './plan';
 import { SetupScreen } from './setup';
 import { OpsScreen } from './ops';
 import { useAnnouncements, AnnouncementsScreen, UrgentPopup } from './announce';
-import { NotifyPrompt, notifyAssigned, notifyGuest } from './notify';
+import { NotifyPrompt, notifyAssigned } from './notify';
 import { notifyDuty } from './duty';
 import { SettingsScreen } from './settings';
 import { useAccountPrefs, useAutoLogout } from '../lib/prefs';
@@ -81,9 +81,8 @@ function Main() {
   useEffect(() => {
     if (!isMgr) return;
     // Alt maddeleri olan checklist görevlerinin ana görevi atamasızdır; onlar "atanmamış" sayılmaz
-    const mt = catList.find(k => k.name === 'Misafir&Takip')?.id;
     supabase.from('tasks').select('id, category_id, task_items(id)').is('assignee', null).eq('status', 'open')
-      .then(({ data }) => setUnCount((data || []).filter(t => !(t.task_items || []).length && t.category_id !== mt).length));
+      .then(({ data }) => setUnCount((data || []).filter(t => !(t.task_items || []).length).length));
   }, [isMgr, ver, catList]);
 
   // Canlı yenileme: başkasının değişikliği (görev/not) gelince ekranlar yeniden yüklenir
@@ -92,7 +91,7 @@ function Main() {
     let timer;
     const kick = () => { clearTimeout(timer); timer = setTimeout(() => setVer(v => v + 1), 800); };
     const ch = supabase.channel('live-tasks')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, p => { notifyAssigned(p, session.user.id); notifyGuest(p, session.user.id, guestRef.current); kick(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, p => { notifyAssigned(p, session.user.id); kick(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'task_notes' }, kick)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'task_items' }, kick)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'cash_handovers' }, kick)
@@ -113,15 +112,6 @@ function Main() {
     const poll = setInterval(kick, 5 * 60e3); // bağlantı koparsa yedek
     return () => { clearTimeout(timer); clearInterval(poll); document.removeEventListener('visibilitychange', onVis); supabase.removeChannel(ch); };
   }, [session]);
-
-  const guestRef = useRef({});
-  useEffect(() => {
-    if (!me?.id) return;
-    supabase.from('staff').select('title').eq('profile_id', me.id)
-      .then(({ data }) => { guestRef.current.lead = (data || []).some(x => (x.title || '').toUpperCase().includes('SHIFT LEADER')); });
-  }, [me?.id]);
-  guestRef.current.cat = catList.find(k => k.name === 'Misafir&Takip')?.id;
-  guestRef.current.boss = me?.role === 'admin' || me?.role === 'supervisor';
 
   const [leaveCount, setLeaveCount] = useState(0);
   useEffect(() => {

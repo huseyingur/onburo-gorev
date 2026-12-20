@@ -34,13 +34,6 @@ export function notifyAssigned(p, meId) {
   sysNotify('Size yeni görev atandı', n.title, n.id, 'mine');
 }
 
-// Yeni misafir talebi: shift leader ve üzerine
-export function notifyGuest(p, meId, { cat, boss, lead }) {
-  const n = p.new;
-  if (p.eventType !== 'INSERT' || !n || !cat || n.category_id !== cat || n.created_by === meId || !(boss || lead)) return;
-  sysNotify('Yeni misafir talebi', n.title, n.id, 'shift');
-}
-
 // Tarayıcılar sesi ancak kullanıcı sayfaya bir kez dokunduktan sonra çalar
 let audio = null;
 if (typeof window !== 'undefined') window.addEventListener('pointerdown', () => {
