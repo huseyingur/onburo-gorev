@@ -10,11 +10,12 @@ import { readPdfText } from '../lib/checkin/read';
 import { parseVoucher } from '../lib/checkin/vouchers';
 import { runCheck, summarize } from '../lib/checkin/compare';
 import { voucherReport } from '../lib/checkin/report';
-import { DURUM } from '../lib/onay';
+import { DURUM, sira } from '../lib/onay';
 import { savePdf } from './pdfsave';
 import { OnayBar } from './onaybar';
 import { key } from '../lib/checkin/text';
 import { defaultSettings, DEFAULT_RETENTION_DAYS } from '../lib/checkin/defaults';
+import { OnayBekleyenler } from './checkin-onay';
 import { RoomMap, UnknownRooms } from './checkin-map';
 import { codeKey } from '../lib/checkin/rooms';
 import { KayitScreen } from './kayit';
@@ -46,8 +47,8 @@ async function loadSettings() {
 // Kontrol tarihi: PMS'te en çok görülen geliş tarihi
 const modeDate = pms => { const n = {}; pms.forEach(r => { if (r.arrival) n[r.arrival] = (n[r.arrival] || 0) + 1; }); return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || null; };
 
-function VoucherScreen({ c }) {
-  const [tab, setTab] = useState('check');
+function VoucherScreen({ c, openId }) {
+  const [tab, setTab] = useState(openId ? 'reports' : 'check');
   const [settings, setSettings] = useState(null);
   const [res, setRes] = useState(null);
   const reloadSettings = () => loadSettings().then(setSettings);
@@ -58,7 +59,7 @@ function VoucherScreen({ c }) {
       {settings.fallback && <div className="notice is-warn" role="alert">Ayar tabloları okunamadı (v57 çalıştırıldı mı?). Varsayılan ayarlar kullanılıyor.</div>}
       {tab === 'check' && <CheckTab c={c} settings={settings} res={res} setRes={setRes} />}
       {tab === 'check' && res && <UnknownRooms rows={res.rows} map={settings.roomMap} edit={!!c.isMgr} reload={reloadSettings} />}
-      {tab === 'reports' && <ReportsTab c={c} onOpen={r => { setRes(r); setTab('check'); }} />}
+      {tab === 'reports' && <ReportsTab c={c} openId={openId} onOpen={r => { setRes(r); setTab('check'); }} />}
       {tab === 'settings' && <SettingsTab c={c} settings={settings} reload={reloadSettings} />}
     </>)}
   </>);
@@ -228,7 +229,7 @@ function Detail({ r }) {
   </div>);
 }
 
-function ReportsTab({ c, onOpen }) {
+function ReportsTab({ c, onOpen, openId }) {
   const [list, setList] = useState(null); const [err, setErr] = useState('');
   const load = () => supabase.from('checkin_reports').select('*').order('created_at', { ascending: false }).limit(100)
     .then(({ data, error }) => { if (error) setErr(errText(error)); else setList(data); });
@@ -247,6 +248,7 @@ function ReportsTab({ c, onOpen }) {
     if (error || !data?.length) { toast(error ? errText(error) : 'Silinemedi (yetki).', { error: true }); return; }
     toast('Rapor silindi.'); load();
   };
+  useEffect(() => { const r = openId && list?.find(x => x.id === openId); if (r) open(r); }, [list]); // eslint-disable-line react-hooks/exhaustive-deps
   if (err) return <Msg>{err}</Msg>;
   if (!list) return <Loading />;
   if (!list.length) return <Empty title="Kayıtlı rapor yok">Karşılaştırma sonrası "Kaydet ve onaya gönder" ile saklayabilirsiniz.</Empty>;
@@ -308,10 +310,15 @@ function SettingsTab({ c, settings, reload }) {
 }
 
 /* Sayfa kabuğu: iki kontrol türü */
-export function CheckinPage({ c }) {
+export function CheckinPage({ c, pendingCount = 0 }) {
   const [mode, setMode] = useState('kayit');
+  const [target, setTarget] = useState(null); // onay listesinden açılan kayıt
+  const go = (m, id = null) => { setTarget(id ? { mode: m, id } : null); setMode(m); };
+  const opts = [['kayit', 'Kayıt belgesi kontrolü'], ['voucher', 'Voucher kontrolü'], ...(sira(c.me) >= 2 ? [['onay', pendingCount ? `Onay bekleyenler (${pendingCount})` : 'Onay bekleyenler']] : [])];
   return (<>
-    <div className="toolbar"><Segmented label="Kontrol türü" value={mode} onChange={setMode} options={[['kayit', 'Kayıt belgesi kontrolü'], ['voucher', 'Voucher kontrolü']]} /></div>
-    {mode === 'kayit' ? <KayitScreen c={c} /> : <VoucherScreen c={c} />}
+    <div className="toolbar"><Segmented label="Bölüm" value={mode} onChange={m => go(m)} options={opts} /></div>
+    {mode === 'kayit' && <KayitScreen key={target?.id} c={c} initialId={target?.id} />}
+    {mode === 'voucher' && <VoucherScreen key={target?.id} c={c} openId={target?.id} />}
+    {mode === 'onay' && <OnayBekleyenler c={c} onOpen={go} />}
   </>);
 }

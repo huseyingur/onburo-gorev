@@ -23,8 +23,8 @@ const modeDate = rows => { const n = {}; rows.forEach(r => { if (r.arrival) n[r.
 const LIST = 'id,created_at,created_by,kontrol_tarihi,status';
 const BADGE = { acik: 'is-info', bekliyor: 'is-new', geri: 'is-late', onaylandi: 'is-ok' };
 
-export function KayitScreen({ c }) {
-  const [sessions, setSessions] = useState(null); const [active, setActive] = useState(null); const [err, setErr] = useState('');
+export function KayitScreen({ c, initialId = null }) {
+  const [sessions, setSessions] = useState(null); const [active, setActive] = useState(initialId); const [err, setErr] = useState('');
   const [twoPerson, setTwoPerson] = useState(true);
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('kb_sessions').select(LIST).neq('status', 'iptal').order('created_at', { ascending: false }).limit(10); // iptaller yalnızca tarih aramasında görünür

@@ -9,6 +9,7 @@ import { HandoverScreen } from './handover';
 import { CloseScreen, DevirlerScreen } from './devir';
 import { AuditScreen } from './audit';
 import { UsageScreen, usePresence } from './usage';
+import { sira } from '../lib/onay';
 import { CheckinPage } from './checkin';
 import { PlanScreen, StaffPage } from './plan';
 import { SetupScreen } from './setup';
@@ -127,6 +128,13 @@ function Main() {
       .then(({ count }) => setWikiCount(count || 0));
   }, [isAdmin, ver, hashPage]);
 
+  const [onayCount, setOnayCount] = useState(0);
+  useEffect(() => { // yöneticinin / süpervizörün onay bekleyen kayıtları (kendi gönderdikleri hariç)
+    if (!me?.active || sira(me) < 2) return;
+    const q = t => supabase.from(t).select('id', { count: 'exact', head: true }).eq('status', 'bekliyor').neq('submitted_by', me.id);
+    Promise.all([q('checkin_reports'), q('kb_sessions')]).then(([a, b]) => setOnayCount((a.count || 0) + (b.count || 0)));
+  }, [me?.id, ver, hashPage]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const ann = useAnnouncements(me?.active ? me.id : null, ver);
   const account = useAccountPrefs(session === undefined ? undefined : session?.user.id || null);
   useAutoLogout(!!session, () => { signOut('local'); toast('İşlem yapılmadığı için oturum kapatıldı.'); });
@@ -182,7 +190,7 @@ function Main() {
 
   return (
     <>
-      <Shell page={page} isMgr={isMgr} isAdmin={isAdmin} can={can} group={view.user_group} userName={view.full_name || view.username} roleName={groupName(view)} unCount={unCount} annCount={c.pendingAnn} leaveCount={leaveCount} wikiCount={wikiCount} onSignOut={() => signOut()}>
+      <Shell page={page} isMgr={isMgr} isAdmin={isAdmin} can={can} group={view.user_group} userName={view.full_name || view.username} roleName={groupName(view)} unCount={unCount} annCount={c.pendingAnn} leaveCount={leaveCount} wikiCount={wikiCount} onayCount={onayCount} onSignOut={() => signOut()}>
         {!ok && PAGES[hashPage] && !(kortOnly(view.user_group) && hashPage === 'mine') && <div className="notice is-warn" role="alert">"{PAGES[hashPage].label}" sayfasını görme yetkiniz yok.</div>}
         {pv && <div className="notice is-warn previewbar" role="status"><b>Önizleme: {groupName(view)}</b><span>{view.full_name || view.username} · salt okunur</span><button type="button" className="btn sm push" onClick={stopPreview}>Önizlemeden çık</button></div>}
         {!pv && <NotifyPrompt />}
@@ -210,7 +218,7 @@ function Main() {
         {page === 'settings' && (pv ? <><PageHead page="settings" /><Empty title="Ayarlar kişiseldir">Bu sayfa önizlemede gösterilmez.</Empty></> : <SettingsScreen account={account} Head={PageHead} />)}
         {page === 'roles' && <RolesScreen c={c} Head={PageHead} onStart={startPreview} />}
         {page === 'audit' && <><PageHead page="audit" title="Denetim" /><AuditScreen c={c} /></>}
-        {page === 'checkin' && <><PageHead page="checkin" sub="Kayıt belgesi ve acenta voucher kontrolü (PMS listesiyle)" /><CheckinPage c={c} /></>}
+        {page === 'checkin' && <><PageHead page="checkin" sub="Kayıt belgesi ve acenta voucher kontrolü (PMS listesiyle)" /><CheckinPage c={c} pendingCount={onayCount} /></>}
         {page === 'usage' && <><PageHead page="usage" sub="Vardiyada kim uygulamayı kullanıyor" /><UsageScreen c={c} /></>}
       </Shell>
       {!pv && can('bilgilendirmeler', 'view') && <UrgentPopup key={me.id} c={c} ann={ann} />}

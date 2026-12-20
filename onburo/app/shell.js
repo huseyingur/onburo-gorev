@@ -110,7 +110,7 @@ function useGroupState(activeGroup) {
   return [isClosed, toggle];
 }
 
-export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, unCount, annCount, leaveCount, wikiCount, onSignOut, children }) {
+export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, unCount, annCount, leaveCount, wikiCount, onayCount, onSignOut, children }) {
   const [menu, setMenu] = useState(false);
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
   const [isGroupClosed, toggleGroup] = useGroupState(PAGES[page]?.group);
@@ -128,6 +128,7 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
       {k === 'un' && unCount > 0 && <span className="count" aria-label={`${unCount} atanmamış görev`}>{unCount}</span>}
       {k === 'leave' && leaveCount > 0 && <span className="count" aria-label={`${leaveCount} izin isteği bekliyor`}>{leaveCount}</span>}
       {k === 'wiki' && wikiCount > 0 && <span className="count" aria-label={`${wikiCount} açık bilgi bildirimi`}>{wikiCount}</span>}
+      {k === 'checkin' && onayCount > 0 && <span className="count is-alert" aria-label={`${onayCount} kayıt onay bekliyor`}>{onayCount}</span>}
       {k === 'bilgi' && annCount > 0 && <span className="count is-alert" role="img" aria-label={`${annCount} duyuru onay bekliyor`}>!</span>}
     </a>
   );
