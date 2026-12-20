@@ -1,5 +1,5 @@
 'use client';
-/* Planlama altındaki sayfalar: izin istekleri, otomatik atama, otomatik planlama */
+/* Planlama altındaki sayfalar: izin istekleri, görev atama sistemi, vardiya planı */
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { todayStr, monday, fmtD } from '../lib/util';

@@ -1,5 +1,5 @@
 // Kural tabanlı haftalık vardiya üretici (saf fonksiyonlar)
-import { addDays } from './util';
+import { addDays } from './util.js';
 
 export const TEAMS = ['Resepsiyon', 'Santral', 'Bell', 'Buggy', 'Rezidans'];
 export const DEFAULTS = {
@@ -28,6 +28,16 @@ export function parseCode(raw) {
   if (KNOWN.includes(t) || /^[A-FM]$/.test(t)) return t;
   const m = t.match(/^([A-FM])[+\-/]([A-FM])$/);
   return m ? (m[1] === m[2] ? m[1] : `${m[1]}-${m[2]}`) : null;
+}
+
+/* Yayınlanmış plan satırlarından (staff_plan) düzenlenebilir ızgara üretir; publish_shift_draft'ın kodlamasının tersidir. */
+export function gridFromPlan(rows) {
+  const grid = {};
+  for (const r of rows) {
+    const v = r.absence_code || (r.end_code && r.end_code !== r.start_code ? `${r.start_code}-${r.end_code}` : r.start_code);
+    if (v) (grid[r.staff_id] ||= {})[r.plan_date] = { v, block: r.block || '' };
+  }
+  return grid;
 }
 
 const works = v => v && /^[A-FM](-[A-FM])?$/.test(v);

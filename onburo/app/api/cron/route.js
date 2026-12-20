@@ -38,11 +38,16 @@ export async function GET(req) {
   await db.rpc('purge_checkin_reports'); // check-in kontrol raporları ve vardiya oturumları saklama süresi (varsayılan 30 gün) sonunda silinir
   await db.from('app_presence').delete().lt('slot', new Date(Date.now() - 30 * 24 * 3600e3).toISOString()); // kullanım kayıtları 30 gün saklanır
 
-  // 2) Vardiya planına göre otomatik atama (Vardiya planı > Otomatik atama açıksa). Dünün C vardiyası 08:00'e kadar sürdüğü için dünden başlar.
+  // 1b) İletişim görevleri: vardiyası biten açık görevleri kapat. Asıl çalıştırıcı Supabase pg_cron'dur (her saat başı); bu çağrı yedektir.
+  //     Hata cron'u düşürmez.
+  const { error: closeError } = await db.rpc('close_contact_tasks');
+  if (closeError) console.error('cron: iletişim görevleri kapatılamadı', closeError.message);
+
+  // 2) Vardiya planına göre otomatik atama (Görev atama sistemi açıksa). Dünün C vardiyası 08:00'e kadar sürdüğü için dünden başlar.
   //    Hata cron'u düşürmez: görevler atamasız kalır, yöneticiler elle atar.
   let assigned = null;
   const { data: auto, error: autoError } = await db.rpc('apply_plan_assignments', { p_from: catchUp[0] ?? addDays(today, -1), p_to: today });
-  if (autoError) console.error('cron: otomatik atama yapılamadı', autoError.message); else assigned = auto;
+  if (autoError) console.error('cron: görev ataması yapılamadı', autoError.message); else assigned = auto;
 
   // Kanal sorumluluğu (WhatsApp / e-posta): dün, bugün, yarın. Hata cron'u düşürmez.
   const { error: dutyError } = await db.rpc('apply_channel_assignments', { p_from: addDays(today, -1), p_to: addDays(today, 1) });

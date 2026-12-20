@@ -130,7 +130,7 @@ function ManualLeave({ absences, staff, reload }) {
       </div>
       <Msg>{msg}</Msg>
       <div className="actions"><button className="btn" disabled={busy}>{busy ? 'Kaydediliyor…' : 'İzni kaydet'}</button></div>
-      <p className="hint">Kayıt onaylı düşer; otomatik planlama taslağında sabit izin olarak kullanılır.</p>
+      <p className="hint">Kayıt onaylı düşer; vardiya planı taslağında sabit izin olarak kullanılır.</p>
     </form>
   );
 }
@@ -177,7 +177,7 @@ function AdminLeaves({ c, list, absences, staff, reload, readOnly }) {
             </Row>); })}
         </ul>
       )}
-      {!readOnly && <p className="hint">Onaylı izinler otomatik planlama taslağında sabit izin olarak kullanılır; yüklenen Excel planını değiştirmez.</p>}
+      {!readOnly && <p className="hint">Onaylı izinler vardiya planı taslağında sabit izin olarak kullanılır; yüklenen Excel planını değiştirmez.</p>}
     </div>
   );
 }
