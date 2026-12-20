@@ -3497,3 +3497,545 @@ drop policy if exists mod_tasks_read on public.tasks;
 create policy mod_tasks_read on public.tasks as restrictive for select to authenticated using (
   (select my_role()) in ('admin','supervisor') or has_perm('vardiya','view') or assignee = auth.uid() or created_by = auth.uid() or task_mine(id)
   or (group_id is not null and has_perm('gruplar','view')));
+
+-- ===== v66: Bilgi Merkezi (wiki) — sayfalar, taslaklar, sürüm geçmişi, bildirimler, fotoğraf deposu =====
+-- Blok doğrulaması. Aynı kurallar lib/wiki/blocks.js içinde de var (validateBlocks); ikisi test/fixtures/wiki-blocks.json
+-- örnekleriyle birlikte sınanır, birini değiştirirseniz ötekini de değiştirin.
+--  * Uzunluk Unicode kod noktasıyla sayılır (char_length = JS'te Array.from(s).length).
+--  * Metinler boş olamaz; fazladan anahtarlar yok sayılır.
+--  * Video: yalnızca https:// (büyük/küçük harf fark etmez); alan adı yalnızca ASCII harf, rakam, . : _ -;
+--    kalan kısım yalnızca yazdırılabilir ASCII (boşluk ve kullanıcı:parola@ yok). `\s` bilerek kullanılmadı: PostgreSQL'de yerel ayara bağlıdır.
+--  * Resim yolu: küçük harfli <uuid>.jpg (büyük/küçük harf duyarlı).
+create function public.wiki_valid_blocks(b jsonb) returns boolean
+language sql immutable set search_path = public as $$
+  select case
+    when b is null or jsonb_typeof(b) <> 'array' then false
+    when jsonb_array_length(b) > 100 then false
+    else coalesce((
+      select bool_and(coalesce(
+        case when jsonb_typeof(e) <> 'object' then false
+        else case e ->> 'type'
+          when 'text' then jsonb_typeof(e -> 'text') = 'string' and char_length(e ->> 'text') between 1 and 5000
+          when 'warning' then jsonb_typeof(e -> 'text') = 'string' and char_length(e ->> 'text') between 1 and 5000
+          when 'heading' then jsonb_typeof(e -> 'text') = 'string' and char_length(e ->> 'text') between 1 and 120
+          when 'steps' then
+            case when jsonb_typeof(e -> 'items') = 'array' and jsonb_array_length(e -> 'items') between 1 and 30
+              then coalesce((select bool_and(coalesce(jsonb_typeof(i) = 'string' and char_length(i #>> '{}') between 1 and 500, false))
+                             from jsonb_array_elements(e -> 'items') i), false)
+              else false end
+          when 'image' then
+            jsonb_typeof(e -> 'path') = 'string'
+            and (e ->> 'path') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$'
+            and (e -> 'caption' is null or (jsonb_typeof(e -> 'caption') = 'string' and char_length(e ->> 'caption') <= 200))
+          when 'video' then
+            jsonb_typeof(e -> 'url') = 'string'
+            and char_length(e ->> 'url') <= 500
+            and (e ->> 'url') ~* '^https://[a-z0-9.:_-]+([/?#][!-~]*)?$'
+          else false
+        end end, false))
+      from jsonb_array_elements(b) e
+    ), true)
+  end $$;
+-- CHECK kısıtları çağıranın yetkisiyle çalışır: authenticated çalıştırabilmeli
+revoke execute on function public.wiki_valid_blocks(jsonb) from public, anon;
+grant execute on function public.wiki_valid_blocks(jsonb) to authenticated, service_role;
+
+-- Yazar: Yönetici ve Manager (ikisi de role = 'admin'). Süpervizör yalnızca okur.
+create function public.wiki_is_editor() returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(my_role() = 'admin', false) $$;
+revoke execute on function public.wiki_is_editor() from public, anon;
+grant execute on function public.wiki_is_editor() to authenticated, service_role;
+
+-- Yayındaki sayfalar. İçerik (kategori, başlık, bloklar) tarayıcıdan yazılamaz: yalnızca wiki_publish değiştirir.
+-- Tarayıcıdan yalnızca sort_order ve archived_at (Yönetici / Manager) güncellenir.
+create table public.wiki_pages (
+  id uuid primary key default gen_random_uuid(),
+  category text not null check (category in ('acil','prosedur','nasil','gorev','otel','kalici')),
+  title text not null check (char_length(title) between 1 and 120),
+  blocks jsonb not null default '[]' check (wiki_valid_blocks(blocks)),
+  sort_order int not null default 0,
+  published_at timestamptz not null default now(),
+  published_by uuid references public.profiles(id),
+  updated_at timestamptz not null default now(),
+  archived_at timestamptz
+);
+alter table public.wiki_pages enable row level security;
+revoke all on public.wiki_pages from public, anon, authenticated;
+grant select on public.wiki_pages to authenticated;
+grant update (sort_order, archived_at) on public.wiki_pages to authenticated;
+grant all on public.wiki_pages to service_role;
+-- Arşivli sayfaları yalnızca Yönetici ve Manager görür
+create policy wiki_pages_read on public.wiki_pages for select to authenticated
+  using (my_role() is not null and (archived_at is null or wiki_is_editor()));
+create policy wiki_pages_upd on public.wiki_pages for update to authenticated
+  using (wiki_is_editor()) with check (wiki_is_editor());
+
+-- Taslaklar: yalnızca Yönetici ve Manager. page_id doluysa yayındaki sayfanın düzenlenmekte olan kopyasıdır.
+-- source: ileride bir yapay zekâ aracının kaynaklı taslak eklemesi için ayrıldı; tarayıcıdan (insan) yazılamaz.
+create table public.wiki_drafts (
+  id uuid primary key default gen_random_uuid(),
+  page_id uuid unique references public.wiki_pages(id) on delete cascade,
+  category text not null check (category in ('acil','prosedur','nasil','gorev','otel','kalici')),
+  title text not null default '' check (char_length(title) <= 120),
+  blocks jsonb not null default '[]' check (wiki_valid_blocks(blocks)),
+  source text not null default '',
+  created_by uuid default auth.uid() references public.profiles(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default clock_timestamp()
+);
+-- updated_at her yazışta yeni damga alır (iyimser kilit için); clock_timestamp() işlem içinde de ilerler
+create function public.wiki_drafts_stamp() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  new.updated_at := clock_timestamp();
+  return new;
+end $$;
+revoke execute on function public.wiki_drafts_stamp() from public, anon, authenticated;
+create trigger wiki_drafts_stamp before insert or update on public.wiki_drafts
+  for each row execute function public.wiki_drafts_stamp();
+alter table public.wiki_drafts enable row level security;
+revoke all on public.wiki_drafts from public, anon, authenticated;
+grant select, delete on public.wiki_drafts to authenticated;
+grant insert (page_id, category, title, blocks) on public.wiki_drafts to authenticated;
+grant update (category, title, blocks) on public.wiki_drafts to authenticated;
+grant all on public.wiki_drafts to service_role;
+create policy wiki_drafts_read on public.wiki_drafts for select to authenticated using (wiki_is_editor());
+create policy wiki_drafts_add on public.wiki_drafts for insert to authenticated with check (wiki_is_editor());
+create policy wiki_drafts_upd on public.wiki_drafts for update to authenticated using (wiki_is_editor()) with check (wiki_is_editor());
+create policy wiki_drafts_del on public.wiki_drafts for delete to authenticated using (wiki_is_editor());
+
+-- Sürüm geçmişi: wiki_publish her yayında değiştirdiği sürümü buraya kopyalar. Yalnızca ekleme; ekranı yok.
+-- Yanlış yayın SQL Editor'de buradan geri alınır (PROJECT.md).
+create table public.wiki_page_versions (
+  id uuid primary key default gen_random_uuid(),
+  page_id uuid not null references public.wiki_pages(id) on delete cascade,
+  category text not null,
+  title text not null,
+  blocks jsonb not null,
+  published_at timestamptz not null,
+  published_by uuid,
+  replaced_at timestamptz not null default now(),
+  replaced_by uuid default auth.uid()
+);
+create index wiki_page_versions_page on public.wiki_page_versions (page_id, replaced_at desc);
+alter table public.wiki_page_versions enable row level security;
+revoke all on public.wiki_page_versions from public, anon, authenticated;
+grant select on public.wiki_page_versions to authenticated;
+grant all on public.wiki_page_versions to service_role;
+create policy wiki_page_versions_read on public.wiki_page_versions for select to authenticated using (wiki_is_editor());
+
+-- Taslağı yayınlar. beklenen damga taslağın updated_at değerinden farklıysa taslak başka biri tarafından değişmiştir: yayınlanmaz.
+-- Taslak satırı ve (varsa) sayfa satırı kilitlenir; iki yönetici aynı anda yayınlayamaz.
+create function public.wiki_publish(p_draft uuid, p_expected_updated_at timestamptz) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare d wiki_drafts%rowtype; pg wiki_pages%rowtype; pid uuid; so int; t text;
+begin
+  if not wiki_is_editor() then
+    raise exception 'Bu işlem için yetkiniz yok.' using errcode = '42501';
+  end if;
+  select * into d from wiki_drafts where id = p_draft for update;
+  if not found then
+    raise exception 'Taslak bulunamadı.';
+  end if;
+  if d.updated_at is distinct from p_expected_updated_at then
+    raise exception 'Taslak değişmiş; sayfayı yenileyin.';
+  end if;
+  t := btrim(d.title);
+  if char_length(t) = 0 then
+    raise exception 'Başlık boş olamaz.';
+  end if;
+  if jsonb_array_length(d.blocks) = 0 then
+    raise exception 'Sayfada en az bir blok olmalı.';
+  end if;
+  if d.page_id is null then
+    select coalesce(max(sort_order), -1) + 1 into so from wiki_pages where category = d.category;
+    insert into wiki_pages (category, title, blocks, sort_order, published_by)
+      values (d.category, t, d.blocks, so, auth.uid()) returning id into pid;
+  else
+    select * into pg from wiki_pages where id = d.page_id for update;
+    if not found then
+      raise exception 'Sayfa bulunamadı.';
+    end if;
+    if pg.archived_at is not null then
+      raise exception 'Arşivdeki sayfa yayınlanamaz; önce arşivden çıkarın.';
+    end if;
+    insert into wiki_page_versions (page_id, category, title, blocks, published_at, published_by)
+      values (pg.id, pg.category, pg.title, pg.blocks, pg.published_at, pg.published_by);
+    if d.category = pg.category then
+      so := pg.sort_order;
+    else
+      select coalesce(max(sort_order), -1) + 1 into so from wiki_pages where category = d.category;
+    end if;
+    update wiki_pages set category = d.category, title = t, blocks = d.blocks, sort_order = so,
+      published_at = now(), published_by = auth.uid(), updated_at = now()
+      where id = pg.id;
+    pid := pg.id;
+  end if;
+  delete from wiki_drafts where id = d.id;
+  return pid;
+end $$;
+revoke execute on function public.wiki_publish(uuid, timestamptz) from public, anon;
+grant execute on function public.wiki_publish(uuid, timestamptz) to authenticated, service_role;
+
+-- Bildirimler: "Bu bilgi yanlış / anlamadım". Personel ekler ama okuyamaz; yalnızca Yönetici ve Manager okur ve çözer.
+-- created_by tarayıcıdan yazılamaz (sütun yetkisi yok), varsayılan auth.uid().
+create table public.wiki_feedback (
+  id uuid primary key default gen_random_uuid(),
+  page_id uuid not null references public.wiki_pages(id) on delete cascade,
+  kind text not null check (kind in ('yanlis', 'anlamadim')),
+  note text not null default '' check (char_length(note) <= 1000),
+  created_by uuid not null default auth.uid() references public.profiles(id),
+  created_at timestamptz not null default now(),
+  resolved_at timestamptz,
+  resolved_by uuid references public.profiles(id)
+);
+create index wiki_feedback_page_idx on public.wiki_feedback (page_id);
+create index wiki_feedback_open_idx on public.wiki_feedback (created_at desc) where resolved_at is null;
+
+-- Çözüldü damgası veritabanından gelir: tarayıcı yalnızca boş / dolu arasında geçiş yapar, zamanı ve kişiyi yazamaz.
+create function public.wiki_feedback_stamp() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.resolved_at is null then
+    new.resolved_by := null;
+  elsif old.resolved_at is not null then
+    new.resolved_at := old.resolved_at;
+    new.resolved_by := old.resolved_by;
+  else
+    new.resolved_at := now();
+    new.resolved_by := auth.uid();
+  end if;
+  return new;
+end $$;
+revoke execute on function public.wiki_feedback_stamp() from public, anon, authenticated;
+create trigger wiki_feedback_stamp before update on public.wiki_feedback
+  for each row execute function public.wiki_feedback_stamp();
+
+alter table public.wiki_feedback enable row level security;
+revoke all on public.wiki_feedback from public, anon, authenticated;
+grant select on public.wiki_feedback to authenticated;
+grant insert (page_id, kind, note) on public.wiki_feedback to authenticated;
+grant update (resolved_at) on public.wiki_feedback to authenticated;
+grant all on public.wiki_feedback to service_role;
+create policy wiki_feedback_add on public.wiki_feedback for insert to authenticated
+  with check (my_role() is not null and created_by = auth.uid()
+    and exists (select 1 from public.wiki_pages p where p.id = page_id and p.archived_at is null));
+create policy wiki_feedback_read on public.wiki_feedback for select to authenticated using (wiki_is_editor());
+create policy wiki_feedback_upd on public.wiki_feedback for update to authenticated
+  using (wiki_is_editor()) with check (wiki_is_editor());
+
+-- Fotoğraf deposu: özel, en çok 2 MB, yalnızca JPEG (tarayıcı yüklemeden önce sıkıştırır: lib/image.js).
+-- Her politika bucket_id'yi açıkça süzer; başka depoları etkilemez.
+-- Personel yalnızca arşivlenmemiş bir sayfada kullanılan fotoğrafı okur (yalnız taslakta olan görünmez); yazma ve silme yalnız Yönetici + Manager.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('wiki-foto', 'wiki-foto', false, 2097152, array['image/jpeg'])
+on conflict (id) do nothing;
+
+create policy "wiki_foto_read" on storage.objects for select to authenticated
+  using (bucket_id = 'wiki-foto' and public.my_role() is not null and (
+    public.wiki_is_editor()
+    or exists (
+      select 1 from public.wiki_pages p
+      where p.archived_at is null
+        and p.blocks @> jsonb_build_array(jsonb_build_object('type', 'image', 'path', objects.name))
+    )
+  ));
+create policy "wiki_foto_insert" on storage.objects for insert to authenticated
+  with check (bucket_id = 'wiki-foto' and public.wiki_is_editor());
+create policy "wiki_foto_delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'wiki-foto' and public.wiki_is_editor());
+
+-- Denetim: yalnızca wiki_pages. audit_row() KULLANILMAZ: denetim kaydını süpervizör de okur (v19), oysa eski sürüm ve arşivli
+-- sayfa içeriği yalnızca Yönetici + Manager içindir. Bu işlev sayfa içeriğini (blocks) audit_log'a yazmaz: içerik değişince
+-- "blocks": "değişti", ekleme / silmede "blocks": "<n> blok" yazar. Eski içerik wiki_page_versions'ta (yalnız Yönetici / Manager) durur.
+-- Taslak, bildirim ve sürüm tablolarına denetim tetikleyicisi bilerek konmadı.
+create function public.wiki_pages_audit() returns trigger language plpgsql security definer set search_path = public as $$
+declare o jsonb; n jsonb; d jsonb := '{}'::jsonb; k text; nm text;
+  skip text[] := array['blocks', 'updated_at'];
+begin
+  o := case when tg_op in ('UPDATE', 'DELETE') then to_jsonb(old) end;
+  n := case when tg_op in ('INSERT', 'UPDATE') then to_jsonb(new) end;
+  if tg_op = 'UPDATE' then
+    for k in select jsonb_object_keys(n) loop
+      if k <> all(skip) and (n -> k) is distinct from (o -> k) then
+        d := d || jsonb_build_object(k, jsonb_build_array(o -> k, n -> k));
+      end if;
+    end loop;
+    if (n -> 'blocks') is distinct from (o -> 'blocks') then
+      d := d || jsonb_build_object('blocks', 'değişti');
+    end if;
+    if d = '{}'::jsonb then return null; end if;
+  else
+    d := coalesce(n, o) - skip || jsonb_build_object('blocks', jsonb_array_length(coalesce(n, o) -> 'blocks') || ' blok');
+  end if;
+  select full_name into nm from profiles where id = auth.uid();
+  insert into audit_log (actor, actor_name, action, table_name, row_id, label, details)
+    values (auth.uid(), nm, tg_op, tg_table_name, (coalesce(n, o) ->> 'id')::uuid, coalesce(n, o) ->> 'title', d);
+  return null;
+end $$;
+revoke execute on function public.wiki_pages_audit() from public, anon, authenticated;
+create trigger audit_wiki_pages after insert or update or delete on public.wiki_pages
+  for each row execute function public.wiki_pages_audit();
+
+-- ===== v67: Görev atama sistemi kuralları + Vardiya planı yayın sonucu (migration_v67.sql ile aynı) =====
+-- UYGULAMA SIRASI: önce bu SQL (Supabase SQL Editor), sonra deploy. Eski arayüz yeni SQL ile çalışmaya devam eder.
+--
+-- 1) apply_plan_assignments:
+--    * Onaylı izin (leave_requests.status = 'approved') olan kişi o gün atama havuzuna girmez. Plan satırı yazılmaz.
+--      Eşleşme staff_id ile, staff_id boşsa user_id = staff.profile_id ile yapılır.
+--    * Kişi, görevin due_at saatinden önce işe başlamış olmalı (planın gerçek başlangıcı: D 12:00 ise 09:00'da biten görev ona verilmez).
+--      due_at boşsa kural uygulanmaz. Uygun kimse yoksa görev atanmamış kalır (Atanmamış listesinde görünür).
+--    Diğer her şey (elle atamaya dokunmama, biten vardiya, yük dengesi, grup kuralı) v60 tanımıyla aynıdır.
+create or replace function apply_plan_assignments(p_from date default null, p_to date default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  cfg assign_settings%rowtype;
+  v_now timestamp := now() at time zone 'Europe/Nicosia';
+  v_day date; pool jsonb; work jsonb; loads jsonb; tgt jsonb;
+  r record; v_pick uuid; v_new uuid; v_key text; v_uid text;
+  n_days int := 0; n_tasks int := 0; n_items int := 0; n_kept int := 0; n_cleared int := 0; n_none int := 0;
+begin
+  if auth.uid() is not null and coalesce(my_role(), '') not in ('admin', 'supervisor') then
+    raise exception 'Bu işlem için yetkiniz yok.';
+  end if;
+  select * into cfg from assign_settings where id = 1;
+  if not found or not cfg.enabled then return jsonb_build_object('enabled', false); end if;
+
+  p_from := coalesce(p_from, ((v_now - interval '8 hours'))::date);
+  p_to := coalesce(p_to, v_now::date);
+  if p_to < p_from or p_to - p_from > 14 then raise exception 'Tarih aralığı geçersiz.'; end if;
+
+  perform pg_advisory_xact_lock(hashtext('apply_plan_assignments'));
+  perform set_config('app.auto_assign', '1', true);
+
+  for v_day in select g::date from generate_series(p_from::timestamp, p_to::timestamp, interval '1 day') g loop
+    n_days := n_days + 1;
+
+    -- 1) O gün çalışan kişiler ve en çok örtüştükleri vardiya
+    select coalesce(jsonb_agg(jsonb_build_object('uid', pk.uid, 'shift', pk.shift, 'grp', pk.grp, 'role', pk.role, 'ord', pk.sort_order, 's_at', pk.s_at)), '[]'::jsonb)
+      into pool
+    from (
+      select distinct on (ov.staff_id) ov.staff_id, ov.uid, ov.sort_order, ov.role, ov.grp, ov.shift, ov.s_at
+      from (
+        select iv.staff_id, iv.uid, iv.sort_order, iv.role, iv.grp, iv.s_at, w.code as shift,
+               extract(epoch from least(iv.e_at, (v_day + w.end_offset) + w.end_time)
+                                - greatest(iv.s_at, (v_day + w.start_offset) + w.start_time)) as secs
+        from (
+          select s.id as staff_id, s.profile_id as uid, s.sort_order, pr.role,
+                 pr.user_group as grp,
+                 (v_day + a.start_offset) + a.start_time as s_at,
+                 (v_day + b.end_offset) + b.end_time as e_at
+          from staff_plan sp
+          join staff s on s.id = sp.staff_id and s.active and s.profile_id is not null and s.department = any (cfg.departments)
+          join profiles pr on pr.id = s.profile_id and pr.active
+          join shift_types a on a.code = sp.start_code
+          join shift_types b on b.code = sp.end_code
+          where sp.plan_date = v_day and sp.absence_code is null
+            and not exists (select 1 from leave_requests lr   -- v67: onaylı izinli kişi havuza girmez (plan satırı yazılmaz)
+                            where lr.status = 'approved' and v_day between lr.date_from and lr.date_to
+                              and (lr.staff_id = s.id or (lr.staff_id is null and lr.user_id = s.profile_id)))
+        ) iv
+        cross join shift_types w
+        where w.code in ('A', 'B', 'C')
+      ) ov
+      where ov.secs > 0
+      order by ov.staff_id, ov.secs desc, ov.shift
+    ) pk;
+
+    -- 2) İşlenecek görevler ve maddeler (zor olandan kolaya, süreye göre sıralı)
+    select coalesce(jsonb_agg(to_jsonb(z) order by z.ord), '[]'::jsonb)
+      into work
+    from (
+      select w.*, (row_number() over (order by coalesce(cardinality(w.grps), 99), w.due_at nulls last, w.title, w.kind, w.sort, w.id))::int as ord
+      from (
+        select 't' as kind, x.id, x.shift, x.allowed_groups as grps, coalesce(k.mgr_only, false) as mgr_only,
+               x.assignee, x.auto_assigned as auto, x.due_at, x.title, 0 as sort
+        from tasks x
+        join shift_types sh on sh.code = x.shift
+        left join categories k on k.id = x.category_id
+        where x.due_date = v_day and x.status = 'open' and x.template_id is not null and x.group_id is null
+          and (v_day + sh.end_offset) + sh.end_time > v_now
+        union all
+        select 'i', i.id, x.shift, x.allowed_groups, coalesce(k.mgr_only, false), i.assignee, i.auto_assigned, x.due_at, x.title, i.sort
+        from task_items i
+        join tasks x on x.id = i.task_id
+        join shift_types sh on sh.code = x.shift
+        left join categories k on k.id = x.category_id
+        where x.due_date = v_day and x.status = 'open' and x.template_id is not null and x.group_id is null
+          and not i.done and (v_day + sh.end_offset) + sh.end_time > v_now
+      ) w
+    ) z;
+
+    -- 3) O günkü mevcut yük: iptal edilmemiş tüm atanmış görevler ve maddeler (elle atananlar ve tamamlananlar dahil)
+    select coalesce(jsonb_object_agg(l.uid::text, l.n), '{}'::jsonb)
+      into loads
+    from (
+      select u.uid, count(*) as n
+      from (
+        select x.assignee as uid from tasks x
+        where x.due_date = v_day and x.status <> 'cancelled' and x.assignee is not null
+        union all
+        select i.assignee from task_items i join tasks x on x.id = i.task_id
+        where x.due_date = v_day and x.status <> 'cancelled' and i.assignee is not null
+      ) u
+      group by u.uid
+    ) l;
+
+    tgt := '{}'::jsonb;
+
+    -- 4) Sistemin önceki ataması hâlâ geçerliyse kalır; geçersizse yük düşer ve yeniden seçilecek
+    for r in select q.kind, q.id, q.shift, q.grps, q.mgr_only, q.assignee, q.due_at
+             from jsonb_to_recordset(work) as q(kind text, id uuid, shift text, grps text[], mgr_only boolean, assignee uuid, auto boolean, due_at timestamptz)
+             where q.auto and q.assignee is not null loop
+      if exists (select 1 from jsonb_to_recordset(pool) as c(uid uuid, shift text, grp text, role text, ord int, s_at timestamp)
+                 where c.uid = r.assignee and c.shift = r.shift and group_ok(c.grp, c.role, r.grps) and not (r.mgr_only and c.role = 'receptionist')
+                 and (r.due_at is null or (c.s_at at time zone 'Europe/Nicosia') < r.due_at)) then
+        tgt := tgt || jsonb_build_object(r.kind || ':' || r.id::text, r.assignee);
+      else
+        v_uid := r.assignee::text;
+        loads := jsonb_set(loads, array[v_uid], to_jsonb(greatest(coalesce((loads ->> v_uid)::int, 0) - 1, 0)), true);
+      end if;
+    end loop;
+
+    -- 5) Atanmamış (ya da yeniden seçilecek) her satır için en az yüklü uygun kişi
+    for r in select q.kind, q.id, q.shift, q.grps, q.mgr_only, q.due_at
+             from jsonb_to_recordset(work) as q(kind text, id uuid, shift text, grps text[], mgr_only boolean, assignee uuid, auto boolean, ord int, due_at timestamptz)
+             where (q.assignee is null or q.auto)
+             order by q.ord loop
+      v_key := r.kind || ':' || r.id::text;
+      if tgt ? v_key then continue; end if;
+      v_pick := null;
+      select c.uid into v_pick
+      from jsonb_to_recordset(pool) as c(uid uuid, shift text, grp text, role text, ord int, s_at timestamp)
+      where c.shift = r.shift and group_ok(c.grp, c.role, r.grps) and not (r.mgr_only and c.role = 'receptionist')
+        and (r.due_at is null or (c.s_at at time zone 'Europe/Nicosia') < r.due_at)
+      order by coalesce((loads ->> c.uid::text)::int, 0), c.ord, c.uid
+      limit 1;
+      tgt := tgt || jsonb_build_object(v_key, v_pick);
+      if v_pick is not null then
+        v_uid := v_pick::text;
+        loads := jsonb_set(loads, array[v_uid], to_jsonb(coalesce((loads ->> v_uid)::int, 0) + 1), true);
+      end if;
+    end loop;
+
+    -- 6) Yalnızca değişenler yazılır
+    for r in select q.kind, q.id, q.assignee, q.auto
+             from jsonb_to_recordset(work) as q(kind text, id uuid, assignee uuid, auto boolean)
+             where tgt ? (q.kind || ':' || q.id::text) loop
+      v_new := (tgt ->> (r.kind || ':' || r.id::text))::uuid;
+      if v_new is null then
+        if r.auto then
+          if r.kind = 't' then update tasks set assignee = null, auto_assigned = false where id = r.id;
+          else update task_items set assignee = null, auto_assigned = false where id = r.id; end if;
+          n_cleared := n_cleared + 1;
+        else
+          n_none := n_none + 1;
+        end if;
+      elsif r.auto and r.assignee = v_new then
+        n_kept := n_kept + 1;
+      else
+        if r.kind = 't' then
+          update tasks set assignee = v_new, auto_assigned = true where id = r.id;
+          n_tasks := n_tasks + 1;
+        else
+          update task_items set assignee = v_new, auto_assigned = true where id = r.id;
+          n_items := n_items + 1;
+        end if;
+      end if;
+    end loop;
+  end loop;
+
+  perform set_config('app.auto_assign', '', true);
+  return jsonb_build_object('enabled', true, 'days', n_days, 'tasks', n_tasks, 'items', n_items,
+                            'kept', n_kept, 'cleared', n_cleared, 'unassigned', n_none);
+end $$;
+
+-- 2) publish_shift_draft artık apply_plan_assignments sonucunu döndürür (arayüz kaç atama yapıldığını gösterir)
+drop function if exists publish_shift_draft(date);
+create function publish_shift_draft(ws date) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare g jsonb; res jsonb;
+begin
+  if coalesce(my_role(), '') not in ('admin','supervisor') then raise exception 'Yetkiniz yok'; end if;
+  select grid into g from shift_drafts where week_start = ws;
+  if g is null then raise exception 'Taslak bulunamadı'; end if;
+  delete from staff_plan where plan_date between ws and ws + 6 and staff_id::text in (select jsonb_object_keys(g));
+  insert into staff_plan (staff_id, plan_date, start_code, end_code, absence_code, block, uncertain)
+  select s.key::uuid, d.key::date,
+    case when v ~ '^[A-FM](-[A-FM])?$' then split_part(v, '-', 1) end,
+    case when v ~ '^[A-FM](-[A-FM])?$' then coalesce(nullif(split_part(v, '-', 2), ''), v) end,
+    case when v !~ '^[A-FM](-[A-FM])?$' then v end,
+    nullif(d.value->>'block', ''), false
+  from jsonb_each(g) s, jsonb_each(s.value) d, lateral (select d.value->>'v' as v) x
+  where coalesce(v, '') <> '' and d.key::date between ws and ws + 6;
+  res := apply_plan_assignments(ws, ws + 6);
+  return res;   -- v67: yayın sonucu arayüzde gösterilir ({"enabled": false} = görev atama sistemi kapalı)
+end $$;
+revoke all on function publish_shift_draft(date) from public, anon;
+grant execute on function publish_shift_draft(date) to authenticated;
+
+-- 3) İletişim görevleri vardiya bitince kendiliğinden tamamlanır
+--    * İletişim kategorisi ada göre bulunur (v56 ile aynı ifade). Yalnızca açık, 'normal' türdeki görevler kapanır;
+--      bitiş = görevin vardiyasının bitiş anı (A 16:00, B 24:00, C ertesi gün 08:00, Europe/Nicosia).
+--    * Tamamlayan kişi boş kalır (sistem kapattı); denetim kaydında "Sistem" görünür.
+--    * Tamamlanmamış alt maddesi olan görev kapanmaz (İletişim'de alt madde beklenmez; yalnızca güvenlik koşulu).
+--    * Tekrar çalıştırmak zararsızdır: süresi dolmuş hepsini kapatır, bir çalışma kaçsa sonraki toplar.
+create or replace function close_contact_tasks() returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  perform set_config('app.auto_assign', '1', true);   -- denetim kaydı "Sistem" yazsın
+  with kapat as (
+    update tasks t set status = 'done'
+    from shift_types sh, categories k
+    where sh.code = t.shift and k.id = t.category_id
+      and t.status = 'open' and t.kind = 'normal'
+      and k.name ~ '^\s*[iİ][lL][eE][tT][iİ][sşSŞ][iİ][mM]'
+      and (((t.due_date + sh.end_offset) + sh.end_time) at time zone 'Europe/Nicosia') <= now()
+      and not exists (select 1 from task_items i where i.task_id = t.id and not i.done)
+    returning 1
+  )
+  select count(*) into n from kapat;
+  perform set_config('app.auto_assign', '', true);
+  return n;
+end $$;
+revoke execute on function close_contact_tasks() from public, anon, authenticated;
+grant execute on function close_contact_tasks() to service_role;
+
+-- 4) Zamanlama: her saat başından 1 dakika sonra (Nicosia UTC+2/+3 tam saatte olduğundan yerel saatte de aynıdır).
+--    pg_cron kurulamazsa migration yine de uygulanır: Supabase > Database > Extensions > pg_cron'u açıp bu bloğu yeniden çalıştırın.
+--    O zamana kadar günlük 07:00 cron'u (/api/cron) aynı fonksiyonu yedek olarak çağırır.
+do $$
+begin
+  create extension if not exists pg_cron;
+  perform cron.schedule('iletisim-kapat', '1 * * * *', 'select public.close_contact_tasks()');
+exception when others then
+  raise warning 'pg_cron zamanlaması kurulamadı (%). Supabase > Database > Extensions > pg_cron açıp bu bloğu yeniden çalıştırın.', sqlerrm;
+end $$;
+
+-- ===== Doğrulama (SQL Editor'da elle çalıştırın; hepsi salt okunur) =====
+-- 1) Bitmiş vardiyaların ve elle atanmış görevlerin atamaları yayın öncesi / sonrası aynı olmalı. Yayından ÖNCE ve SONRA çalıştırıp çıktıları karşılaştırın:
+--    select id, assignee, auto_assigned from tasks where due_date = (now() at time zone 'Europe/Nicosia')::date and template_id is not null order by id;
+-- 2) Onaylı izinli kişiye (staff_id boş, yalnızca user_id'li izin dahil) bugün sistem ataması kalmamalı. Beklenen: 0 satır
+--    select s.full_name, t.title from staff s
+--      join leave_requests l on l.status = 'approved' and (now() at time zone 'Europe/Nicosia')::date between l.date_from and l.date_to
+--           and (l.staff_id = s.id or (l.staff_id is null and l.user_id = s.profile_id))
+--      join tasks t on t.assignee = s.profile_id and t.due_date = (now() at time zone 'Europe/Nicosia')::date and t.auto_assigned and t.status = 'open';
+-- 3) due_at boş bir görev kuraldan muaftır; sistem ataması almış olabilir (satır çıkması normaldir, hata değildir):
+--    select id, title, assignee from tasks where due_at is null and status = 'open' and auto_assigned;
+-- 4) Başlangıç kuralı: planda görevin bitişinden SONRA başlayan kişiye sistem ataması olmamalı. Beklenen: 0 satır
+--    select t.title, t.due_at, sp.start_code from tasks t
+--      join staff s on s.profile_id = t.assignee
+--      join staff_plan sp on sp.staff_id = s.id and sp.plan_date = t.due_date
+--      join shift_types st on st.code = sp.start_code
+--      where t.auto_assigned and t.status = 'open' and t.due_at is not null
+--        and ((t.due_date + st.start_offset) + st.start_time) at time zone 'Europe/Nicosia' >= t.due_at;
+-- 5) İletişim kapatma: zamanlama var ve çalışıyor mu? Beklenen: bir satır, active = true; ikinci sorguda status = 'succeeded'
+--    select jobname, schedule, active from cron.job where jobname = 'iletisim-kapat';
+--    select status, return_message, start_time from cron.job_run_details order by start_time desc limit 3;
+--    Süresi dolmuş açık İletişim görevi kalmamalı. Beklenen: 0 satır
+--    select t.id, t.title, t.shift, t.due_date from tasks t join categories k on k.id = t.category_id
+--      join shift_types sh on sh.code = t.shift
+--      where t.status = 'open' and t.kind = 'normal' and k.name ~ '^\s*[iİ][lL][eE][tT][iİ][sşSŞ][iİ][mM]'
+--        and (((t.due_date + sh.end_offset) + sh.end_time) at time zone 'Europe/Nicosia') <= now() - interval '70 minutes';
+--    Sistemin kapattığı görevlerde tamamlayan boş olmalı. Beklenen: completed_by boş, completed_at dolu
+--    select id, title, completed_by, completed_at from tasks where status = 'done' and completed_by is null order by completed_at desc limit 5;
+

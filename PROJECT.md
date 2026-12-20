@@ -2,7 +2,7 @@
 
 - **Repo:** https://github.com/huseyingur/onburo-gorev (MIT license; moved from `hgfom2/onburo-gorev`)
 - **Live:** https://onburo-gorev.vercel.app
-- **Last updated:** 2026-12-19, latest migration `v60` (v58 / v59: leave requests; v60: task levels and role power replaced by allowed groups). The repo was last fully rescanned on 2026-12-18 (files, migrations, `schema.sql`, tests). Of the review findings (§10) only the ones marked *re-checked 2026-12-18* were compared with the code again; the rest date from `v40` (2026-12-06)
+- **Last updated:** 2026-12-19, latest migration `v67` (v67: task-assignment rules and automatic closing of İletişim tasks; v66: Bilgi Merkezi, §11.4; v65: Misafir&Takip category removed; v58 / v59: leave requests; v60: task levels and role power replaced by allowed groups). The repo was last fully rescanned on 2026-12-18 (files, migrations, `schema.sql`, tests). Of the review findings (§10) only the ones marked *re-checked 2026-12-18* were compared with the code again; the rest date from `v40` (2026-12-06)
 - **Scope:** source code, SQL and config in the repo only. The app was not run and the live Supabase / Vercel settings were not inspected, so anything marked *verify* depends on those.
 - **Database rules:** `onburo/supabase/CLAUDE.md`.
 - **Companion file:** `CLAUDE.md` holds the short working rules for AI assistants. This file is the long-form description.
@@ -70,6 +70,7 @@ onburo-gorev/
     │   ├── plan.js               ← shift plan, Excel import, staff matching, staff list and card
     │   ├── planning.js           ← LeavePage, AutoPage (auto-assign settings), GenPage (shift generator page)
     │   ├── shiftgen.js           ← shift generator dialog (draft grid, publish)
+    │   ├── wiki.js, wikiadmin.js, wikiedit.js, wikifeedback.js, wikibackup.js, wikiblocks.js ← Bilgi Merkezi: reading and search, admin list, editor, feedback, ZIP backup, block renderer
     │   ├── leave.js              ← off / leave requests; admin entry of approved leave, week / department filters, read-only team view (v58 / v59)
     │   ├── ops.js                ← "Haftalık Operasyon" board (day / week), weather, FX
     │   ├── setup.js              ← Weekly Setup: reservations, duty managers, VIP rules, events
@@ -95,6 +96,7 @@ onburo-gorev/
     │   ├── shiftplan.js          ← Excel reader + shift plan parser (pure functions)
     │   ├── shiftgen.js           ← shift generator rules and defaults (pure)
     │   ├── staffcard.js, staffsort.js ← seniority / age helpers, staff ordering (pure)
+    │   ├── wiki/                 ← Bilgi Merkezi pure logic: blocks (rules, mirrors SQL `wiki_valid_blocks`), draft, search, route, order, feedback, export + zip (backup), date, categories
     │   ├── hotelimport.js        ← reservation list and duty manager Excel parsers (pure)
     │   ├── hotelstats.js         ← occupancy, density score, VIP rules, groups (pure)
     │   ├── beo.js                ← BEO PDF → group form fields
@@ -105,12 +107,13 @@ onburo-gorev/
     │   ├── bulkusers.js          ← bulk user list parser (pure)
     │   └── image.js              ← browser JPEG compression
     ├── supabase/
-    │   ├── schema.sql            ← v1–v60 merged, plus the unnumbered shift generator / staff card files (not v33–v39, v54)
-    │   ├── migration_v2 … v60.sql ← no v4, v41, v49, v50 file (v49 / v50 exist only in schema.sql); v33–v38 deleted
+    │   ├── schema.sql            ← v1–v67 merged, plus the unnumbered shift generator / staff card files (not v33–v39, v54)
+    │   ├── migration_v2 … v67.sql ← no v4, v41, v49, v50 file (v49 / v50 exist only in schema.sql); v33–v38 deleted
     │   ├── migration_shift_generator.sql, migration_staff_card.sql, migration_staff_hired_on.sql ← unnumbered
     │   ├── rollback_v51.sql
+    │   ├── wiki_metrics.sql      ← Bilgi Merkezi metrics: read-only queries run by hand in the SQL Editor (not a migration)
     │   └── CLAUDE.md             ← database rules
-    └── test/                     ← checkin, io (PDF → compare), kayit, onay, presence, shift colour tests + fixtures
+    └── test/                     ← checkin, io (PDF → compare), kayit, onay, presence, shift colour, Bilgi Merkezi (`wiki-*.test.mjs`, `fake-db`, `schema-sync`) tests + fixtures; `test/sql/` = database tests on a throwaway PostgreSQL (`bash test/sql/run.sh`)
 ```
 
 ## 4. Architecture
@@ -137,11 +140,12 @@ onburo-gorev/
 | Channel duty (v48–v53) | `duty_channels`, `duty_assignments`, `duty_log` |
 | Shift closing (v55) | `shift_closings`; `handover_notes.closed_at` / `closed_by` |
 | Check-in Kontrol (v46, v47, v57) | `kb_sessions`, `kb_entries` (registration forms), `checkin_reports`, `checkin_report_rows`, `checkin_settings`, `concept_map`, `room_alias`, `checkin_room_map` |
+| Bilgi Merkezi (v66) | `wiki_pages` (published pages), `wiki_drafts` (one draft per page, optimistic lock), `wiki_page_versions` (replaced versions), `wiki_feedback` ("info wrong / did not understand") |
 | Court (tables not in repo) | `court_apartments`, `court_reservations`, `court_log`; `court_can()` is in `migration_v54.sql` only |
 | Other | `app_presence`, `handover_notes`, `announcements`, `announcement_reads`, `announcement_files`, `audit_log`, `login_attempts` (service role only) |
-| Storage | `kasa-raporlari` (JPEG, 2 MB), `bilgilendirme-ekleri` (JPG / PNG / PDF, 5 MB); both private |
+| Storage | `kasa-raporlari` (JPEG, 2 MB), `bilgilendirme-ekleri` (JPG / PNG / PDF, 5 MB), `wiki-foto` (JPEG, 2 MB); all private |
 
-Key functions and triggers: `my_role`, `my_user_group`, `group_ok`, `can_do`, `has_perm`, `leave_team`, `cat_visible`, `norm_name`; `guard_task_update`, `guard_task_others`, `guard_item_update`, `guard_group_update`, `guard_announcement`, `guard_leave`; `check_*_assignee`; `copy_template_items`; `sync_task_from_items`; `stamp_task_completion`, `stamp_announcement`, `flag_auto_assign`; `audit_row`; RPCs `generate_group_tasks`, `import_shift_plan`, `apply_plan_assignments`, `import_reservations`, `publish_shift_draft`, `add_manual_leave`; channel duty `apply_channel_assignments`, `claim_channel`, `duty_pool`; shift closing `devir_durum`, `devir_onizleme`, `devir_ver`, `devir_al`, `devir_iade`, `devir_notu_kapat`; check-in approval `onaya_gonder`, `onay_karar`, `onay_sira`, `kb_iptal`, `purge_checkin_reports`; `my_team`, `task_mine`.
+Key functions and triggers: `my_role`, `my_user_group`, `group_ok`, `can_do`, `has_perm`, `leave_team`, `cat_visible`, `norm_name`; `guard_task_update`, `guard_task_others`, `guard_item_update`, `guard_group_update`, `guard_announcement`, `guard_leave`; `check_*_assignee`; `copy_template_items`; `sync_task_from_items`; `stamp_task_completion`, `stamp_announcement`, `flag_auto_assign`; `audit_row`; RPCs `generate_group_tasks`, `import_shift_plan`, `apply_plan_assignments`, `import_reservations`, `publish_shift_draft`, `add_manual_leave`; channel duty `apply_channel_assignments`, `claim_channel`, `duty_pool`; shift closing `devir_durum`, `devir_onizleme`, `devir_ver`, `devir_al`, `devir_iade`, `devir_notu_kapat`; check-in approval `onaya_gonder`, `onay_karar`, `onay_sira`, `kb_iptal`, `purge_checkin_reports`; `my_team`, `task_mine`; Bilgi Merkezi `wiki_publish`, `wiki_valid_blocks`, `wiki_is_editor`, `wiki_pages_audit`.
 
 > Naming trap: in the UI "Görev şablonları" means `task_presets` (quick fill); recurring definitions are `templates` ("Tekrarlayan").
 > Training module: added in v33–v38 and **removed in v39** (tables and functions dropped). Issue #41 (onboarding) will start fresh.
@@ -176,6 +180,7 @@ Module permissions (`role_permissions`, group × module → view / add / edit / 
 
 | Key | Label | Who |
 |---|---|---|
+| wiki | Bilgi Merkezi | everyone signed in (group Günlük, not a permission module); admin and manager (`role = 'admin'`) also get the admin list `#wiki/yonetim` (feedback, pages, archive, order, ZIP backup) and the editor `#wiki/duzenle/<draft>`; emergency pages `#wiki/acil` are never locked |
 | mine | Bugün | everyone; also tasks where only a sub-item is assigned, open follow-ups, day summary, channel duty, quick task |
 | ops | Haftalık Operasyon | per permission `operasyon` (data from Weekly Setup) |
 | bilgi | Duyuru Merkezi | per permission |
@@ -204,8 +209,8 @@ The old `request` page (Misafir Talep ve Takip) is gone; guest requests are crea
 - **Cash handover:** cannot be marked done without a `cash_handovers` row (giver ≠ receiver, JPEG report ≤ 1.8 MB after browser compression).
 - **Follow-up tasks (Misafir&Takip):** created by anyone, always unassigned, visible in every shift from start day until the end date or completion, not counted as "unassigned".
 - **Yönetim / Grup categories:** `mgr_only`; hidden from receptionist-role users. Group tasks are generated in shift B (v24) and never assigned to receptionist-role rule owners.
-- **Auto-assignment (v23, v40):** when enabled in Görev atama sistemi, `apply_plan_assignments` distributes unassigned template-generated tasks and open sub-items to people on the day's plan (account linked to `staff`, department in the configured list). Half-shifts (D, E, F, M) map to the shift they overlap most. Least loaded person wins; the person's group must be in the task's allowed groups (v60; empty = everyone; tasks with fewer allowed groups are placed first). Admin and Manager are excluded from the pool. Manual assignments are never touched; system ones carry `auto_assigned` and show a "Plana göre" badge. Runs from cron, plan import, staff matching, the settings dialog and template creation / resume. (v65) A person must start before the task's `due_at` by their real plan start (nobody eligible = the task stays unassigned), approved leave removes the person from the pool even without a plan row, and the Görev atama sistemi page has "Görevleri şimdi yeniden ata" (rest of the week). Vardiya planı opens the current week from the published plan; "Yayınla ve görevleri yeniden ata" reports how many tasks changed.
-- **Contact tasks auto-close (v65):** `close_contact_tasks()` marks open İletişim-category tasks done when their shift ends (A 16:00, B 24:00, C 08:00 next day). pg_cron runs it hourly at :01 (`iletisim-kapat`); `/api/cron` calls it daily as a backup. `completed_by` is left empty.
+- **Auto-assignment (v23, v40):** when enabled in Görev atama sistemi, `apply_plan_assignments` distributes unassigned template-generated tasks and open sub-items to people on the day's plan (account linked to `staff`, department in the configured list). Half-shifts (D, E, F, M) map to the shift they overlap most. Least loaded person wins; the person's group must be in the task's allowed groups (v60; empty = everyone; tasks with fewer allowed groups are placed first). Admin and Manager are excluded from the pool. Manual assignments are never touched; system ones carry `auto_assigned` and show a "Plana göre" badge. Runs from cron, plan import, staff matching, the settings dialog and template creation / resume. (v67) A person must start before the task's `due_at` by their real plan start (nobody eligible = the task stays unassigned), approved leave removes the person from the pool even without a plan row, and the Görev atama sistemi page has "Görevleri şimdi yeniden ata" (rest of the week). Vardiya planı opens the current week from the published plan; "Yayınla ve görevleri yeniden ata" reports how many tasks changed.
+- **Contact tasks auto-close (v67):** `close_contact_tasks()` marks open İletişim-category tasks done when their shift ends (A 16:00, B 24:00, C 08:00 next day). pg_cron runs it hourly at :01 (`iletisim-kapat`); `/api/cron` calls it daily as a backup. `completed_by` is left empty.
 - **Channel duty (v48–v53):** `duty_channels` (WhatsApp / mail, with a weight) are distributed per shift over the people on the plan (`duty_pool`: receptionist, santralist, supervisor, shift leader); least weighted load wins. A person can take a channel over (`self`) or a manager assigns it (`manual`); both survive re-runs. Deleted channels keep their history. Runs from cron and from the screen.
 - **Shift closing (v55, v56):** open Checklist tasks block closing; the outgoing and the incoming person sign with their PIN (`/api/devir`); every carried-over task needs a reason (İletişim category tasks are left out); open handover notes stay open until `closed_at`. A returned closing (`iade`) can be redone.
 - **Check-in reports (v46, v47):** sessions go `acik` → `bekliyor` → `onaylandi` or `geri`; the approver must be supervisor rank or higher, must not be one of the preparers, and must outrank the highest-ranked preparer (an admin may approve an admin's report); ranks: supervisor 2, manager 3, admin 4 (`onay_sira`, mirrored in `lib/onay.js`). Raw PDF / Excel files are not stored; result rows are deleted after the retention period (default 30 days, approved reports 1 year; cron runs `purge_checkin_reports`).
@@ -230,7 +235,7 @@ The old `request` page (Misafir Talep ve Takip) is gone; guest requests are crea
 | `CRON_SECRET` | ✔ | Bearer token the cron endpoint checks |
 | `RESEND_API_KEY`, `MAIL_FROM`, `APP_URL` | optional | Morning reminder emails |
 
-**New install:** create a Supabase project → run `supabase/schema.sql` (it now contains everything through v59 and the shift generator / staff card; do not run v33–v39 and do not run old migration files on top) → create the court tables from the live project or skip the court page (no script in the repo; `migration_v54.sql` only replaces `court_can()` and needs them) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
+**New install:** create a Supabase project → run `supabase/schema.sql` (it now contains everything through v67 and the shift generator / staff card; do not run v33–v39 and do not run old migration files on top) → create the court tables from the live project or skip the court page (no script in the repo; `migration_v54.sql` only replaces `court_can()` and needs them) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
 
 **Schedule (`onburo/vercel.json`):** daily 07:00 Europe/Nicosia, `GET /api/cron`, checks `CRON_SECRET`. Generates today's tasks (with catch-up), runs auto-assignment and channel duty distribution, sends reminder emails, deletes old audit / login-attempt / presence rows and expired check-in reports.
 
@@ -288,6 +293,8 @@ No code for either until its requirements are approved.
 
 ### 11.1 Onboarding, training and performance evaluation
 
+**Status (2026-12-19):** the first stage, the Knowledge Center (Bilgi Merkezi), is built (v66, §11.4). Onboarding, regular training and the quarterly performance evaluation are **not built yet**; they need their own approved design.
+
 Four parts: Knowledge Center, onboarding, continuous training, quarterly performance reviews with development plans. One hotel first, data model ready for about 100.
 
 Agreed:
@@ -314,6 +321,51 @@ Related existing pieces: `handover.js` (shift handover notes), cash handover in 
 ### 11.3 Shift closing (built, v55)
 
 Page `#kapat`: open checklist tasks block closing; cash form photo plus PIN signatures of the outgoing and incoming person; a reason for every carried-over task; open handover notes carry forward. Page `#devirler` (module `devir_takip`) lists closings and unclosed shifts. v56 leaves İletişim category tasks out of the closing. The v55 file adds `shift_leader` to the user groups; `court_can()` in the live database is not in the repo (§10 finding 13).
+
+### 11.4 Bilgi Merkezi (built, v66)
+
+Page `#wiki` (all signed-in users). Pages belong to one of six categories (`acil`, `prosedur`, `nasil`, `gorev`, `otel`, `kalici`) and consist of blocks (heading, text, steps, warning, photo, video link). Block rules exist twice, in `wiki_valid_blocks()` (SQL) and `lib/wiki/blocks.js`, and are tested against the same examples (`test/fixtures/wiki-blocks.json`). Search runs in the browser. Editors are Yönetici and Manager (`role = 'admin'`): they write a draft in the app, upload photos to the private bucket `wiki-foto`, and publish with `wiki_publish()`, which checks the draft's `updated_at` stamp (two editors cannot overwrite each other silently). Every page has a "Bu bilgi yanlış / anlamadım" button; staff can send but not read feedback; the admin list shows it with a badge on the menu link. Archived pages are hidden from staff. The audit log records `wiki_pages` changes **without content** (`İçerik: değişti`); old content is kept only in `wiki_page_versions`. The audit log itself is kept 1 year (§8).
+
+#### Bilgi Merkezi: yanlış yayını geri alma
+
+Every publish of an existing page first copies the version it replaces into `wiki_page_versions` (kept indefinitely, readable by editors only). There is no screen for it; rollback is done by hand in the SQL Editor, as in this recipe (it is run by a test, `test/sql/wiki_rollback.test.sql`):
+
+```sql
+-- 1) List the page's versions, newest first, and note the id of the one to restore
+select v.id, v.replaced_at, v.title
+from wiki_page_versions v join wiki_pages p on p.id = v.page_id
+where p.title = '<current title of the page>'
+order by v.replaced_at desc;
+
+-- 2) Keep the wrong version too: copy the page's current state into the versions
+insert into wiki_page_versions (page_id, category, title, blocks, published_at, published_by)
+select id, category, title, blocks, published_at, published_by from wiki_pages where id = '<PAGE_ID>';
+
+-- 3) Write the chosen version back (sort order is left as it is)
+update wiki_pages p
+set category = v.category, title = v.title, blocks = v.blocks, published_at = now(), updated_at = now()
+from wiki_page_versions v
+where v.id = '<VERSION_ID>' and p.id = v.page_id;
+```
+
+Notes: the audit log does **not** hold old content, so it cannot be used for this. The ZIP backup contains only the current pages and drafts, no versions. If an editor has an open draft of that page, it still holds the wrong text: delete it ("Taslağı sil") before the next edit.
+
+#### Bilgi Merkezi: bilinen sınırlar
+
+- Offline, even the Acil pages do not open (there is no offline cache).
+- The ZIP backup has no restore path: it is read-only and for keeping. Feedback is not in the backup.
+- Feedback has no rate limit and resolved feedback is never deleted (no retention period).
+- A photo removed from a block stays in the `wiki-foto` bucket.
+- There is no `lang` column: content is Turkish only. Multilingual pages would need a new migration.
+- `wiki_drafts.source` is reserved for a future AI tool (draft with sources, never published without approval); humans cannot write it.
+- There is no usage counter (which pages are read how often).
+- The backup is built in the browser: memory use is about three times the photo bytes, so it stops at 200 MB.
+
+#### Bilgi Merkezi: yedek
+
+The Yönetici owns the backup: admin list → "Dışa aktar (yedek)" downloads a ZIP (`index.html`, one HTML file per page, photos, `veri.json`; opens offline). Suggested rhythm: once a month and after every large content change. The Supabase database backup does **not** include the photos in storage, so the ZIP backup is really needed, not optional.
+
+Metrics: `onburo/supabase/wiki_metrics.sql` (read-only queries, run by hand in the SQL Editor: open feedback and the age of the oldest, median time to resolve, pages not updated for 90 days, pages per category). One manual measure: once a month the Yönetici asks three staff members "Son ay Bilgi Merkezi'nde aradığınızı buldunuz mu?".
 
 ## 12. Open issues on GitHub (2026-12-14, not re-checked on 2026-12-18: no GitHub API access in that session)
 
