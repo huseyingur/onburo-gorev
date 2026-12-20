@@ -114,3 +114,9 @@ test('PDF rapor modeli: özet, kontrolü yapan, onaylayan', () => {
   assert.match(meta['Onaylayan'], /^Bora /);
   assert.equal(meta['Rapor tarihi ve saati'], '13.12.2026 14:30');
 });
+
+test('telefon: boş, -, 0 eksik; maskeli veya gerçek numara var sayılır', async () => {
+  const { noPhone } = await import('../lib/kayit/phone.js');
+  for (const p of ['', ' ', '-', '0', '000 -']) assert.ok(noPhone(p), p);
+  for (const p of ['***0X***', '0532 111 22 33', '+90 532 1112233']) assert.ok(!noPhone(p), p);
+});
