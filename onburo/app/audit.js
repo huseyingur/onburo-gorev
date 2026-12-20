@@ -5,7 +5,7 @@ import { fmtD, fmtDT, timeOf, dateOf, opDayStr, addDays } from '../lib/util';
 import { WIKI_CATEGORIES } from '../lib/wiki/categories';
 import { Loading, LoadError, Empty, Field, Segmented, SearchBox, errText, DateInput } from './ui';
 
-const TABLES = { tasks: 'Görev', templates: 'Şablon', profiles: 'Kullanıcı', beo_groups: 'Grup', group_rules: 'Grup kuralı', task_items: 'Alt madde', cash_handovers: 'Kasa devri', announcements: 'Duyuru', announcement_files: 'Duyuru eki', assign_settings: 'Otomatik atama ayarı', duty_channels: 'Kanal', wiki_pages: 'Bilgi sayfası' };
+const TABLES = { tasks: 'Görev', templates: 'Şablon', profiles: 'Kullanıcı', beo_groups: 'Grup', group_rules: 'Grup kuralı', task_items: 'Alt madde', cash_handovers: 'Kasa devri', announcements: 'Duyuru', announcement_files: 'Duyuru eki', assign_settings: 'Görev atama sistemi ayarı', duty_channels: 'Kanal', wiki_pages: 'Bilgi sayfası' };
 const ACTIONS = { INSERT: 'Eklendi', UPDATE: 'Değiştirildi', DELETE: 'Silindi' };
 const FIELDS = { status: 'Durum', assignee: 'Sorumlu', title: 'Başlık', due_at: 'Son saat', due_date: 'Tarih', shift: 'Vardiya', description: 'Açıklama', cancel_reason: 'İptal sebebi',
   done: 'Yapıldı', label: 'Madde', role: 'Rol', active: 'Aktif', full_name: 'Ad', username: 'Kullanıcı adı', name: 'Ad', arrival: 'Giriş', departure: 'Çıkış', wristband: 'Bileklik',

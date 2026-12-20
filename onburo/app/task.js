@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { todayStr, dateOf, timeOf, fmtD, fmtDT, canTake } from '../lib/util';
+import { todayStr, dateOf, timeOf, fmtD, fmtDT, canTake, completerName } from '../lib/util';
 import { TASK_SELECT, itemsOf, cashOf, ItemsList, CashInfo } from './checklist';
 import { Icon, Menu } from './ui';
 import { SHIFTS, SHIFT_NAME, nameOf, initials, isChecklist, catColor, byDue } from './common';
@@ -64,7 +64,7 @@ export function Task({ t, c, who, showCat, inShift, fold }) {
           ) : who && (t.assignee || !hasItems) && <span className="meta">{c.names[t.assignee] || 'Atanmamış'}</span>}
         </div>
         {t.status === 'done' && t.completed_at && (
-          <div className="desc">✓ {c.names[t.completed_by] || 'Bilinmiyor'} · {dateOf(t.completed_at) === t.due_date ? timeOf(t.completed_at) : fmtDT(t.completed_at)}</div>
+          <div className="desc">✓ {completerName(c.names, t.completed_by)} · {dateOf(t.completed_at) === t.due_date ? timeOf(t.completed_at) : fmtDT(t.completed_at)}</div>
         )}
         {cancelled && <div className="desc">İptal sebebi: {t.cancel_reason}{t.cancelled_by ? ` (${c.names[t.cancelled_by] || ''})` : ''}</div>}
         {pending && !cancelled && t.kind === 'normal' && <div className="hint">Tüm maddeler işaretlenince görev kendiliğinden tamamlanır.</div>}

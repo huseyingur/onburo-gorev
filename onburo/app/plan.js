@@ -3,10 +3,11 @@
    Not: Pazartesi için yazılan C (gece) vardiyası Salı 00:00-08:00 arasıdır; "A + F" A'nın başlangıcından F'nin bitişine kadardır. */
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { todayStr, addDays, monday, fmtD, zonedIso } from '../lib/util';
+import { todayStr, opDayStr, addDays, monday, fmtD, zonedIso } from '../lib/util';
 import { readWorkbook, parseWorkbook, rangeText, fmtClock, slotOf } from '../lib/shiftplan';
 import { useLeaves, LeaveTab, covers } from './leave';
 import { ShiftGen } from './shiftgen';
+import { autoText, reassign } from './assign';
 import { dayStats } from '../lib/hotelstats';
 import { fetchAll } from './data';
 import { compareStaff, groupOf, groupRank } from '../lib/staffsort';
@@ -16,16 +17,6 @@ import { Modal, Segmented, Field, Msg, Loading, LoadError, Empty, toast, ask, er
 const DAY = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
 const dayName = s => DAY[(new Date(s + 'T00:00:00Z').getUTCDay() + 6) % 7];
 const codeText = r => (r.absence_code || (r.end_code && r.end_code !== r.start_code ? `${r.start_code} + ${r.end_code}` : r.start_code));
-
-/* Plan ya da personel eşleşmesi değişince atamayı yeniden dağıtır (ayar kapalıysa veritabanı hiçbir şey yapmaz).
-   Varsayılan aralık: şu anki operasyon günü ile bugün. Yalnızca atanmamış ya da sistemin atadığı açık satırlara dokunur. */
-const reapply = () => supabase.rpc('apply_plan_assignments');
-const autoText = ({ data, error }) => {
-  if (error) return `Görevler plana göre atanamadı: ${errText(error)}`;
-  if (!data?.enabled) return '';
-  const n = data.tasks + data.items;
-  return `Plana göre ${n ? `${n} atama yapıldı` : 'yeni atama gerekmedi'}${data.cleared ? `, ${data.cleared} atama kaldırıldı` : ''}${data.unassigned ? `, ${data.unassigned} görev için uygun kişi yok` : ''}.`;
-};
 
 /* Satırın saat metni. C gibi ertesi gün başlayan vardiyada bunu açıkça yazar. */
 function timeText(r, types) {
@@ -322,7 +313,7 @@ function ImportDialog({ types, onClose, onDone }) {
     };
     const { data, error } = await supabase.rpc('import_shift_plan', { p: payload });
     if (error) { setBusy(false); setErr(errText(error)); return; }
-    const auto = await reapply(); // plan değişti: bugünkü görevler yeni plana göre yeniden dağıtılır (ayar açıksa)
+    const auto = await reassign(); // plan değişti: bugünkü görevler yeni plana göre yeniden dağıtılır (ayar açıksa)
     setBusy(false);
     clean(); toast(`Plan yüklendi: ${data.staff} personel, ${data.rows} günlük kayıt${data.deactivated ? `, ${data.deactivated} personel pasif yapıldı` : ''}. ${autoText(auto)}`.trim(), auto.error ? { error: true } : {});
     onDone(payload.weeks[0]?.week_start);
@@ -383,8 +374,8 @@ export function StaffPage({ c }) {
     const { data, error } = await supabase.from('staff').update(patch).eq('id', s.id).select('id');
     if (error || !data?.length) { toast('Kaydedilemedi: ' + (error ? errText(error) : 'yetkiniz yok.'), { error: true }); return; }
     load(); c.bump();
-    // Hesap eşleşmesi ya da aktiflik değişti: kişi otomatik atama havuzuna girer ya da çıkar
-    const auto = await reapply();
+    // Hesap eşleşmesi ya da aktiflik değişti: kişi görev atama sistemi havuzuna girer ya da çıkar
+    const auto = await reassign();
     const text = autoText(auto);
     if (text && (auto.error || auto.data.tasks + auto.data.items + auto.data.cleared > 0)) { toast(text, auto.error ? { error: true } : {}); c.bump(); }
   };
@@ -495,7 +486,7 @@ function CardBody({ s, c, onSaved }) {
   </>);
 }
 
-/* ---------- Otomatik görev atama ayarı (admin / süpervizör) ---------- */
+/* ---------- Görev atama sistemi ayarı (admin / süpervizör) ---------- */
 export function AutoDialog({ staff, onDone }) {
   const [cfg, setCfg] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -517,9 +508,18 @@ export function AutoDialog({ staff, onDone }) {
     setErr(''); setBusy(true);
     const { data, error } = await supabase.from('assign_settings').update({ enabled: cfg.enabled, departments: cfg.departments }).eq('id', 1).select('id');
     if (error || !data?.length) { setBusy(false); setErr('Kaydedilemedi: ' + (error ? errText(error) : 'yetkiniz yok.')); return; }
-    const auto = await reapply(); // açıldıysa hemen uygulanır; kapalıysa hiçbir şey yapmaz
+    const auto = await reassign(); // açıldıysa hemen uygulanır; kapalıysa hiçbir şey yapmaz
     setBusy(false);
-    toast(`Otomatik atama ${cfg.enabled ? 'açık' : 'kapalı'}. ${autoText(auto)}`.trim(), auto.error ? { error: true } : {});
+    toast(`Görev atama sistemi ${cfg.enabled ? 'açık' : 'kapalı'}. ${autoText(auto)}`.trim(), auto.error ? { error: true } : {});
+    onDone();
+  };
+
+  // Plana dokunmadan bu haftanın kalanını yeniden dağıtır (ör. vardiya ya da izin değişikliğinden sonra)
+  const rerun = async () => {
+    setBusy(true);
+    const auto = await reassign(opDayStr(), addDays(monday(todayStr()), 6));
+    setBusy(false);
+    toast(autoText(auto) || 'Görev atama sistemi kapalı. Önce ayarı açıp kaydedin.', auto.error ? { error: true } : {});
     onDone();
   };
 
@@ -529,7 +529,7 @@ export function AutoDialog({ staff, onDone }) {
       <Msg>{err}</Msg>
       {!cfg && !err && <Loading rows={2} />}
       {cfg && (<>
-        <label className="toggle"><input type="checkbox" checked={cfg.enabled} onChange={e => set({ enabled: e.target.checked })} /><b>Shift planına göre otomatik ata</b></label>
+        <label className="toggle"><input type="checkbox" checked={cfg.enabled} onChange={e => set({ enabled: e.target.checked })} /><b>Görev atama sistemi: shift planına göre ata</b></label>
         <div className="field">
           <span className="label">Hangi bölümlerin personeline atansın?</span>
           <div className="pills" role="group" aria-label="Bölümler">
@@ -543,12 +543,13 @@ export function AutoDialog({ staff, onDone }) {
           <div className="hint">Plandaki bir kişiye atama yapılabilmesi için "Personel" ekranında uygulama hesabıyla eşleşmiş olması gerekir.</div>
         </div>
         <div className="notice"><span>
-          <b>Nasıl çalışır?</b> O gün izinli olmayan kişiler arasından, aynı vardiyada o gün en az görevi olana verilir. Rol gücü görev derecesinden düşük olan kişiye verilmez; yönetim kategorisindeki görevler resepsiyonistlere verilmez.
+          <b>Nasıl çalışır?</b> O gün izinli olmayan kişiler arasından, aynı vardiyada o gün en az görevi olana verilir. Görevin izin verilen gruplarında olmayan kişiye verilmez; yönetim kategorisindeki görevler resepsiyonistlere verilmez. Kişi, görevin bitiş saatinden önce işe başlamış olmalıdır (ör. 12:00'de başlayan kişiye 09:00'da biten görev verilmez; uygun kişi yoksa görev Atanmamış listesinde kalır). Onaylı izinli kişiye atama yapılmaz.
           Yarım vardiyalar (D, E, F, M…) en çok örtüştükleri vardiyaya sayılır. Elle atadığınız görevlere dokunulmaz; elle değiştirdiğiniz atama sonradan değişmez.
           Her sabah, plan yüklenince, personel eşleşmesi değişince ve bu sayfada kaydedince çalışır. Biten vardiyaların görevlerine dokunulmaz.
         </span></div>
         <div className="actions">
-          <button type="button" className="btn" onClick={save} disabled={busy}>{busy ? 'Kaydediliyor…' : cfg.enabled ? 'Kaydet ve uygula' : 'Kaydet'}</button>
+          <button type="button" className="btn" onClick={save} disabled={busy}>{busy ? 'Kaydediliyor…' : cfg.enabled ? 'Kaydet ve uygula' : 'Kaydet'}</button>{' '}
+          <button type="button" className="btn ghost" onClick={rerun} disabled={busy}>Görevleri şimdi yeniden ata</button>
         </div>
       </>)}
     </div>
