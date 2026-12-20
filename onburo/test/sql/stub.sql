@@ -1,6 +1,6 @@
 -- Yerel test düzeneği: Supabase'in `auth` ve `storage` şemalarının, rollerinin ve denetim tetikleyicisinin
 -- yalnızca testlerin ihtiyaç duyduğu kadarını taklit eder. Canlı veritabanında ÇALIŞTIRILMAZ.
--- Sıra: stub.sql → supabase/migration_v65.sql → blok örnekleri → test/sql/*.test.sql (bkz. run.sh)
+-- Sıra: stub.sql → supabase/migration_v66.sql → blok örnekleri → test/sql/*.test.sql (bkz. run.sh)
 
 -- Roller (Supabase'deki gibi)
 create role anon nologin;

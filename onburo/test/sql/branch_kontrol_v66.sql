@@ -1,4 +1,4 @@
--- v65 KONTROL SORGULARI — Supabase branch'inde, migration_v65.sql çalıştırıldıktan SONRA, SQL Editor'de tek tek çalıştırın.
+-- v66 KONTROL SORGULARI — Supabase branch'inde, migration_v66.sql çalıştırıldıktan SONRA, SQL Editor'de tek tek çalıştırın.
 -- Üçü de bir şey kalıcı olarak yazmaz. (Yerel testlerde stub kullanıldığı için bunları gerçek veritabanında görmek gerekir.)
 
 -- ===== 1) Fotoğraf politikaları yalnızca wiki-foto deposuna bağlı mı? =====

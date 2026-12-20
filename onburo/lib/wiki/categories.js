@@ -1,4 +1,4 @@
-/* Bilgi Merkezi kategorileri. Anahtarlar SQL'deki check listesiyle (migration_v65.sql: wiki_pages.category) aynı olmalı;
+/* Bilgi Merkezi kategorileri. Anahtarlar SQL'deki check listesiyle (migration_v66.sql: wiki_pages.category) aynı olmalı;
    test/wiki-blocks.test.mjs ikisini karşılaştırır. Sıra: listelerde ve aramada eşitlik bozmada bu sıra kullanılır. */
 
 export const WIKI_CATEGORIES = [

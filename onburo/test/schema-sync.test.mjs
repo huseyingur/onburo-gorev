@@ -1,5 +1,5 @@
 // schema.sql, migration dosyalarıyla aynı SQL'i içermeli (supabase/CLAUDE.md kuralı).
-// Yalnızca Bilgi Merkezi migration'ı (v65) için denetlenir; eski dosyaların bir kısmı schema.sql'de yoktur.
+// Yalnızca Bilgi Merkezi migration'ı (v66) için denetlenir; eski dosyaların bir kısmı schema.sql'de yoktur.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -15,11 +15,11 @@ function govde(sql) {
   return sql.slice(sql.indexOf('\n', a) + 1, b + 1).trim()
 }
 
-test('schema.sql, migration_v65.sql gövdesini aynen içerir', () => {
+test('schema.sql, migration_v66.sql gövdesini aynen içerir', () => {
   const schema = read('schema.sql')
-  assert.ok(schema.includes(govde(read('migration_v65.sql'))), 'migration_v65.sql gövdesi schema.sql içinde bulunamadı (sona ekleyin)')
+  assert.ok(schema.includes(govde(read('migration_v66.sql'))), 'migration_v66.sql gövdesi schema.sql içinde bulunamadı (sona ekleyin)')
 })
 
-test('schema.sql v65 bölümü başlığı var', () => {
-  assert.match(read('schema.sql'), /^-- ===== v65: Bilgi Merkezi/m)
+test('schema.sql v66 bölümü başlığı var', () => {
+  assert.match(read('schema.sql'), /^-- ===== v66: Bilgi Merkezi/m)
 })

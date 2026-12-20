@@ -3480,7 +3480,7 @@ update public.task_presets set allowed_groups = (select array_agg(distinct x) fr
 update public.role_permissions set can_view = false, can_add = false, can_edit = false, can_delete = false
   where user_group in ('trainee','gr','kort') and module = 'vardiya';
 
--- ===== v65: Bilgi Merkezi (wiki) — sayfalar, taslaklar, sürüm geçmişi, bildirimler, fotoğraf deposu =====
+-- ===== v66: Bilgi Merkezi (wiki) — sayfalar, taslaklar, sürüm geçmişi, bildirimler, fotoğraf deposu =====
 -- Blok doğrulaması. Aynı kurallar lib/wiki/blocks.js içinde de var (validateBlocks); ikisi test/fixtures/wiki-blocks.json
 -- örnekleriyle birlikte sınanır, birini değiştirirseniz ötekini de değiştirin.
 --  * Uzunluk Unicode kod noktasıyla sayılır (char_length = JS'te Array.from(s).length).

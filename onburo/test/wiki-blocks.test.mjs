@@ -19,7 +19,7 @@ const ornekler = JSON.parse(readFileSync(new URL('./fixtures/wiki-blocks.json', 
 /* ---------- Kategoriler ---------- */
 
 test('kategori anahtarları SQL migration\'daki check listesiyle aynı sırada', () => {
-  const sql = readFileSync(new URL('../supabase/migration_v65.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../supabase/migration_v66.sql', import.meta.url), 'utf8');
   const m = sql.match(/category text not null check \(category in \(([^)]*)\)\)/);
   assert.ok(m, 'migration\'da kategori check satırı bulunamadı');
   const sqlKeys = [...m[1].matchAll(/'([a-z]+)'/g)].map((x) => x[1]);

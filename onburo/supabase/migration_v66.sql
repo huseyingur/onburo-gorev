@@ -1,4 +1,4 @@
--- v65: Bilgi Merkezi (wiki) — sayfalar, taslaklar, sürüm geçmişi, bildirimler ve fotoğraf deposu.
+-- v66: Bilgi Merkezi (wiki) — sayfalar, taslaklar, sürüm geçmişi, bildirimler ve fotoğraf deposu.
 -- v64'ten sonra, Supabase > SQL Editor'de bir kez çalıştırın. Kodu yayınlamadan ÖNCE çalıştırın (uygulama bu tablolara dayanır).
 -- Var olan hiçbir tabloyu, politikayı veya işlevi değiştirmez; yalnızca yeni nesneler ekler
 -- (storage.objects'e üç yeni wiki_foto_* politikası ve storage.buckets'a wiki-foto satırı dahil).

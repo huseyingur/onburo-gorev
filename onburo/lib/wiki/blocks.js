@@ -1,6 +1,6 @@
 /* Bilgi Merkezi sayfa blokları: doğrulama, temizleme ve küçük yardımcılar (saf fonksiyonlar, Node'da test edilir).
 
-   Doğrulama kuralları supabase/migration_v65.sql içindeki wiki_valid_blocks ile AYNI olmalıdır; ikisi
+   Doğrulama kuralları supabase/migration_v66.sql içindeki wiki_valid_blocks ile AYNI olmalıdır; ikisi
    test/fixtures/wiki-blocks.json örnekleriyle birlikte sınanır. Birini değiştirirseniz ötekini ve örnekleri de değiştirin.
    Ortak kurallar: uzunluk Unicode kod noktasıyla sayılır (SQL char_length = Array.from(s).length); metinler boş olamaz;
    fazladan anahtarlar yok sayılır; video yalnızca https:// ve yalnızca yazdırılabilir ASCII (boşluk ve kullanıcı:parola@ yok);

@@ -2,7 +2,7 @@
 
 - **Repo:** https://github.com/huseyingur/onburo-gorev (MIT license; moved from `hgfom2/onburo-gorev`)
 - **Live:** https://onburo-gorev.vercel.app
-- **Last updated:** 2026-12-19, latest migration `v65` (v65: Bilgi Merkezi, §11.4; v58 / v59: leave requests; v60: task levels and role power replaced by allowed groups). The repo was last fully rescanned on 2026-12-18 (files, migrations, `schema.sql`, tests). Of the review findings (§10) only the ones marked *re-checked 2026-12-18* were compared with the code again; the rest date from `v40` (2026-12-06)
+- **Last updated:** 2026-12-19, latest migration `v66` (v66: Bilgi Merkezi, §11.4; v58 / v59: leave requests; v60: task levels and role power replaced by allowed groups). The repo was last fully rescanned on 2026-12-18 (files, migrations, `schema.sql`, tests). Of the review findings (§10) only the ones marked *re-checked 2026-12-18* were compared with the code again; the rest date from `v40` (2026-12-06)
 - **Scope:** source code, SQL and config in the repo only. The app was not run and the live Supabase / Vercel settings were not inspected, so anything marked *verify* depends on those.
 - **Database rules:** `onburo/supabase/CLAUDE.md`.
 - **Companion file:** `CLAUDE.md` holds the short working rules for AI assistants. This file is the long-form description.
@@ -107,8 +107,8 @@ onburo-gorev/
     │   ├── bulkusers.js          ← bulk user list parser (pure)
     │   └── image.js              ← browser JPEG compression
     ├── supabase/
-    │   ├── schema.sql            ← v1–v65 merged, plus the unnumbered shift generator / staff card files (not v33–v39, v54)
-    │   ├── migration_v2 … v65.sql ← no v4, v41, v49, v50 file (v49 / v50 exist only in schema.sql); v33–v38 deleted
+    │   ├── schema.sql            ← v1–v66 merged, plus the unnumbered shift generator / staff card files (not v33–v39, v54)
+    │   ├── migration_v2 … v66.sql ← no v4, v41, v49, v50 file (v49 / v50 exist only in schema.sql); v33–v38 deleted
     │   ├── migration_shift_generator.sql, migration_staff_card.sql, migration_staff_hired_on.sql ← unnumbered
     │   ├── rollback_v51.sql
     │   ├── wiki_metrics.sql      ← Bilgi Merkezi metrics: read-only queries run by hand in the SQL Editor (not a migration)
@@ -140,7 +140,7 @@ onburo-gorev/
 | Channel duty (v48–v53) | `duty_channels`, `duty_assignments`, `duty_log` |
 | Shift closing (v55) | `shift_closings`; `handover_notes.closed_at` / `closed_by` |
 | Check-in Kontrol (v46, v47, v57) | `kb_sessions`, `kb_entries` (registration forms), `checkin_reports`, `checkin_report_rows`, `checkin_settings`, `concept_map`, `room_alias`, `checkin_room_map` |
-| Bilgi Merkezi (v65) | `wiki_pages` (published pages), `wiki_drafts` (one draft per page, optimistic lock), `wiki_page_versions` (replaced versions), `wiki_feedback` ("info wrong / did not understand") |
+| Bilgi Merkezi (v66) | `wiki_pages` (published pages), `wiki_drafts` (one draft per page, optimistic lock), `wiki_page_versions` (replaced versions), `wiki_feedback` ("info wrong / did not understand") |
 | Court (tables not in repo) | `court_apartments`, `court_reservations`, `court_log`; `court_can()` is in `migration_v54.sql` only |
 | Other | `app_presence`, `handover_notes`, `announcements`, `announcement_reads`, `announcement_files`, `audit_log`, `login_attempts` (service role only) |
 | Storage | `kasa-raporlari` (JPEG, 2 MB), `bilgilendirme-ekleri` (JPG / PNG / PDF, 5 MB), `wiki-foto` (JPEG, 2 MB); all private |
@@ -234,7 +234,7 @@ The old `request` page (Misafir Talep ve Takip) is gone; guest requests are crea
 | `CRON_SECRET` | ✔ | Bearer token the cron endpoint checks |
 | `RESEND_API_KEY`, `MAIL_FROM`, `APP_URL` | optional | Morning reminder emails |
 
-**New install:** create a Supabase project → run `supabase/schema.sql` (it now contains everything through v65 and the shift generator / staff card; do not run v33–v39 and do not run old migration files on top) → create the court tables from the live project or skip the court page (no script in the repo; `migration_v54.sql` only replaces `court_can()` and needs them) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
+**New install:** create a Supabase project → run `supabase/schema.sql` (it now contains everything through v66 and the shift generator / staff card; do not run v33–v39 and do not run old migration files on top) → create the court tables from the live project or skip the court page (no script in the repo; `migration_v54.sql` only replaces `court_can()` and needs them) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
 
 **Schedule (`onburo/vercel.json`):** daily 07:00 Europe/Nicosia, `GET /api/cron`, checks `CRON_SECRET`. Generates today's tasks (with catch-up), runs auto-assignment and channel duty distribution, sends reminder emails, deletes old audit / login-attempt / presence rows and expired check-in reports.
 
@@ -292,7 +292,7 @@ No code for either until its requirements are approved.
 
 ### 11.1 Onboarding, training and performance evaluation
 
-**Status (2026-12-19):** the first stage, the Knowledge Center (Bilgi Merkezi), is built (v65, §11.4). Onboarding, regular training and the quarterly performance evaluation are **not built yet**; they need their own approved design.
+**Status (2026-12-19):** the first stage, the Knowledge Center (Bilgi Merkezi), is built (v66, §11.4). Onboarding, regular training and the quarterly performance evaluation are **not built yet**; they need their own approved design.
 
 Four parts: Knowledge Center, onboarding, continuous training, quarterly performance reviews with development plans. One hotel first, data model ready for about 100.
 
@@ -321,7 +321,7 @@ Related existing pieces: `handover.js` (shift handover notes), cash handover in 
 
 Page `#kapat`: open checklist tasks block closing; cash form photo plus PIN signatures of the outgoing and incoming person; a reason for every carried-over task; open handover notes carry forward. Page `#devirler` (module `devir_takip`) lists closings and unclosed shifts. v56 leaves İletişim category tasks out of the closing. The v55 file adds `shift_leader` to the user groups; `court_can()` in the live database is not in the repo (§10 finding 13).
 
-### 11.4 Bilgi Merkezi (built, v65)
+### 11.4 Bilgi Merkezi (built, v66)
 
 Page `#wiki` (all signed-in users). Pages belong to one of six categories (`acil`, `prosedur`, `nasil`, `gorev`, `otel`, `kalici`) and consist of blocks (heading, text, steps, warning, photo, video link). Block rules exist twice, in `wiki_valid_blocks()` (SQL) and `lib/wiki/blocks.js`, and are tested against the same examples (`test/fixtures/wiki-blocks.json`). Search runs in the browser. Editors are Yönetici and Manager (`role = 'admin'`): they write a draft in the app, upload photos to the private bucket `wiki-foto`, and publish with `wiki_publish()`, which checks the draft's `updated_at` stamp (two editors cannot overwrite each other silently). Every page has a "Bu bilgi yanlış / anlamadım" button; staff can send but not read feedback; the admin list shows it with a badge on the menu link. Archived pages are hidden from staff. The audit log records `wiki_pages` changes **without content** (`İçerik: değişti`); old content is kept only in `wiki_page_versions`. The audit log itself is kept 1 year (§8).
 

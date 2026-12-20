@@ -51,13 +51,13 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `app/checkin-map.js` · `pdfsave.js` | room-type map editor for Check-in Kontrol · PDF download |
 | `app/wiki.js` · `wikiadmin.js` · `wikiedit.js` · `wikifeedback.js` · `wikibackup.js` · `wikiblocks.js` | Bilgi Merkezi (page key `wiki`): reading and search, admin list (feedback, pages, archive, order), editor with photos and publish, "Bu bilgi yanlış / anlamadım" sheet and list, ZIP backup, block renderer |
 | `lib/wiki/` | Bilgi Merkezi pure logic (testable in Node): `blocks.js` (block rules), `draft.js`, `search.js`, `route.js`, `order.js`, `feedback.js`, `export.js` + `zip.js` (backup), `date.js`, `categories.js` |
-| `test/sql/` | database tests for v65 (Bilgi Merkezi) on a throwaway PostgreSQL (`bash test/sql/run.sh` from `onburo/`; never touches the live database) |
+| `test/sql/` | database tests for v66 (Bilgi Merkezi) on a throwaway PostgreSQL (`bash test/sql/run.sh` from `onburo/`; never touches the live database) |
 | `app/groups.js` · `plan.js` · `leave.js` · `ops.js` · `setup.js` · `announce.js` · `handover.js` · `audit.js` · `usage.js` · `settings.js` · `perms.js` · `roles.js` · `notify.js` | one screen or feature each |
 | `app/api/login`, `users`, `me`, `devir`, `cron`, `kur` | server routes (service role only here) |
 | `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `TASK_GROUPS`, `canTake` |
 | `lib/presence.js`, `shiftplan.js`, `hotelimport.js`, `hotelstats.js`, `beo.js` | pure parsers / calculators (testable in Node) |
 | `lib/prefs.js`, `supabase.js`, `nostore.js`, `image.js` | prefs, client, server fetch, JPEG compression |
-| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v65; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
+| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v66; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
 
 ## Code conventions
 
@@ -76,7 +76,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v66**. `schema.sql` holds everything through v65 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v67**. `schema.sql` holds everything through v66 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
 
 ## Domain gotchas
 
@@ -100,12 +100,12 @@ Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migratio
 - Shift generator: `shift_drafts` / `shift_gen_settings` are manager-only; `publish_shift_draft()` overwrites that week's `staff_plan` rows for the people in the draft. `staff_private` (phone, e-mail, housing, birth date) is readable by `role = 'admin'` only; never move those fields into `staff`.
 - Leave (v58): `leave_requests` rows carry `staff_id` (`user_id` may be null for staff without an account); managers enter approved leave only through `add_manual_leave()`; employees cannot request `R.I` (Resmi izin stays in `absence_types` for the Excel plan). Match leave to staff by `staff_id`, falling back to `user_id` = `staff.profile_id`. Read access (v59, `leave_read`): own rows; admin all rows; `user_group = 'supervisor'` (not shift_leader) all rows, read-only; `bellcaptain` only rows where `leave_team()` = `bellboy_buggy` (mirrors the default of `teamOf` in `lib/shiftgen.js`; keep both in step). Only admin decides or adds.
 - Check-in reports: status changes only via `onaya_gonder`, `onay_karar`, `kb_iptal` (v47); keep the approver rank in `lib/onay.js` in step with `onay_sira()`.
-- Bilgi Merkezi (v65): the browser may write only `archived_at` and `sort_order` on `wiki_pages`; content changes only through `wiki_publish()` (draft → page, copies the replaced version into `wiki_page_versions`). Editors are `my_role() = 'admin'` (Yönetici + Manager). Staff screens filter archived pages in the query **and** with `visiblePages`. Block rules live in `wiki_valid_blocks()` (SQL) **and** `lib/wiki/blocks.js`; change both together; both are tested against the same examples in `test/fixtures/wiki-blocks.json` (add a case there when a rule changes). The audit log for `wiki_pages` is content-free (`İçerik: değişti`); old content is only in `wiki_page_versions`. Every new table starts with `revoke all … from public, anon, authenticated`, then explicit grants.
+- Bilgi Merkezi (v66): the browser may write only `archived_at` and `sort_order` on `wiki_pages`; content changes only through `wiki_publish()` (draft → page, copies the replaced version into `wiki_page_versions`). Editors are `my_role() = 'admin'` (Yönetici + Manager). Staff screens filter archived pages in the query **and** with `visiblePages`. Block rules live in `wiki_valid_blocks()` (SQL) **and** `lib/wiki/blocks.js`; change both together; both are tested against the same examples in `test/fixtures/wiki-blocks.json` (add a case there when a rule changes). The audit log for `wiki_pages` is content-free (`İçerik: değişti`); old content is only in `wiki_page_versions`. Every new table starts with `revoke all … from public, anon, authenticated`, then explicit grants.
 
 ## Open items and upcoming features
 
 - Known issues are listed in `PROJECT.md` §10. Do not fix them silently; ask first.
-- Built: Bilgi Merkezi (v65). Upcoming (`PROJECT.md` §11): onboarding / regular training / performance evaluation (new build, not the v33–v38 code; Bilgi Merkezi is its first stage); the front desk "rate" control (check-in control and shift closing already exist). Requirements approved before any code.
+- Built: Bilgi Merkezi (v66). Upcoming (`PROJECT.md` §11): onboarding / regular training / performance evaluation (new build, not the v33–v38 code; Bilgi Merkezi is its first stage); the front desk "rate" control (check-in control and shift closing already exist). Requirements approved before any code.
 - UI renewal stages are tracked in `PLAN.md` (root).
 
 ## When finishing a task
