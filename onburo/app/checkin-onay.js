@@ -1,5 +1,5 @@
 'use client';
-/* Onay bekleyenler: voucher raporları ve kayıt belgesi oturumları, en eski gönderilen üstte */
+/* Onay bekleyenler: voucher raporları, kayıt belgesi ve eksik bilgi oturumları, en eski gönderilen üstte */
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { fmtDT } from '../lib/util';
@@ -9,9 +9,9 @@ export function OnayBekleyenler({ c, onOpen }) {
   const [list, setList] = useState(null); const [err, setErr] = useState('');
   useEffect(() => {
     const q = (t, cols) => supabase.from(t).select(cols).eq('status', 'bekliyor');
-    Promise.all([q('checkin_reports', 'id,kontrol_tarihi,created_by,submitted_by,submitted_at,ozet'), q('kb_sessions', 'id,kontrol_tarihi,created_by,submitted_by,submitted_at')]).then(([v, k]) => {
-      if (v.error || k.error) return setErr(errText(v.error || k.error));
-      setList([...v.data.map(x => ({ ...x, mode: 'voucher', tur: 'Voucher kontrolü' })), ...k.data.map(x => ({ ...x, mode: 'kayit', tur: 'Kayıt belgesi kontrolü' }))]
+    Promise.all([q('checkin_reports', 'id,kontrol_tarihi,created_by,submitted_by,submitted_at,ozet'), q('kb_sessions', 'id,kontrol_tarihi,created_by,submitted_by,submitted_at'), q('eb_sessions', 'id,kontrol_tarihi,created_by,submitted_by,submitted_at')]).then(([v, k, e]) => {
+      if (v.error || k.error || e.error) return setErr(errText(v.error || k.error || e.error));
+      setList([...v.data.map(x => ({ ...x, mode: 'voucher', tur: 'Voucher kontrolü' })), ...k.data.map(x => ({ ...x, mode: 'kayit', tur: 'Kayıt belgesi kontrolü' })), ...e.data.map(x => ({ ...x, mode: 'eksik', tur: 'Eksik bilgi kontrolü' }))]
         .sort((a, b) => String(a.submitted_at).localeCompare(String(b.submitted_at))));
     });
   }, []);
