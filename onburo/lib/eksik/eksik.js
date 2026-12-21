@@ -18,17 +18,19 @@ export function keyRows(rows) {
   });
 }
 
-function assertColumns(rows) {
+/* Sütun yoksa "herkes eksik" / "kimse eksik" denmez: açık hata verilir. Kimlik için hem TC hem Pasaport sütunu gerekir. */
+function assertColumns(rows, excludedMarkets = []) {
   if (!rows.length) return;
-  if (rows.every(r => r.tc === undefined && r.passport === undefined)) throw new Error('Listede TC Kimlik / Pasaport sütunu yok.');
+  if (rows.every(r => r.tc === undefined) || rows.every(r => r.passport === undefined)) throw new Error('Listede TC Kimlik / Pasaport sütunu yok.');
   if (rows.every(r => r.phone === undefined)) throw new Error('Listede Kontak Telefonu sütunu yok.');
+  if (excludedMarkets.length && rows.every(r => r.market === undefined)) throw new Error('Listede Market sütunu yok; elenecek marketler uygulanamaz.');
 }
 
 const lacks = (row, f) => (f === 'kimlik' ? isBlank(row.tc) && isBlank(row.passport) : isBlank(row.phone));
 
 /* Elenen marketler (excludedMarkets) atlanır; geri kalanlarda eksik kimlik / telefon listelenir */
 export function findMissing(rows, excludedMarkets = []) {
-  assertColumns(rows);
+  assertColumns(rows, excludedMarkets);
   const skip = new Set(excludedMarkets.map(market));
   const items = []; const checked = {}; const excluded = {};
   for (const { key, row } of keyRows(rows)) {

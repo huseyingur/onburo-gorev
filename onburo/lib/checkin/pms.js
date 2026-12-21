@@ -69,7 +69,7 @@ export function parsePms(sheets, { required = ['room', 'guests', 'arrival', 'dep
         price: Number(g(r, 'price')) || 0, currency: text(g(r, 'currency')), total: Number(g(r, 'total')) || 0,
         phone: col.phone ? text(g(r, 'phone')) : undefined, // undefined = listede telefon sütunu yok
         voucher: text(g(r, 'voucher')).replace(/\.0$/, ''),
-        market: text(g(r, 'market')),
+        market: col.market ? text(g(r, 'market')) : undefined, // undefined = listede Market sütunu yok
         tc: col.tc ? text(g(r, 'tc')) : undefined, passport: col.passport ? text(g(r, 'passport')) : undefined, // undefined = listede sütun yok
         rez_id: text(g(r, 'rezId')).replace(/\.0$/, '')
       });

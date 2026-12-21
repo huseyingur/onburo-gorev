@@ -15,8 +15,9 @@ export function usePendingChecks(ver) {
   useEffect(() => {
     const q = (t, cols) => supabase.from(t).select(cols).eq('status', 'bekliyor');
     Promise.all([q('checkin_reports', 'id,kontrol_tarihi,created_by,submitted_by,submitted_at,ozet'), q('kb_sessions', 'id,kontrol_tarihi,created_by,submitted_by,submitted_at'), q('eb_sessions', 'id,kontrol_tarihi,created_by,submitted_by,submitted_at')]).then(([v, k, e]) => {
-      if (v.error || k.error || e.error) return setErr(errText(v.error || k.error || e.error));
-      setList([...v.data.map(x => ({ ...x, mode: 'voucher', tur: 'Voucher kontrolü' })), ...k.data.map(x => ({ ...x, mode: 'kayit', tur: 'Kayıt belgesi kontrolü' })), ...e.data.map(x => ({ ...x, mode: 'eksik', tur: 'Eksik bilgi kontrolü' }))]
+      if (v.error || k.error) return setErr(errText(v.error || k.error));
+      const eb = e.error ? [] : e.data; // v69 henüz çalıştırılmadıysa voucher ve kayıt listeleri yine görünür
+      setList([...v.data.map(x => ({ ...x, mode: 'voucher', tur: 'Voucher kontrolü' })), ...k.data.map(x => ({ ...x, mode: 'kayit', tur: 'Kayıt belgesi kontrolü' })), ...eb.map(x => ({ ...x, mode: 'eksik', tur: 'Eksik bilgi kontrolü' }))]
         .sort((a, b) => String(a.submitted_at).localeCompare(String(b.submitted_at))));
     });
   }, [ver]);

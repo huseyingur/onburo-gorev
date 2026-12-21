@@ -160,7 +160,10 @@ function Session({ c, id, onBack }) {
   const verify = async () => {
     setBusy(true);
     try {
-      const out = verifyCompleted(items, entries, await readRows(fresh));
+      const { data: cur, error: ce } = await supabase.from('eb_entries').select('*').eq('session_id', id); // 15 sn'lik eski durum yerine anlık işaretler
+      if (ce) throw ce;
+      setEntries(cur);
+      const out = verifyCompleted(items, cur, await readRows(fresh));
       const bad = out.filter(o => o.sonuc !== 'dolu').length;
       const body = bad ? `${bad} kişi güncel raporda hâlâ eksik veya listede yok. Yine de onaya gönderilsin mi? Onaylayan bunu raporda görür.` : 'Tamamlandı işaretlenen tüm kayıtlar güncel raporda doğrulandı.';
       if (!(await ask({ title: bad ? 'Doğrulanamayan kayıtlar var' : 'Güncel rapor doğrulandı', body, confirm: 'Onaya gönder' }))) return;

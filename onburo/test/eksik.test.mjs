@@ -25,7 +25,7 @@ test('listede TC / Pasaport / Market sütunu yoksa alanlar undefined (boş deği
   const { rows } = parsePms(sheetOf(['Oda No', 'Misafir Adı'], [['715', 'TEST KISI']]), { required: ['room', 'guests'] });
   assert.equal(rows[0].tc, undefined);
   assert.equal(rows[0].passport, undefined);
-  assert.equal(rows[0].market, '');
+  assert.equal(rows[0].market, undefined);
 });
 
 import { isBlank, keyRows, findMissing, verifyCompleted } from '../lib/eksik/eksik.js';
@@ -108,4 +108,25 @@ test('eksikReport: güncel rapor yoksa (tamamlandı kaydı yok) doğrulama sıf�
   const m = eksikReport({ sess: { kontrol_tarihi: '2026-12-21', status: 'acik', created_by: 'u1', guncel: null }, items, entries: [], nameOf: () => '—' });
   assert.equal(Object.fromEntries(m.summary)['Tamamlanmadı'], 1);
   assert.equal(Object.fromEntries(m.summary)['Doğrulanamadı'], 0);
+});
+
+test('TC var ama Pasaport sütunu yoksa (ya da tersi) açık hata; yabancılar sessizce "kimlik eksik" sayılmaz', () => {
+  assert.throws(() => findMissing([R({ passport: undefined })], []), /TC Kimlik \/ Pasaport sütunu yok/);
+  assert.throws(() => findMissing([R({ tc: undefined })], []), /TC Kimlik \/ Pasaport sütunu yok/);
+});
+
+test('Market sütunu yokken market elemesi isteniyorsa açık hata; eleme listesi boşsa sorun yok', () => {
+  assert.throws(() => findMissing([R({ market: undefined, tc: '' })], ['MICE']), /Market sütunu yok/);
+  assert.equal(findMissing([R({ market: undefined, tc: '' })], []).items.length, 1);
+});
+
+test('eksikReport: güncel rapor yüklenmişken sonucu olmayan Tamamlandı kaydı Doğrulanamadı sayılır', () => {
+  const { items } = findMissing([R({ guests: 'A1', tc: '' }), R({ guests: 'B2', tc: '' })], []);
+  const k = n => items.find(i => i.guest === n).key;
+  const entries = [{ satir_key: k('A1'), tamamlandi: true, neden: '', updated_by: 'u1', updated_at: '2026-12-21T10:00:00Z' }, { satir_key: k('B2'), tamamlandi: true, neden: '', updated_by: 'u1', updated_at: '2026-12-21T10:01:00Z' }];
+  const sess = { kontrol_tarihi: '2026-12-21', status: 'bekliyor', created_by: 'u1', guncel: [{ key: k('A1'), sonuc: 'dolu', eksik: [] }] }; // B2 için sonuç yok
+  const sum = Object.fromEntries(eksikReport({ sess, items, entries, nameOf: () => 'x' }).summary);
+  assert.equal(sum['Tamamlandı'], 2);
+  assert.equal(sum['Doğrulandı'], 1);
+  assert.equal(sum['Doğrulanamadı'], 1);
 });

@@ -86,9 +86,10 @@ begin
       decided_by = null, decided_at = null, durum_notu = '' where id = p_id;
   elsif p_tur = 'eksik' then
     if v_status not in ('acik','geri') then raise exception 'Bu oturum onaya gönderilemez.'; end if;
-    if exists (select 1 from eb_entries where session_id = p_id and tamamlandi)
-       and (select guncel from eb_sessions where id = p_id) is null then
-      raise exception 'Tamamlandı işaretli kayıtlar için güncel rapor yüklenmeli.'; end if;
+    -- Tamamlandı işaretli HER kayıt güncel rapor doğrulamasında (guncel) yer almalı; boş, eski veya eksik guncel kabul edilmez
+    if exists (select 1 from eb_entries e where e.session_id = p_id and e.tamamlandi
+        and not exists (select 1 from eb_sessions s, jsonb_array_elements(coalesce(s.guncel, '[]'::jsonb)) g where s.id = p_id and g->>'key' = e.satir_key)) then
+      raise exception 'Tamamlandı işaretli her kayıt için güncel rapor doğrulaması gerekli.'; end if;
     update eb_sessions set status = 'bekliyor', submitted_by = auth.uid(), submitted_at = now(),
       decided_by = null, decided_at = null, durum_notu = '' where id = p_id;
   else
@@ -123,7 +124,8 @@ begin
     update kb_sessions set status = case when p_onay then 'onaylandi' else 'geri' end,
       decided_by = auth.uid(), decided_at = now(), durum_notu = btrim(coalesce(p_not,'')) where id = p_id;
   elsif p_tur = 'eksik' then
-    update eb_sessions set status = case when p_onay then 'onaylandi' else 'geri' end,
+    -- Geri gönderilen oturumda eski doğrulama silinir; düzeltmeden sonra güncel rapor yeniden yüklenir
+    update eb_sessions set status = case when p_onay then 'onaylandi' else 'geri' end, guncel = case when p_onay then guncel else null end,
       decided_by = auth.uid(), decided_at = now(), durum_notu = btrim(coalesce(p_not,'')) where id = p_id;
   else
     update checkin_reports set status = case when p_onay then 'onaylandi' else 'geri' end,
