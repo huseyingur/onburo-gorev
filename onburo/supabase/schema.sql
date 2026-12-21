@@ -4442,3 +4442,196 @@ create trigger audit_egitim_sections after insert or update or delete on public.
   for each row execute function public.egitim_audit();
 create trigger audit_egitim_subsections after insert or update or delete on public.egitim_subsections
   for each row execute function public.egitim_audit();
+
+-- ===== Program ve bölüm işlevleri (yalnızca Yönetici ve Manager; aksi halde 42501) =====
+-- Personel tabloları doğrudan değiştiremediği için program, bölüm, sıra ve arşiv işlemleri buradan yapılır.
+-- Ders ve soru içeriği taslak gövdesinde yazılır, egitim_yayinla ile canlı tablolara geçer.
+
+-- Bir pozisyon için boş program. p_group yukarıdaki egitim_programs.user_group listesinden biri olmalı (liste iki yerde: tablo kısıtı ve burası).
+create function public.egitim_program_olustur(p_group text, p_name text default '') returns uuid
+language plpgsql security definer set search_path = public as $$
+declare pid uuid; nm text := btrim(coalesce(p_name, ''));
+begin
+  if not wiki_is_editor() then
+    raise exception 'Bu işlem için yetkiniz yok.' using errcode = '42501';
+  end if;
+  if p_group is null or p_group not in ('supervisor','shift_leader','receptionist','santralist','rezidans','bellboy','bellcaptain','buggy') then
+    raise exception 'Bu pozisyon için eğitim programı oluşturulamaz.';
+  end if;
+  if char_length(nm) > 120 then
+    raise exception 'Program adı en çok 120 karakter olabilir.';
+  end if;
+  if exists (select 1 from egitim_programs where user_group = p_group and archived_at is null) then
+    raise exception 'Bu pozisyonun zaten bir programı var.';
+  end if;
+  insert into egitim_programs (user_group, name) values (p_group, nm) returning id into pid;
+  return pid;
+end $$;
+revoke execute on function public.egitim_program_olustur(text, text) from public, anon;
+grant execute on function public.egitim_program_olustur(text, text) to authenticated, service_role;
+
+-- Adıyla boş bölüm: sona eklenir, yayınlanmamıştır (personele görünmez); aynı işlemde boş taslağı açılır.
+create function public.egitim_bolum_olustur(p_program uuid, p_title text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare pg egitim_programs%rowtype; t text := btrim(coalesce(p_title, '')); sid uuid; so int;
+begin
+  if not wiki_is_editor() then
+    raise exception 'Bu işlem için yetkiniz yok.' using errcode = '42501';
+  end if;
+  select * into pg from egitim_programs where id = p_program for update;
+  if not found or pg.archived_at is not null then
+    raise exception 'Program bulunamadı veya arşivde.';
+  end if;
+  if char_length(t) = 0 then
+    raise exception 'Bölüm başlığı boş olamaz.';
+  end if;
+  if char_length(t) > 120 then
+    raise exception 'Bölüm başlığı en çok 120 karakter olabilir.';
+  end if;
+  select coalesce(max(sort_order), 0) + 1 into so from egitim_sections where program_id = p_program and archived_at is null;
+  insert into egitim_sections (program_id, title, sort_order) values (p_program, t, so) returning id into sid;
+  insert into egitim_drafts (section_id, body)
+    values (sid, jsonb_build_object('title', t, 'target_days', 7, 'test_size', 10, 'subsections', '[]'::jsonb));
+  return sid;
+end $$;
+revoke execute on function public.egitim_bolum_olustur(uuid, text) from public, anon;
+grant execute on function public.egitim_bolum_olustur(uuid, text) to authenticated, service_role;
+
+-- Bölüm sırası: dizi, programın arşivlenmemiş bölümlerinin tam kümesi olmalı (eksik, fazla, tekrarlı veya başka programın kimliği hata).
+-- Arşivli bölümlerin sırası değişmez. Program satırı kilitlenir; bölüm ekleme ve sıralama birbirini beklemeden çalışmaz.
+create function public.egitim_bolum_sirala(p_program uuid, p_order uuid[]) returns void
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if not wiki_is_editor() then
+    raise exception 'Bu işlem için yetkiniz yok.' using errcode = '42501';
+  end if;
+  if p_order is null then
+    raise exception 'Sıra boş olamaz.';
+  end if;
+  perform 1 from egitim_programs where id = p_program for update;
+  if not found then
+    raise exception 'Program bulunamadı.';
+  end if;
+  n := coalesce(array_length(p_order, 1), 0);
+  if (select count(*) from egitim_sections where program_id = p_program and archived_at is null) <> n
+     or (select count(distinct x) from unnest(p_order) x) <> n
+     or exists (select 1 from unnest(p_order) x
+                where not exists (select 1 from egitim_sections s where s.id = x and s.program_id = p_program and s.archived_at is null)) then
+    raise exception 'Sıralama, programın arşivlenmemiş tüm bölümlerini tam olarak bir kez içermelidir.';
+  end if;
+  update egitim_sections s set sort_order = o.ord
+    from unnest(p_order) with ordinality as o(id, ord) where s.id = o.id;
+end $$;
+revoke execute on function public.egitim_bolum_sirala(uuid, uuid[]) from public, anon;
+grant execute on function public.egitim_bolum_sirala(uuid, uuid[]) to authenticated, service_role;
+
+-- İç kancalar: arşivlemeyi engelleyecek bir neden varsa metnini döner, yoksa null. Tarayıcı rollerine KAPALI.
+-- v69'da hiçbir atama olmadığı için her zaman null; v70 gövdeleri değiştirir (açık atamalı bölüm / program arşivlenmez).
+create function public.egitim_bolum_arsiv_engeli(p_section uuid) returns text
+language plpgsql security definer set search_path = public as $$
+begin
+  return null;
+end $$;
+revoke execute on function public.egitim_bolum_arsiv_engeli(uuid) from public, anon, authenticated;
+grant execute on function public.egitim_bolum_arsiv_engeli(uuid) to service_role;
+create function public.egitim_program_arsiv_engeli(p_program uuid) returns text
+language plpgsql security definer set search_path = public as $$
+begin
+  return null;
+end $$;
+revoke execute on function public.egitim_program_arsiv_engeli(uuid) from public, anon, authenticated;
+grant execute on function public.egitim_program_arsiv_engeli(uuid) to service_role;
+
+-- Bölümü, alt bölümlerini ve sorularını arşivler (silmez: ilerleme kayıtları bozulmasın); taslağı silinir.
+-- Önce kanca sorulur: engel varsa hiçbir şey değişmez ve kancanın metni hata olarak döner.
+create function public.egitim_bolum_arsivle(p_section uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare sec egitim_sections%rowtype; msg text;
+begin
+  if not wiki_is_editor() then
+    raise exception 'Bu işlem için yetkiniz yok.' using errcode = '42501';
+  end if;
+  select * into sec from egitim_sections where id = p_section for update;
+  if not found then
+    raise exception 'Bölüm bulunamadı.';
+  end if;
+  if sec.archived_at is not null then
+    raise exception 'Bölüm zaten arşivde.';
+  end if;
+  msg := egitim_bolum_arsiv_engeli(p_section);
+  if msg is not null then
+    raise exception '%', msg;
+  end if;
+  update egitim_questions set archived_at = now()
+    where archived_at is null and subsection_id in (select id from egitim_subsections where section_id = p_section);
+  update egitim_subsections set archived_at = now() where section_id = p_section and archived_at is null;
+  delete from egitim_drafts where section_id = p_section;
+  update egitim_sections set archived_at = now() where id = p_section;
+end $$;
+revoke execute on function public.egitim_bolum_arsivle(uuid) from public, anon;
+grant execute on function public.egitim_bolum_arsivle(uuid) to authenticated, service_role;
+
+-- Programı ve tüm bölümlerini (alt bölüm, soru, taslak dahil) arşivler; pozisyonun yeni program kurmasına yer açar.
+create function public.egitim_program_arsivle(p_program uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare pg egitim_programs%rowtype; msg text;
+begin
+  if not wiki_is_editor() then
+    raise exception 'Bu işlem için yetkiniz yok.' using errcode = '42501';
+  end if;
+  select * into pg from egitim_programs where id = p_program for update;
+  if not found then
+    raise exception 'Program bulunamadı.';
+  end if;
+  if pg.archived_at is not null then
+    raise exception 'Program zaten arşivde.';
+  end if;
+  msg := egitim_program_arsiv_engeli(p_program);
+  if msg is not null then
+    raise exception '%', msg;
+  end if;
+  update egitim_questions set archived_at = now()
+    where archived_at is null and subsection_id in
+      (select ss.id from egitim_subsections ss join egitim_sections s on s.id = ss.section_id where s.program_id = p_program);
+  update egitim_subsections set archived_at = now()
+    where archived_at is null and section_id in (select id from egitim_sections where program_id = p_program);
+  delete from egitim_drafts where section_id in (select id from egitim_sections where program_id = p_program);
+  update egitim_sections set archived_at = now() where program_id = p_program and archived_at is null;
+  update egitim_programs set archived_at = now() where id = p_program;
+end $$;
+revoke execute on function public.egitim_program_arsivle(uuid) from public, anon;
+grant execute on function public.egitim_program_arsivle(uuid) to authenticated, service_role;
+
+-- Düzenleme için taslağı hazırlar: varsa onun updated_at damgasını döner (iyimser kilit için); yoksa canlı bölümün arşivlenmemiş
+-- alt bölüm ve sorularından (sıra korunur) taslağı kurar ve damgasını döner. Arşivli bölüm için hata.
+create function public.egitim_taslak_ac(p_section uuid) returns timestamptz
+language plpgsql security definer set search_path = public as $$
+declare sec egitim_sections%rowtype; d timestamptz; b jsonb;
+begin
+  if not wiki_is_editor() then
+    raise exception 'Bu işlem için yetkiniz yok.' using errcode = '42501';
+  end if;
+  select * into sec from egitim_sections where id = p_section for update;
+  if not found then
+    raise exception 'Bölüm bulunamadı.';
+  end if;
+  if sec.archived_at is not null then
+    raise exception 'Arşivdeki bölümün taslağı açılamaz.';
+  end if;
+  select updated_at into d from egitim_drafts where section_id = p_section;
+  if found then
+    return d;
+  end if;
+  b := jsonb_build_object('title', sec.title, 'target_days', sec.target_days, 'test_size', sec.test_size, 'subsections', coalesce((
+    select jsonb_agg(jsonb_build_object('id', ss.id, 'title', ss.title, 'blocks', ss.blocks, 'questions', coalesce((
+        select jsonb_agg(jsonb_build_object('id', q.id, 'text', q.body, 'options', q.options, 'correct', q.correct_option,
+                                            'test_only', q.test_only) order by q.sort_order, q.id)
+        from egitim_questions q where q.subsection_id = ss.id and q.archived_at is null), '[]'::jsonb))
+      order by ss.sort_order, ss.id)
+    from egitim_subsections ss where ss.section_id = p_section and ss.archived_at is null), '[]'::jsonb));
+  insert into egitim_drafts (section_id, body) values (p_section, b) returning updated_at into d;
+  return d;
+end $$;
+revoke execute on function public.egitim_taslak_ac(uuid) from public, anon;
+grant execute on function public.egitim_taslak_ac(uuid) to authenticated, service_role;
