@@ -18,7 +18,7 @@ Hotel front-office task app (Grand Sapphire, Cyprus). Next.js 14 App Router + pl
 cd onburo && npm install
 npm run dev      # local
 npm run build    # production build check
-node --test test/*.test.mjs   # 49 tests (check-in / kayıt, onay, presence, shift colours); needs npm install first (pdfjs-dist)
+node --test test/*.test.mjs   # check-in / kayıt / eksik, onay, nav, presence, shift colours …; needs npm install first (pdfjs-dist)
 ```
 
 Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `PIN_PEPPER` (never change), `CRON_SECRET`, optional `RESEND_API_KEY`, `MAIL_FROM`, `APP_URL`.
@@ -43,8 +43,9 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `app/shell.js` | `PAGES` map (add new pages here), sidebar / bottom bar, hash routing |
 | `app/ui.js` | `Icon`, `Modal`, `ask()`, `toast()`, `Menu`, `Field`, `DateInput`, `TimeInput`, `Segmented`, `SearchBox`, `Loading`, `LoadError`, `Empty`, `Msg`, `errText` |
 | `app/checklist.js` | sub-items list / editor, cash handover form, `TASK_SELECT` |
-| `app/checkin.js` · `kayit.js` | Check-in Kontrol page (`CheckinPage`): voucher PDF ↔ PMS Excel control and registration-form (kayıt belgesi) shift control; module `checkin` in `perms.js` |
-| `lib/checkin/`, `lib/kayit/` | Check-in Kontrol pure engine: name / voucher parsing, comparison, PMS Excel reader, PDF report model (testable in Node); `lib/pdf.js` (jsPDF, fonts in `public/fonts`), `lib/onay.js` + `app/onaybar.js` (manager approval) |
+| `app/checkin.js` · `kayit.js` · `eksik.js` · `checkin-onay.js` | Check-in Kontrol page (`CheckinPage`): voucher PDF ↔ PMS Excel control, registration-form (kayıt belgesi) shift control and Eksik bilgi kontrolü (missing ID / phone); `checkin-onay.js` = pending-approval list (`usePendingChecks`) and the Vardiyayı Kapat card; module `checkin` in `perms.js` |
+| `lib/nav.js` | sidebar blocks (`navBlocks`); `PAGES` entries with `sub: 'Vardiya'` render as an indented block |
+| `lib/checkin/`, `lib/kayit/`, `lib/eksik/` | Check-in Kontrol pure engine (`lib/eksik/`: `findMissing`, `verifyCompleted`, `eksikReport`): name / voucher parsing, comparison, PMS Excel reader, PDF report model (testable in Node); `lib/pdf.js` (jsPDF, fonts in `public/fonts`), `lib/onay.js` + `app/onaybar.js` (manager approval) |
 | `app/planning.js` | `LeavePage`, `AutoPage` (auto-assign settings), `GenPage` (shift generator page) |
 | `app/shiftgen.js`, `lib/shiftgen.js` | Vardiya planı (shift generator): draft grid, publish via `publish_shift_draft` (returns the assignment result); the current week opens from the published plan (`gridFromPlan`) and is edited in place; pure rules |
 | `app/assign.js` | Görev atama sistemi helpers shared by `plan.js` / `shiftgen.js`: `reassign(from?, to?)` (calls `apply_plan_assignments`) and `autoText` (result sentence) |
@@ -58,7 +59,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `TASK_GROUPS`, `canTake` |
 | `lib/presence.js`, `shiftplan.js`, `hotelimport.js`, `hotelstats.js`, `beo.js` | pure parsers / calculators (testable in Node) |
 | `lib/prefs.js`, `supabase.js`, `nostore.js`, `image.js` | prefs, client, server fetch, JPEG compression |
-| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v68; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
+| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v69; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
 
 ## Code conventions
 
@@ -77,7 +78,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v69**. `schema.sql` holds everything through v68 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v70**. `schema.sql` holds everything through v69 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
 
 ## Domain gotchas
 
@@ -102,7 +103,7 @@ Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migratio
 - `shift_leader` has `role = 'supervisor'`; wherever a `user_group` list names `supervisor`, include it too.
 - Shift generator: `shift_drafts` / `shift_gen_settings` are manager-only; `publish_shift_draft()` overwrites that week's `staff_plan` rows for the people in the draft. `staff_private` (phone, e-mail, housing, birth date) is readable by `role = 'admin'` only; never move those fields into `staff`.
 - Leave (v58): `leave_requests` rows carry `staff_id` (`user_id` may be null for staff without an account); managers enter approved leave only through `add_manual_leave()`; employees cannot request `R.I` (Resmi izin stays in `absence_types` for the Excel plan). Match leave to staff by `staff_id`, falling back to `user_id` = `staff.profile_id`. Read access (v59, `leave_read`): own rows; admin all rows; `user_group = 'supervisor'` (not shift_leader) all rows, read-only; `bellcaptain` only rows where `leave_team()` = `bellboy_buggy` (mirrors the default of `teamOf` in `lib/shiftgen.js`; keep both in step). Only admin decides or adds.
-- Check-in reports: status changes only via `onaya_gonder`, `onay_karar`, `kb_iptal` (v47); keep the approver rank in `lib/onay.js` in step with `onay_sira()`.
+- Check-in reports: status changes only via `onaya_gonder`, `onay_karar`, `kb_iptal` (v47) and, for `eb_sessions` (v69, Eksik bilgi kontrolü), `eb_iptal`; keep the approver rank in `lib/onay.js` in step with `onay_sira()`. `onaya_gonder('eksik')` refuses a session with Tamamlandı entries but no `guncel` verification. Excluded markets: `checkin_settings.excluded_markets`.
 - Bilgi Merkezi (v66): the browser may write only `archived_at` and `sort_order` on `wiki_pages`; content changes only through `wiki_publish()` (draft → page, copies the replaced version into `wiki_page_versions`). Editors are `my_role() = 'admin'` (Yönetici + Manager). Staff screens filter archived pages in the query **and** with `visiblePages`. Block rules live in `wiki_valid_blocks()` (SQL) **and** `lib/wiki/blocks.js`; change both together; both are tested against the same examples in `test/fixtures/wiki-blocks.json` (add a case there when a rule changes). The audit log for `wiki_pages` is content-free (`İçerik: değişti`); old content is only in `wiki_page_versions`. Every new table starts with `revoke all … from public, anon, authenticated`, then explicit grants.
 
 ## Open items and upcoming features

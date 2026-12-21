@@ -24,7 +24,7 @@ Core areas:
 - **Home ("Bugün"):** day summary, own tasks, quick task entry and the channel duty card (`home.js`).
 - **Channel duty (İletişim sorumluları):** WhatsApp groups and mail boxes are shared out per shift by weight, with take-over and a change log (v48–v53).
 - **Shift closing and handover:** two PIN signatures, carried-over tasks with reasons, open handover notes (v55–v56).
-- **Vardiya Kontrolleri (Check-in Kontrol):** voucher PDF versus PMS Excel control and registration-form (kayıt belgesi) shift control, manager approval, PDF reports (v46, v47, v57).
+- **Vardiya Kontrolleri (Check-in Kontrol):** voucher PDF versus PMS Excel control and registration-form (kayıt belgesi) shift control, manager approval, PDF reports (v46, v47, v57); missing ID / contact phone control from the PMS guest reservations Excel ("Eksik bilgi kontrolü", v69).
 - **Shift generator and staff list:** weekly shift draft that is published into the plan, staff list with an admin-only staff card.
 - **Handover notes, audit log, usage tracking, per-user settings, role permission matrix with role preview.**
 
@@ -65,7 +65,7 @@ onburo-gorev/
     │   ├── checklist.js          ← sub-items list / editor, cash handover form
     │   ├── duty.js               ← channel duty card, channel editor, take-over notice
     │   ├── devir.js              ← "Vardiyayı Kapat" screen, carried-over banner, "Vardiya Devirleri" tracking
-    │   ├── checkin.js, kayit.js  ← Vardiya Kontrolleri (voucher ↔ PMS, kayıt belgesi); checkin-map.js room-type map; onaybar.js manager approval; pdfsave.js PDF download
+    │   ├── checkin.js, kayit.js, eksik.js  ← Vardiya Kontrolleri (voucher ↔ PMS, kayıt belgesi, eksik bilgi); checkin-onay.js pending list and Vardiyayı Kapat card; checkin-map.js room-type map; onaybar.js manager approval; pdfsave.js PDF download
     │   ├── groups.js             ← BEO groups, PDF import, group task rules
     │   ├── plan.js               ← shift plan, Excel import, staff matching, staff list and card
     │   ├── planning.js           ← LeavePage, AutoPage (auto-assign settings), GenPage (shift generator page)
@@ -100,7 +100,7 @@ onburo-gorev/
     │   ├── hotelimport.js        ← reservation list and duty manager Excel parsers (pure)
     │   ├── hotelstats.js         ← occupancy, density score, VIP rules, groups (pure)
     │   ├── beo.js                ← BEO PDF → group form fields
-    │   ├── checkin/, kayit/      ← Check-in Kontrol engine: name / voucher parsing, comparison, PMS Excel reader, report model (pure)
+    │   ├── checkin/, kayit/, eksik/, nav.js ← Check-in Kontrol engine (eksik/: missing-info detection and report; nav.js: sidebar blocks): name / voucher parsing, comparison, PMS Excel reader, report model (pure)
     │   ├── onay.js               ← approver rank for report approval (mirrors SQL `onay_sira()`)
     │   ├── pdf.js                ← jsPDF report builder
     │   ├── presence.js           ← usage tracking calculations (pure)
@@ -139,7 +139,7 @@ onburo-gorev/
 | Shift generator | `shift_gen_settings`, `shift_drafts`; staff card `staff_private` (admin role only), `staff.hired_on` |
 | Channel duty (v48–v53) | `duty_channels`, `duty_assignments`, `duty_log` |
 | Shift closing (v55) | `shift_closings`; `handover_notes.closed_at` / `closed_by` |
-| Check-in Kontrol (v46, v47, v57) | `kb_sessions`, `kb_entries` (registration forms), `checkin_reports`, `checkin_report_rows`, `checkin_settings`, `concept_map`, `room_alias`, `checkin_room_map` |
+| Check-in Kontrol (v46, v47, v57, v69) | `kb_sessions`, `kb_entries` (registration forms), `eb_sessions`, `eb_entries` (missing ID / phone control, v69), `checkin_reports`, `checkin_report_rows`, `checkin_settings`, `concept_map`, `room_alias`, `checkin_room_map` |
 | Bilgi Merkezi (v66) | `wiki_pages` (published pages), `wiki_drafts` (one draft per page, optimistic lock), `wiki_page_versions` (replaced versions), `wiki_feedback` ("info wrong / did not understand") |
 | Court (tables not in repo) | `court_apartments`, `court_reservations`, `court_log`; `court_can()` is in `migration_v54.sql` only |
 | Other | `app_presence`, `handover_notes`, `announcements`, `announcement_reads`, `announcement_files`, `audit_log`, `login_attempts` (service role only) |
@@ -190,7 +190,7 @@ Module permissions (`role_permissions`, group × module → view / add / edit / 
 | kapat | Vardiyayı Kapat | per permission `vardiya_kapat` (Resepsiyon) |
 | devirler | Vardiya Devirleri | per permission `devir_takip` |
 | groups | Grup Operasyonları | per permission |
-| checkin | Vardiya Kontrolleri | per permission `checkin`; approval by manager rank (`lib/onay.js`) |
+| checkin | Vardiya Kontrolleri | per permission `checkin`; kayıt belgesi, voucher and eksik bilgi controls; approval by manager rank (`lib/onay.js`); setting `excluded_markets` (default MICE, CASINO) |
 | kort | Kort Rezervasyon | `KORT_GROUPS` (Rezidans, Santralist, Supervisor, Shift Leader, Manager, Admin) and permission `kort` |
 | manage, presets, rec, duty, un | Yeni görev ekle, Hızlı şablonlar, Tekrarlayan görevler, İletişim sorumluları, Atanmamış | managers (admin / supervisor) |
 | staffs, auto, gen, report | Personel listesi, Görev atama sistemi, Vardiya planı, Personel raporu | managers |
@@ -198,6 +198,8 @@ Module permissions (`role_permissions`, group × module → view / add / edit / 
 | setup, users, roles | Haftalık Operasyon Kurulum, Kullanıcılar, Rol yetkileri | admin |
 | audit, usage | Denetim, Kullanım takibi | managers |
 | settings | Ayarlarım | everyone |
+
+Sidebar order (Günlük): Bugün, Haftalık Operasyon, Grup Operasyonları, then the indented **Vardiya** block (Vardiya Görevleri, Devir Notları, Vardiyayı Kapat, Vardiya Kontrolleri), Duyuru Merkezi, Shift, Kort Rezervasyon, Bilgi Merkezi. The red Acil durum buttons are hidden for now (`#wiki/acil` still works). Vardiyayı Kapat shows a card of controls awaiting approval (links open `#checkin/<kayit|voucher|eksik>/<id>`).
 
 The old `request` page (Misafir Talep ve Takip) is gone; guest requests are created from the home page.
 
@@ -213,6 +215,7 @@ The old `request` page (Misafir Talep ve Takip) is gone; guest requests are crea
 - **Contact tasks auto-close (v67):** `close_contact_tasks()` marks open İletişim-category tasks done when their shift ends (A 16:00, B 24:00, C 08:00 next day). pg_cron runs it hourly at :01 (`iletisim-kapat`); `/api/cron` calls it daily as a backup. `completed_by` is left empty.
 - **Channel duty (v48–v53):** `duty_channels` (WhatsApp / mail, with a weight) are distributed per shift over the people on the plan (`duty_pool`: receptionist, santralist, supervisor, shift leader); least weighted load wins. A person can take a channel over (`self`) or a manager assigns it (`manual`); both survive re-runs. Deleted channels keep their history. Runs from cron and from the screen.
 - **Shift closing (v55, v56):** open Checklist tasks block closing; the outgoing and the incoming person sign with their PIN (`/api/devir`); every carried-over task needs a reason (İletişim category tasks are left out); open handover notes stay open until `closed_at`. A returned closing (`iade`) can be redone.
+- **Eksik bilgi kontrolü (v69):** `eb_sessions` / `eb_entries`; status changes only via `onaya_gonder('eksik')`, `onay_karar`, `eb_iptal`; missing ID = TC and passport both empty, missing phone = contact phone empty (values are never stored, only empty / filled); markets in `checkin_settings.excluded_markets` are skipped; a session with any Tamamlandı entry needs a fresh Excel check (`guncel`) before it can go to approval; entries stamp `updated_by` / `updated_at` by trigger.
 - **Check-in reports (v46, v47):** sessions go `acik` → `bekliyor` → `onaylandi` or `geri`; the approver must be supervisor rank or higher, must not be one of the preparers, and must outrank the highest-ranked preparer (an admin may approve an admin's report); ranks: supervisor 2, manager 3, admin 4 (`onay_sira`, mirrored in `lib/onay.js`). Raw PDF / Excel files are not stored; result rows are deleted after the retention period (default 30 days, approved reports 1 year; cron runs `purge_checkin_reports`).
 - **Shift generator:** drafts live in `shift_drafts`; `publish_shift_draft` replaces the week's `staff_plan` rows for the people in the draft and runs auto-assignment.
 - **Late:** open and `due_at` in the past.
