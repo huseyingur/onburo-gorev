@@ -81,3 +81,31 @@ test('verifyCompleted: dolu / hala_eksik / bulunamadi; tamamlandi olmayanlar atl
   assert.deepEqual(out.map(o => [o.key === key('A1') ? 'A1' : o.key === key('B2') ? 'B2' : 'C3', o.sonuc, o.eksik]),
     [['A1', 'hala_eksik', ['kimlik']], ['B2', 'dolu', []], ['C3', 'bulunamadi', []]]);
 });
+
+import { eksikReport } from '../lib/eksik/report.js';
+
+test('eksikReport: özet sayıları, bölümler ve dosya adı', () => {
+  const { items } = findMissing([R({ guests: 'A1', tc: '' }), R({ guests: 'B2', tc: '' }), R({ guests: 'C3', tc: '' }), R({ guests: 'D4', tc: '' })], []);
+  const k = n => items.find(i => i.guest === n).key;
+  const entries = [
+    { satir_key: k('A1'), tamamlandi: true, neden: 'misafir getirmedi', updated_by: 'u1', updated_at: '2026-12-21T10:00:00Z' },
+    { satir_key: k('B2'), tamamlandi: true, neden: '', updated_by: 'u1', updated_at: '2026-12-21T10:05:00Z' },
+    { satir_key: k('C3'), tamamlandi: false, neden: 'pasaport yok', updated_by: 'u2', updated_at: '2026-12-21T10:10:00Z' }
+  ];
+  const guncel = [{ key: k('A1'), sonuc: 'dolu', eksik: [] }, { key: k('B2'), sonuc: 'hala_eksik', eksik: ['kimlik'] }];
+  const sess = { kontrol_tarihi: '2026-12-21', status: 'bekliyor', created_by: 'u1', submitted_by: 'u1', submitted_at: '2026-12-21T11:00:00Z', guncel, durum_notu: '' };
+  const m = eksikReport({ sess, items, entries, nameOf: id => ({ u1: 'Ayşe', u2: 'Mehmet' }[id] || '—'), now: '2026-12-21T11:30:00Z' });
+  assert.equal(m.fileName, 'eksik-bilgi-kontrol-2026-12-21.pdf');
+  assert.deepEqual(Object.fromEntries(m.summary), { 'Kontrol edilen kişi': 4, 'Tamamlandı': 2, 'Doğrulandı': 1, 'Doğrulanamadı': 1, 'Tamamlanmadı': 2 });
+  const sec = Object.fromEntries(m.sections.map(s => [s.title, s.rows.length]));
+  assert.deepEqual(sec, { 'Doğrulanamadı': 1, 'Tamamlanmadı': 2, 'Tamamlananlar': 1 });
+  assert.equal(Object.fromEntries(m.meta)['Onaylayan'], '—');
+  assert.match(Object.fromEntries(m.meta)['Kontrolü yapan'], /Ayşe/);
+});
+
+test('eksikReport: güncel rapor yoksa (tamamlandı kaydı yok) doğrulama sıfır, hata vermez', () => {
+  const { items } = findMissing([R({ tc: '' })], []);
+  const m = eksikReport({ sess: { kontrol_tarihi: '2026-12-21', status: 'acik', created_by: 'u1', guncel: null }, items, entries: [], nameOf: () => '—' });
+  assert.equal(Object.fromEntries(m.summary)['Tamamlanmadı'], 1);
+  assert.equal(Object.fromEntries(m.summary)['Doğrulanamadı'], 0);
+});
