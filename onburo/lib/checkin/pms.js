@@ -29,7 +29,11 @@ const COLS = {
   chd1: ['Çck1', 'Cck1', 'Çocuk1'], chd2: ['Çck2', 'Cck2', 'Çocuk2'], infants: ['Bebek', 'Infant'],
   price: ['Fiyat', 'Price'], currency: ['Döviz', 'Para Birimi', 'Currency'], total: ['Toplam Fiyat', 'Toplam', 'Total'],
   phone: ['Kontak Telefonu', 'Kontak Tel', 'Telefon', 'Phone'],
-  voucher: ['Voucher No', 'Voucher', 'Voucher Numarası']
+  voucher: ['Voucher No', 'Voucher', 'Voucher Numarası'],
+  market: ['Market', 'Pazar'],
+  tc: ['TC Kimlik No', 'TC Kimlik', 'TCKN'],
+  passport: ['Pasaport No', 'Pasaport'],
+  rezId: ['Rez Id', 'Rez No', 'Rezervasyon No']
 };
 const LABEL = { room: 'Oda No', guests: 'Misafirler', arrival: 'Geliş', departure: 'Ayrılış' };
 const lookup = new Map(Object.entries(COLS).flatMap(([f, names]) => names.map(n => [key(n), f])));
@@ -64,7 +68,10 @@ export function parsePms(sheets, { required = ['room', 'guests', 'arrival', 'dep
         nights: int(g(r, 'nights')), adults: int(g(r, 'adults')), chd1: int(g(r, 'chd1')), chd2: int(g(r, 'chd2')), infants: int(g(r, 'infants')),
         price: Number(g(r, 'price')) || 0, currency: text(g(r, 'currency')), total: Number(g(r, 'total')) || 0,
         phone: col.phone ? text(g(r, 'phone')) : undefined, // undefined = listede telefon sütunu yok
-        voucher: text(g(r, 'voucher')).replace(/\.0$/, '')
+        voucher: text(g(r, 'voucher')).replace(/\.0$/, ''),
+        market: text(g(r, 'market')),
+        tc: col.tc ? text(g(r, 'tc')) : undefined, passport: col.passport ? text(g(r, 'passport')) : undefined, // undefined = listede sütun yok
+        rez_id: text(g(r, 'rezId')).replace(/\.0$/, '')
       });
     }
     if (rows.length) return { rows };
