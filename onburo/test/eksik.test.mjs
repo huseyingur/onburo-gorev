@@ -27,3 +27,57 @@ test('listede TC / Pasaport / Market sütunu yoksa alanlar undefined (boş deği
   assert.equal(rows[0].passport, undefined);
   assert.equal(rows[0].market, '');
 });
+
+import { isBlank, keyRows, findMissing, verifyCompleted } from '../lib/eksik/eksik.js';
+
+// Sentetik satırlar (gerçek misafir verisi yok). Alanlar parsePms çıktısıyla aynı.
+const R = (o = {}) => ({ room_no: '101', guests: 'ALI VELI', agency: 'ACENTA', market: 'AGENCY', tc: '***0X***', passport: '', phone: '***0X***', rez_id: '1', arrival: '2026-12-21', ...o });
+
+test('isBlank: boş, yalnız boşluk ve "-" boştur; maskeli değer doludur', () => {
+  assert.equal(isBlank(''), true);
+  assert.equal(isBlank('  '), true);
+  assert.equal(isBlank('-'), true);
+  assert.equal(isBlank(undefined), true);
+  assert.equal(isBlank('***0X***'), false);
+});
+
+test('eksik kimlik yalnızca TC ve Pasaport ikisi de boşsa; pasaport doluysa eksik değil', () => {
+  const { items } = findMissing([R({ tc: '', passport: '' }), R({ guests: 'B C', tc: '', passport: 'U123' }), R({ guests: 'D E' })], []);
+  assert.deepEqual(items.map(i => [i.guest, i.eksik]), [['ALI VELI', ['kimlik']]]);
+});
+
+test('eksik telefon ve kimlik birlikte tek satırda', () => {
+  const { items } = findMissing([R({ tc: '', phone: '' })], []);
+  assert.deepEqual(items[0].eksik, ['kimlik', 'telefon']);
+});
+
+test('market elemesi büyük/küçük harf ve boşluktan bağımsız; boş market kontrol edilir', () => {
+  const rows = [R({ market: ' mice ', tc: '' }), R({ guests: 'X', market: 'CASINO', tc: '' }), R({ guests: 'Y', market: '', tc: '' }), R({ guests: 'Z', market: 'AGENCY', tc: '' })];
+  const { items, checked, excluded } = findMissing(rows, ['MICE', 'casino']);
+  assert.deepEqual(items.map(i => i.guest), ['Y', 'Z']);
+  assert.deepEqual(excluded, { MICE: 1, CASINO: 1 });
+  assert.deepEqual(checked, { '': 1, AGENCY: 1 });
+});
+
+test('sütun yoksa açık hata: kimlik ve telefon', () => {
+  assert.throws(() => findMissing([R({ tc: undefined, passport: undefined })], []), /TC Kimlik \/ Pasaport sütunu yok/);
+  assert.throws(() => findMissing([R({ phone: undefined })], []), /Kontak Telefonu sütunu yok/);
+});
+
+test('aynı rezervasyonda aynı isim iki kez: anahtarlar benzersiz ve tekrar yüklemede aynı', () => {
+  const rows = [R(), R(), R({ guests: 'BASKA' })];
+  const a = keyRows(rows).map(x => x.key);
+  assert.equal(new Set(a).size, 3);
+  assert.deepEqual(keyRows(rows).map(x => x.key), a);
+});
+
+test('verifyCompleted: dolu / hala_eksik / bulunamadi; tamamlandi olmayanlar atlanır', () => {
+  const before = [R({ guests: 'A1', tc: '', phone: '' }), R({ guests: 'B2', tc: '' }), R({ guests: 'C3', tc: '' }), R({ guests: 'D4', tc: '' })];
+  const { items } = findMissing(before, []);
+  const key = n => items.find(i => i.guest === n).key;
+  const entries = [{ satir_key: key('A1'), tamamlandi: true }, { satir_key: key('B2'), tamamlandi: true }, { satir_key: key('C3'), tamamlandi: true }, { satir_key: key('D4'), tamamlandi: false }];
+  const fresh = [R({ guests: 'A1', tc: '', phone: '+90 5xx' }), R({ guests: 'B2', tc: '***0X***' })]; // A1 telefonu doldu, kimlik hâlâ boş; B2 doldu; C3 listede yok
+  const out = verifyCompleted(items, entries, fresh);
+  assert.deepEqual(out.map(o => [o.key === key('A1') ? 'A1' : o.key === key('B2') ? 'B2' : 'C3', o.sonuc, o.eksik]),
+    [['A1', 'hala_eksik', ['kimlik']], ['B2', 'dolu', []], ['C3', 'bulunamadi', []]]);
+});
