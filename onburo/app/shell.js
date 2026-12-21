@@ -6,21 +6,23 @@ import { pageVisible } from './perms';
 import { nowShift } from './handover';
 import { SHIFT_NAME } from './common';
 import { splitHash } from '../lib/hash';
+import { navBlocks } from '../lib/nav';
 
 // Sayfa listesi tek yerde: ad, kısa ad (alt çubuk), bölüm ve gereken yetki
 export const PAGES = {
+  // Sıra menü sırasıdır; sub: 'Vardiya' olanlar Günlük içinde girintili "Vardiya" alt bölümünde görünür (lib/nav.js)
   mine: { label: 'Bugün', short: 'Bugün', group: 'Günlük' },
   ops: { label: 'Haftalık Operasyon', short: 'Operasyon', group: 'Günlük' },
-  bilgi: { label: 'Duyuru Merkezi', short: 'Duyuru', group: 'Günlük' },
-  wiki: { label: 'Bilgi Merkezi', short: 'Bilgi', group: 'Günlük' }, // MODULES'te yok: Rol yetkileri ekranında görünmez, kapatılamaz
-  shift: { label: 'Vardiya Görevleri', short: 'Vardiya', group: 'Günlük' },
-  plan: { label: 'Shift', short: 'Shift', group: 'Günlük' },
-  handover: { label: 'Vardiya Devir Notları', short: 'Devir', group: 'Günlük' },
-  kapat: { label: 'Vardiyayı Kapat', short: 'Kapat', group: 'Günlük' },
-  devirler: { label: 'Vardiya Devirleri', group: 'Planlama' },
   groups: { label: 'Grup Operasyonları', short: 'Gruplar', group: 'Günlük' },
-  checkin: { label: 'Vardiya Kontrolleri', short: 'Kontroller', group: 'Günlük' },
+  shift: { label: 'Vardiya Görevleri', short: 'Vardiya', group: 'Günlük', sub: 'Vardiya' },
+  handover: { label: 'Vardiya Devir Notları', short: 'Devir', group: 'Günlük', sub: 'Vardiya' },
+  kapat: { label: 'Vardiyayı Kapat', short: 'Kapat', group: 'Günlük', sub: 'Vardiya' },
+  checkin: { label: 'Vardiya Kontrolleri', short: 'Kontroller', group: 'Günlük', sub: 'Vardiya' },
+  bilgi: { label: 'Duyuru Merkezi', short: 'Duyuru', group: 'Günlük' },
+  plan: { label: 'Shift', short: 'Shift', group: 'Günlük' },
   kort: { label: 'Kort Rezervasyon', short: 'Kort', group: 'Günlük', need: 'kort' },
+  wiki: { label: 'Bilgi Merkezi', short: 'Bilgi', group: 'Günlük' }, // MODULES'te yok: Rol yetkileri ekranında görünmez, kapatılamaz
+  devirler: { label: 'Vardiya Devirleri', group: 'Planlama' },
   manage: { label: 'Yeni görev ekle', group: 'Görevler', need: 'mgr' },
   presets: { label: 'Hızlı şablonlar', group: 'Görevler', need: 'mgr' },
   rec: { label: 'Tekrarlayan görevler', group: 'Görevler', need: 'mgr' },
@@ -141,7 +143,9 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
           <Icon name={shut ? 'right' : 'down'} size={14} />
         </button>
         <div className={`navgroup-items${shut ? ' is-shut' : ''}`}>
-          {keys.filter(k => PAGES[k].group === g).map(k => link(k))}
+          {navBlocks(keys, PAGES, g).map((b, i) => b.sub
+            ? <div key={i} className="navsub" role="group" aria-label={b.sub}><span className="navsub-title">{b.sub}</span>{b.keys.map(k => link(k))}</div>
+            : b.keys.map(k => link(k)))}
         </div>
       </div>
     );
@@ -164,7 +168,6 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
         <button type="button" className="sidebar-toggle" onClick={toggleCollapsed} aria-label={collapsed ? 'Menüyü genişlet' : 'Menüyü daralt'} title={collapsed ? 'Menüyü genişlet' : 'Menüyü daralt'}>
           <Icon name={collapsed ? 'right' : 'left'} size={16} />
         </button>
-        {!kortOnly(group) && <a href="#wiki/acil" className="btn danger-solid sideacil" title="Acil durum sayfaları">{collapsed ? 'Acil' : 'Acil durum sayfaları'}</a>}
         <nav aria-label="Ana menü">{sections}</nav>
         {user}
       </aside>
@@ -174,7 +177,6 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
         {!kortOnly(group) && (
           <nav className="tbact" aria-label="Bilgi Merkezi">
             <a href="#wiki" className="btn ghost">Bilgi</a>
-            <a href="#wiki/acil" className="btn danger-solid">Acil</a>
           </nav>
         )}
       </header>
