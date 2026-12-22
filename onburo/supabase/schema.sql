@@ -4635,3 +4635,141 @@ begin
 end $$;
 revoke execute on function public.egitim_taslak_ac(uuid) from public, anon;
 grant execute on function public.egitim_taslak_ac(uuid) to authenticated, service_role;
+
+-- ===== Yayın =====
+-- Yayın sonrası iç kancası: ilk yayında ve her yayında çağrılır; p_new_subsections, bu yayınla CANLIYA GİREN alt bölümlerdir
+-- (yeni eklenenler ve arşivden geri gelenler). v69'da hiçbir şey yapmaz; v70 gövdeyi değiştirir (devam eden atamalarda "sonradan
+-- eklenen alt bölüm" işaretleri, sonraki bölümü bekleyen atamaların açılması). Tarayıcı rollerine KAPALI.
+create function public.egitim_yayin_sonrasi(p_section uuid, p_new_subsections uuid[]) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  null;
+end $$;
+revoke execute on function public.egitim_yayin_sonrasi(uuid, uuid[]) from public, anon, authenticated;
+grant execute on function public.egitim_yayin_sonrasi(uuid, uuid[]) to service_role;
+
+-- Bölüm taslağını yayınlar (wiki_publish gibi): beklenen damga taslağın updated_at değerinden farklıysa taslak başka biri tarafından
+-- değişmiştir, yayınlanmaz. Bölüm ve taslak satırı kilitlenir; iki yönetici aynı anda yayınlayamaz.
+-- Eksiksizlik denetimi tüm eksikleri toplayıp tek iletide söyler (aynı kurallar lib/egitim/taslak.js yayinHatalari içinde de var).
+-- Kimliğe göre ekler veya günceller (kimlik korunur, sıra konuma göre, arşiv kalkar); taslakta olmayan canlı alt bölüm ve sorular
+-- silinmez, archived_at ile kapanır (ilerleme kayıtları bozulmasın). Bir soru bölüm içinde alt bölüm değiştirebilir.
+create function public.egitim_yayinla(p_section uuid, p_expected_updated_at timestamptz) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  sec egitim_sections%rowtype; d egitim_drafts%rowtype; b jsonb;
+  s jsonb; q jsonb; o jsonb; si int; qi int; so int;
+  errs text[] := '{}'; pool int := 0; n int; req int; tsize int; opts jsonb;
+  seen_sub uuid[] := '{}'; seen_q uuid[] := '{}'; prior_live uuid[]; newsubs uuid[];
+begin
+  if not wiki_is_editor() then
+    raise exception 'Bu işlem için yetkiniz yok.' using errcode = '42501';
+  end if;
+  select * into sec from egitim_sections where id = p_section for update;
+  if not found then
+    raise exception 'Bölüm bulunamadı.';
+  end if;
+  if sec.archived_at is not null then
+    raise exception 'Arşivdeki bölüm yayınlanamaz.';
+  end if;
+  select * into d from egitim_drafts where section_id = p_section for update;
+  if not found then
+    raise exception 'Taslak bulunamadı.';
+  end if;
+  if d.updated_at is distinct from p_expected_updated_at then
+    raise exception 'Taslak değişmiş; sayfayı yenileyin.';
+  end if;
+  b := d.body;
+  tsize := (b ->> 'test_size')::int;
+
+  -- ----- Eksiksizlik denetimi (tüm eksikler toplanır) -----
+  if char_length(btrim(b ->> 'title')) = 0 then
+    errs := errs || 'Bölüm başlığı boş.'::text;
+  end if;
+  if jsonb_array_length(b -> 'subsections') = 0 then
+    errs := errs || 'En az bir alt bölüm gerekli.'::text;
+  end if;
+  for s, si in select value, ordinality from jsonb_array_elements(b -> 'subsections') with ordinality loop
+    seen_sub := seen_sub || (s ->> 'id')::uuid;
+    if char_length(btrim(s ->> 'title')) = 0 then
+      errs := errs || format('Alt bölüm %s: başlık boş.', si);
+    end if;
+    if not exists (select 1 from jsonb_array_elements(s -> 'blocks') e where e ->> 'type' in ('text', 'steps')) then
+      errs := errs || format('Alt bölüm %s: dersin en az bir metin veya adımlar bloğu olmalı.', si);
+    end if;
+    select count(*) into n from jsonb_array_elements(s -> 'questions') qq where (qq ->> 'test_only')::boolean = false;
+    if n < 3 or n > 5 then
+      errs := errs || format('Alt bölüm %s: yalnızca testte olmayan soru sayısı 3 ile 5 arasında olmalı (şimdi %s).', si, n);
+    end if;
+    pool := pool + jsonb_array_length(s -> 'questions');
+    for q, qi in select value, ordinality from jsonb_array_elements(s -> 'questions') with ordinality loop
+      seen_q := seen_q || (q ->> 'id')::uuid;
+      if char_length(btrim(q ->> 'text')) = 0 then
+        errs := errs || format('Alt bölüm %s, soru %s: soru metni boş.', si, qi);
+      end if;
+      n := jsonb_array_length(q -> 'options');
+      if n < 2 or n > 5 then
+        errs := errs || format('Alt bölüm %s, soru %s: seçenek sayısı 2 ile 5 arasında olmalı (şimdi %s).', si, qi, n);
+      end if;
+      if exists (select 1 from jsonb_array_elements(q -> 'options') oo where char_length(btrim(oo ->> 'text')) = 0) then
+        errs := errs || format('Alt bölüm %s, soru %s: seçenek metni boş.', si, qi);
+      end if;
+      if n > (select count(distinct btrim(oo ->> 'text')) from jsonb_array_elements(q -> 'options') oo) then
+        errs := errs || format('Alt bölüm %s, soru %s: seçenek metinleri tekrarlı.', si, qi);
+      end if;
+      if n > (select count(distinct oo ->> 'id') from jsonb_array_elements(q -> 'options') oo) then
+        errs := errs || format('Alt bölüm %s, soru %s: seçenek kimlikleri tekrarlı.', si, qi);
+      end if;
+      if q ->> 'correct' is null
+         or not exists (select 1 from jsonb_array_elements(q -> 'options') oo where oo ->> 'id' = q ->> 'correct') then
+        errs := errs || format('Alt bölüm %s, soru %s: doğru seçenek seçilmemiş veya seçenekler arasında yok.', si, qi);
+      end if;
+    end loop;
+  end loop;
+  if cardinality(seen_sub) > (select count(distinct x) from unnest(seen_sub) x)
+     or cardinality(seen_q) > (select count(distinct x) from unnest(seen_q) x) then
+    errs := errs || 'Kimlikler tekrarlı (alt bölüm veya soru).'::text;
+  end if;
+  if pool < tsize then
+    errs := errs || format('Soru havuzu (%s) test soru sayısından (%s) az; en az %s soru gerekli.', pool, tsize, tsize);
+  end if;
+  if exists (select 1 from egitim_subsections ss where ss.id = any(seen_sub) and ss.section_id <> p_section) then
+    errs := errs || 'Bir alt bölüm kimliği başka bir bölümde kullanılıyor.'::text;
+  end if;
+  if exists (select 1 from egitim_questions eq join egitim_subsections ss on ss.id = eq.subsection_id
+             where eq.id = any(seen_q) and ss.section_id <> p_section) then
+    errs := errs || 'Bir soru kimliği başka bir bölümde kullanılıyor.'::text;
+  end if;
+  if cardinality(errs) > 0 then
+    raise exception 'Yayınlanamadı:%', E'\n' || array_to_string(errs, E'\n');
+  end if;
+
+  -- ----- Yazma -----
+  prior_live := array(select id from egitim_subsections where section_id = p_section and archived_at is null);
+  update egitim_sections set title = btrim(b ->> 'title'), target_days = (b ->> 'target_days')::int, test_size = tsize,
+    published_at = coalesce(published_at, now()) where id = p_section;
+  for s, si in select value, ordinality from jsonb_array_elements(b -> 'subsections') with ordinality loop
+    insert into egitim_subsections (id, section_id, title, sort_order, blocks)
+      values ((s ->> 'id')::uuid, p_section, btrim(s ->> 'title'), si, s -> 'blocks')
+      on conflict (id) do update set title = excluded.title, sort_order = excluded.sort_order,
+        blocks = excluded.blocks, archived_at = null;
+    for q, qi in select value, ordinality from jsonb_array_elements(s -> 'questions') with ordinality loop
+      opts := (select jsonb_agg(jsonb_build_object('id', oo ->> 'id', 'text', btrim(oo ->> 'text')) order by ord)
+               from jsonb_array_elements(q -> 'options') with ordinality as t(oo, ord));
+      insert into egitim_questions (id, subsection_id, body, options, correct_option, test_only, sort_order)
+        values ((q ->> 'id')::uuid, (s ->> 'id')::uuid, btrim(q ->> 'text'), opts, q ->> 'correct', (q ->> 'test_only')::boolean, qi)
+        on conflict (id) do update set subsection_id = excluded.subsection_id, body = excluded.body, options = excluded.options,
+          correct_option = excluded.correct_option, test_only = excluded.test_only, sort_order = excluded.sort_order, archived_at = null;
+    end loop;
+  end loop;
+  -- Taslakta olmayanlar archived_at ile kapanır (silinmez)
+  update egitim_questions set archived_at = now()
+    where archived_at is null and id <> all(seen_q)
+      and subsection_id in (select id from egitim_subsections where section_id = p_section);
+  update egitim_subsections set archived_at = now()
+    where archived_at is null and section_id = p_section and id <> all(seen_sub);
+  newsubs := array(select x from unnest(seen_sub) x where x <> all(prior_live));
+  delete from egitim_drafts where id = d.id;
+  perform egitim_yayin_sonrasi(p_section, newsubs);
+end $$;
+revoke execute on function public.egitim_yayinla(uuid, timestamptz) from public, anon;
+grant execute on function public.egitim_yayinla(uuid, timestamptz) to authenticated, service_role;
