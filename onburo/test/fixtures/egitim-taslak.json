@@ -1,0 +1,3709 @@
+[
+ {
+  "ad": "geçerli boş taslak",
+  "ok": true,
+  "taslak": {
+   "title": "",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": []
+  }
+ },
+ {
+  "ad": "geçerli dolu taslak",
+  "ok": true,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "eksik soru (seçenek yok, doğru null, metin boş) taslakta geçerli",
+  "ok": true,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+       "text": "",
+       "options": [],
+       "correct": null,
+       "test_only": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "doğru cevap alanı yok taslakta geçerli",
+  "ok": true,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "30 alt bölüm geçerli",
+  "ok": true,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "title": "a1",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000002",
+     "title": "a2",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000003",
+     "title": "a3",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000004",
+     "title": "a4",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000005",
+     "title": "a5",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000006",
+     "title": "a6",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000007",
+     "title": "a7",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000008",
+     "title": "a8",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000009",
+     "title": "a9",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000010",
+     "title": "a10",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000011",
+     "title": "a11",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000012",
+     "title": "a12",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000013",
+     "title": "a13",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000014",
+     "title": "a14",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000015",
+     "title": "a15",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000016",
+     "title": "a16",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000017",
+     "title": "a17",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000018",
+     "title": "a18",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000019",
+     "title": "a19",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000020",
+     "title": "a20",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000021",
+     "title": "a21",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000022",
+     "title": "a22",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000023",
+     "title": "a23",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000024",
+     "title": "a24",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000025",
+     "title": "a25",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000026",
+     "title": "a26",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000027",
+     "title": "a27",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000028",
+     "title": "a28",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000029",
+     "title": "a29",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000030",
+     "title": "a30",
+     "blocks": [],
+     "questions": []
+    }
+   ]
+  }
+ },
+ {
+  "ad": "60 soru geçerli",
+  "ok": true,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "00000000-0000-4000-8000-000000000001",
+       "text": "s1",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000002",
+       "text": "s2",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000003",
+       "text": "s3",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000004",
+       "text": "s4",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000005",
+       "text": "s5",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000006",
+       "text": "s6",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000007",
+       "text": "s7",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000008",
+       "text": "s8",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000009",
+       "text": "s9",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000010",
+       "text": "s10",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000011",
+       "text": "s11",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000012",
+       "text": "s12",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000013",
+       "text": "s13",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000014",
+       "text": "s14",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000015",
+       "text": "s15",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000016",
+       "text": "s16",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000017",
+       "text": "s17",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000018",
+       "text": "s18",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000019",
+       "text": "s19",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000020",
+       "text": "s20",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000021",
+       "text": "s21",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000022",
+       "text": "s22",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000023",
+       "text": "s23",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000024",
+       "text": "s24",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000025",
+       "text": "s25",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000026",
+       "text": "s26",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000027",
+       "text": "s27",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000028",
+       "text": "s28",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000029",
+       "text": "s29",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000030",
+       "text": "s30",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000031",
+       "text": "s31",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000032",
+       "text": "s32",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000033",
+       "text": "s33",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000034",
+       "text": "s34",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000035",
+       "text": "s35",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000036",
+       "text": "s36",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000037",
+       "text": "s37",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000038",
+       "text": "s38",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000039",
+       "text": "s39",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000040",
+       "text": "s40",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000041",
+       "text": "s41",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000042",
+       "text": "s42",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000043",
+       "text": "s43",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000044",
+       "text": "s44",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000045",
+       "text": "s45",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000046",
+       "text": "s46",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000047",
+       "text": "s47",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000048",
+       "text": "s48",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000049",
+       "text": "s49",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000050",
+       "text": "s50",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000051",
+       "text": "s51",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000052",
+       "text": "s52",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000053",
+       "text": "s53",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000054",
+       "text": "s54",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000055",
+       "text": "s55",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000056",
+       "text": "s56",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000057",
+       "text": "s57",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000058",
+       "text": "s58",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000059",
+       "text": "s59",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000060",
+       "text": "s60",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "başlık 120 karakter geçerli",
+  "ok": true,
+  "taslak": {
+   "title": "şşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşş",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "target_days 1 geçerli",
+  "ok": true,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 1,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "target_days 365 geçerli",
+  "ok": true,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 365,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "test_size 15 geçerli",
+  "ok": true,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 15,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "seçenek 300 karakter geçerli",
+  "ok": true,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "şşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşş"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "boş seçenek metni taslakta geçerli",
+  "ok": true,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": ""
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "5 seçenek geçerli",
+  "ok": true,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "a"
+        },
+        {
+         "id": "b",
+         "text": "b"
+        },
+        {
+         "id": "c",
+         "text": "c"
+        },
+        {
+         "id": "d",
+         "text": "d"
+        },
+        {
+         "id": "e",
+         "text": "e"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "fazladan anahtarlar yok sayılır",
+  "ok": true,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false,
+       "ekstra": 3
+      }
+     ],
+     "ekstra": 2
+    }
+   ],
+   "ekstra": 1
+  }
+ },
+ {
+  "ad": "bloklar: başlık, metin, adım, video, uyarı",
+  "ok": true,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "heading",
+       "text": "H"
+      },
+      {
+       "type": "text",
+       "text": "T"
+      },
+      {
+       "type": "steps",
+       "items": [
+        "bir",
+        "iki"
+       ]
+      },
+      {
+       "type": "warning",
+       "text": "W"
+      },
+      {
+       "type": "video",
+       "url": "https://example.com/v"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "31 alt bölüm",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "title": "a1",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000002",
+     "title": "a2",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000003",
+     "title": "a3",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000004",
+     "title": "a4",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000005",
+     "title": "a5",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000006",
+     "title": "a6",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000007",
+     "title": "a7",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000008",
+     "title": "a8",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000009",
+     "title": "a9",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000010",
+     "title": "a10",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000011",
+     "title": "a11",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000012",
+     "title": "a12",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000013",
+     "title": "a13",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000014",
+     "title": "a14",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000015",
+     "title": "a15",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000016",
+     "title": "a16",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000017",
+     "title": "a17",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000018",
+     "title": "a18",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000019",
+     "title": "a19",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000020",
+     "title": "a20",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000021",
+     "title": "a21",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000022",
+     "title": "a22",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000023",
+     "title": "a23",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000024",
+     "title": "a24",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000025",
+     "title": "a25",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000026",
+     "title": "a26",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000027",
+     "title": "a27",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000028",
+     "title": "a28",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000029",
+     "title": "a29",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000030",
+     "title": "a30",
+     "blocks": [],
+     "questions": []
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000031",
+     "title": "a31",
+     "blocks": [],
+     "questions": []
+    }
+   ]
+  }
+ },
+ {
+  "ad": "61 soru",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "00000000-0000-4000-8000-000000000001",
+       "text": "s1",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000002",
+       "text": "s2",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000003",
+       "text": "s3",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000004",
+       "text": "s4",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000005",
+       "text": "s5",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000006",
+       "text": "s6",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000007",
+       "text": "s7",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000008",
+       "text": "s8",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000009",
+       "text": "s9",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000010",
+       "text": "s10",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000011",
+       "text": "s11",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000012",
+       "text": "s12",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000013",
+       "text": "s13",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000014",
+       "text": "s14",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000015",
+       "text": "s15",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000016",
+       "text": "s16",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000017",
+       "text": "s17",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000018",
+       "text": "s18",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000019",
+       "text": "s19",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000020",
+       "text": "s20",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000021",
+       "text": "s21",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000022",
+       "text": "s22",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000023",
+       "text": "s23",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000024",
+       "text": "s24",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000025",
+       "text": "s25",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000026",
+       "text": "s26",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000027",
+       "text": "s27",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000028",
+       "text": "s28",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000029",
+       "text": "s29",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000030",
+       "text": "s30",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000031",
+       "text": "s31",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000032",
+       "text": "s32",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000033",
+       "text": "s33",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000034",
+       "text": "s34",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000035",
+       "text": "s35",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000036",
+       "text": "s36",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000037",
+       "text": "s37",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000038",
+       "text": "s38",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000039",
+       "text": "s39",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000040",
+       "text": "s40",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000041",
+       "text": "s41",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000042",
+       "text": "s42",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000043",
+       "text": "s43",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000044",
+       "text": "s44",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000045",
+       "text": "s45",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000046",
+       "text": "s46",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000047",
+       "text": "s47",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000048",
+       "text": "s48",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000049",
+       "text": "s49",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000050",
+       "text": "s50",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000051",
+       "text": "s51",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000052",
+       "text": "s52",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000053",
+       "text": "s53",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000054",
+       "text": "s54",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000055",
+       "text": "s55",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000056",
+       "text": "s56",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000057",
+       "text": "s57",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000058",
+       "text": "s58",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000059",
+       "text": "s59",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000060",
+       "text": "s60",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      },
+      {
+       "id": "00000000-0000-4000-8000-000000000061",
+       "text": "s61",
+       "options": [],
+       "correct": null,
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "alt bölüm kimliği uuid değil",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "abc",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "alt bölüm kimliği büyük harfli uuid",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "alt bölüm kimliği sayı",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": 5,
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "soru kimliği uuid değil",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "q1",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "6 seçenek",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "a"
+        },
+        {
+         "id": "b",
+         "text": "b"
+        },
+        {
+         "id": "c",
+         "text": "c"
+        },
+        {
+         "id": "d",
+         "text": "d"
+        },
+        {
+         "id": "e",
+         "text": "e"
+        },
+        {
+         "id": "f",
+         "text": "f"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "301 karakterlik seçenek",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "şşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşş"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "21 karakterlik seçenek kimliği",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "kkkkkkkkkkkkkkkkkkkkk",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "seçenek kimliği boş",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "seçenek kimliği sayı",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": 1,
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "seçenek metni sayı",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": 5
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "seçenekler dizi değil",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": "x",
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "seçenek nesne değil",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        "x"
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "doğru cevap sayı",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": 1,
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "doğru cevap 21 karakter",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "kkkkkkkkkkkkkkkkkkkkk",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "test_only boolean değil",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": "evet"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "test_only yok",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "soru metni 501 karakter",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "şşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşş",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "soru metni sayı",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": 5,
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "başlık 121 karakter",
+  "ok": false,
+  "taslak": {
+   "title": "şşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşş",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "başlık yok",
+  "ok": false,
+  "taslak": {
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "başlık sayı",
+  "ok": false,
+  "taslak": {
+   "title": 5,
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "alt bölüm başlığı 121 karakter",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "şşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşş",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "test_size 9",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 9,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "test_size 16",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 16,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "test_size metin",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": "10",
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "test_size kesirli",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10.5,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "test_size yok",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "target_days 0",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 0,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "target_days 366",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 366,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "target_days metin",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": "7",
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "target_days eksi",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": -7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "bilinmeyen blok türü",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "bilinmeyen"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "boş metin bloğu",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": ""
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "video http",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "video",
+       "url": "http://example.com/v"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "101 blok",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      }
+     ],
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "blocks yok",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "blocks dizi değil",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": {},
+     "questions": [
+      {
+       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+       "text": "Soru?",
+       "options": [
+        {
+         "id": "a",
+         "text": "Evet"
+        },
+        {
+         "id": "b",
+         "text": "Hayır"
+        }
+       ],
+       "correct": "a",
+       "test_only": false
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "subsections yok",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10
+  }
+ },
+ {
+  "ad": "subsections dizi değil",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": {}
+  }
+ },
+ {
+  "ad": "questions yok",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "alt bölüm nesne değil",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    "x"
+   ]
+  }
+ },
+ {
+  "ad": "soru nesne değil",
+  "ok": false,
+  "taslak": {
+   "title": "Bölüm",
+   "target_days": 7,
+   "test_size": 10,
+   "subsections": [
+    {
+     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "title": "Alt",
+     "blocks": [
+      {
+       "type": "text",
+       "text": "Metin"
+      }
+     ],
+     "questions": [
+      "x"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "ad": "gövde dizi",
+  "ok": false,
+  "taslak": []
+ },
+ {
+  "ad": "gövde metin",
+  "ok": false,
+  "taslak": "x"
+ },
+ {
+  "ad": "gövde sayı",
+  "ok": false,
+  "taslak": 5
+ },
+ {
+  "ad": "JSON null gövde",
+  "ok": false,
+  "taslak": null
+ }
+]
