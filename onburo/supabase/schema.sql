@@ -4773,3 +4773,73 @@ begin
 end $$;
 revoke execute on function public.egitim_yayinla(uuid, timestamptz) from public, anon;
 grant execute on function public.egitim_yayinla(uuid, timestamptz) to authenticated, service_role;
+
+-- ===== Program kopyalama =====
+-- Bir pozisyonun YAYINLANMIŞ içeriğini (arşivsiz bölüm, alt bölüm ve sorular; açık taslaklar değil) başka pozisyonun taslaklarına kopyalar.
+-- Kopya yeni kimliklidir (kaynakla bağ kalmaz), yayınlanmamıştır (personele görünmez) ve her bölüm için bir taslak olarak gelir.
+-- Fotoğraflar kopyalanmaz: aynı dosya yolu paylaşılır (ilk sürümde fotoğraf silme yok, yol kopmaz).
+-- Hedefte program yoksa kurulur; varsa ve arşivlenmemiş bölümü bulunuyorsa hata verir (üzerine yazma yok). Hedef program adı boş açılır.
+create function public.egitim_program_kopyala(p_from_group text, p_to_group text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare src egitim_programs%rowtype; dst egitim_programs%rowtype; r egitim_sections%rowtype; sid uuid; so int := 0; b jsonb;
+begin
+  if not wiki_is_editor() then
+    raise exception 'Bu işlem için yetkiniz yok.' using errcode = '42501';
+  end if;
+  if p_from_group is null or p_to_group is null then
+    raise exception 'Kaynak ve hedef pozisyon seçilmeli.';
+  end if;
+  if p_from_group = p_to_group then
+    raise exception 'Kaynak ve hedef pozisyon aynı olamaz.';
+  end if;
+  if p_to_group not in ('supervisor','shift_leader','receptionist','santralist','rezidans','bellboy','bellcaptain','buggy') then
+    raise exception 'Bu pozisyon için eğitim programı oluşturulamaz.';
+  end if;
+  select * into src from egitim_programs where user_group = p_from_group and archived_at is null;
+  if not found then
+    raise exception 'Kaynak pozisyonun eğitim programı yok.';
+  end if;
+  if not exists (select 1 from egitim_sections where program_id = src.id and archived_at is null and published_at is not null) then
+    raise exception 'Kaynak programda yayınlanmış bölüm yok.';
+  end if;
+  select * into dst from egitim_programs where user_group = p_to_group and archived_at is null for update;
+  if found then
+    if exists (select 1 from egitim_sections where program_id = dst.id and archived_at is null) then
+      raise exception 'Hedef pozisyonun dolu bir programı var; üzerine yazılmaz.';
+    end if;
+  else
+    insert into egitim_programs (user_group) values (p_to_group) returning * into dst;
+  end if;
+  for r in select * from egitim_sections
+           where program_id = src.id and archived_at is null and published_at is not null order by sort_order, id loop
+    so := so + 1;
+    b := jsonb_build_object('title', r.title, 'target_days', r.target_days, 'test_size', r.test_size, 'subsections', coalesce((
+      select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'title', ss.title, 'blocks', ss.blocks, 'questions', coalesce((
+          select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'text', q.body, 'options', q.options, 'correct', q.correct_option,
+                                              'test_only', q.test_only) order by q.sort_order, q.id)
+          from egitim_questions q where q.subsection_id = ss.id and q.archived_at is null), '[]'::jsonb))
+        order by ss.sort_order, ss.id)
+      from egitim_subsections ss where ss.section_id = r.id and ss.archived_at is null), '[]'::jsonb));
+    insert into egitim_sections (program_id, title, sort_order, target_days, test_size)
+      values (dst.id, r.title, so, r.target_days, r.test_size) returning id into sid;
+    insert into egitim_drafts (section_id, body) values (sid, b);
+  end loop;
+  return dst.id;
+end $$;
+revoke execute on function public.egitim_program_kopyala(text, text) from public, anon;
+grant execute on function public.egitim_program_kopyala(text, text) to authenticated, service_role;
+
+-- ===== Fotoğraf deposu =====
+-- egitim-foto: özel, en çok 2 MB, yalnızca JPEG (tarayıcı yüklemeden önce sıkıştırır: lib/image.js). wiki-foto ile aynı mantık;
+-- her politika bucket_id'yi açıkça süzer, başka depoları (wiki-foto dahil) etkilemez.
+-- 1. aşamada yalnızca Yönetici ve Manager okur, yükler ve siler; personel okuma politikası v70'te gelir (kendi açık bölümündeki ders fotoğrafları).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('egitim-foto', 'egitim-foto', false, 2097152, array['image/jpeg'])
+on conflict (id) do nothing;
+
+create policy "egitim_foto_okuma" on storage.objects for select to authenticated
+  using (bucket_id = 'egitim-foto' and public.wiki_is_editor());
+create policy "egitim_foto_ekle" on storage.objects for insert to authenticated
+  with check (bucket_id = 'egitim-foto' and public.wiki_is_editor());
+create policy "egitim_foto_sil" on storage.objects for delete to authenticated
+  using (bucket_id = 'egitim-foto' and public.wiki_is_editor());
