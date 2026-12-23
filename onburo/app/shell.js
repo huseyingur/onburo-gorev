@@ -13,6 +13,7 @@ export const PAGES = {
   ops: { label: 'Haftalık Operasyon', short: 'Operasyon', group: 'Günlük' },
   bilgi: { label: 'Duyuru Merkezi', short: 'Duyuru', group: 'Günlük' },
   wiki: { label: 'Bilgi Merkezi', short: 'Bilgi', group: 'Günlük' }, // MODULES'te yok: Rol yetkileri ekranında görünmez, kapatılamaz
+  egitim: { label: 'Eğitim', short: 'Eğitim', group: 'Günlük', need: 'admin' }, // 1. aşama: yalnızca içerik yazımı (Yönetici, Manager); MODULES'te yok
   shift: { label: 'Vardiya Görevleri', short: 'Vardiya', group: 'Günlük' },
   plan: { label: 'Shift', short: 'Shift', group: 'Günlük' },
   handover: { label: 'Vardiya Devir Notları', short: 'Devir', group: 'Günlük' },

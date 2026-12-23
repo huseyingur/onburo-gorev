@@ -1,5 +1,6 @@
 'use client';
-/* Bilgi Merkezi blokları: ekranda çizim ve özel depodaki (wiki-foto) fotoğraflar için imzalı bağlantılar. */
+/* Bilgi Merkezi blokları: ekranda çizim ve özel depodaki (wiki-foto) fotoğraflar için imzalı bağlantılar.
+   Eğitim dersleri aynı blokları kullanır; fotoğrafları egitim-foto deposundadır (bucket parametresi). */
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { imagePaths, safeVideoUrl } from '../lib/wiki/blocks';
@@ -8,21 +9,23 @@ const BOS = {};
 
 /* { [yol]: imzalı adres }. Henüz sorulmamış yol listede yoktur (undefined = yükleniyor); alınamayan yol null'dır.
    Efekt yol listesinin metin anahtarına bağlıdır: her çizimde yeni dizi gelse de istek döngüsü olmaz. */
-export function useSignedUrls(paths) {
-  const key = (paths || []).join('|');
+export function useSignedUrls(paths, bucket = 'wiki-foto') {
+  const liste = (paths || []).join('|');
+  const key = `${bucket}:${liste}`;
   const [state, setState] = useState({ key: '', urls: BOS });
   useEffect(() => {
-    if (!key) return undefined;
+    if (!liste) return undefined;
     let live = true;
-    const list = key.split('|');
+    const list = liste.split('|');
     const bitti = (urls) => { if (live) setState({ key, urls }); };
     const bos = () => Object.fromEntries(list.map((p) => [p, null]));
-    supabase.storage.from('wiki-foto').createSignedUrls(list, 3600).then(({ data, error }) => {
+    supabase.storage.from(bucket).createSignedUrls(list, 3600).then(({ data, error }) => {
       const urls = bos();
       if (!error) for (const r of data || []) if (r && r.signedUrl && !r.error) urls[r.path] = r.signedUrl;
       bitti(urls);
     }).catch(() => bitti(bos()));
     return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return state.key === key ? state.urls : BOS;
 }
@@ -67,9 +70,9 @@ function Blok({ blok, url }) {
 }
 
 /* Sayfa içeriği: metin, başlık, numaralı adımlar, uyarı kutusu, fotoğraf, video bağlantısı */
-export function Blocks({ blocks }) {
+export function Blocks({ blocks, bucket = 'wiki-foto' }) {
   const liste = Array.isArray(blocks) ? blocks : [];
-  const urls = useSignedUrls(imagePaths(liste));
+  const urls = useSignedUrls(imagePaths(liste), bucket);
   return (
     <div className="wk-blocks">
       {liste.map((b, i) => <Blok key={i} blok={b} url={b && b.type === 'image' ? urls[b.path] : undefined} />)}

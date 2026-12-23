@@ -12,11 +12,11 @@ const EN_COK_EZAMANLI = 4;
 const mb = (bayt) => Math.round((bayt / (1024 * 1024)) * 10) / 10;
 
 // Fotoğrafları en çok 4'er 4'er indirir. Başarısız olanların sayısını ve toplam boyutu izler; sınır aşılırsa indirmeyi keser.
-async function fotolariIndir(yollar) {
+export async function fotolariIndir(yollar, bucketAdi = 'wiki-foto') {
   const photos = new Map();
   const bos = [];
   let toplam = 0;
-  const bucket = supabase.storage.from('wiki-foto');
+  const bucket = supabase.storage.from(bucketAdi);
   const adresler = new Map();
   for (let i = 0; i < yollar.length; i += 100) {
     const { data, error } = await bucket.createSignedUrls(yollar.slice(i, i + 100), 600);

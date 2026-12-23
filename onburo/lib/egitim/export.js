@@ -6,12 +6,12 @@ import { GROUPS } from '../util.js';
 import { IMAGE_PATH_RE, imagePaths } from '../wiki/blocks.js';
 import { tarih, tarihSaat } from '../wiki/date.js';
 import { MAX_BACKUP_BYTES, escapeHtml, belge, blokHtml } from '../wiki/export.js';
+import { programAdi } from './ozet.js';
 
 const MB = 1024 * 1024;
 const mb = (bayt) => Math.round((bayt / MB) * 10) / 10;
 const e = escapeHtml;
 
-const programAdi = (p) => p.name || `${GROUPS[p.user_group]?.label ?? p.user_group} programı`;
 // Arşivdekiler sona, kendi içinde sort_order sırasıyla
 const siraliBolum = (a, b) => (!!a.archived_at - !!b.archived_at) || (a.sort_order - b.sort_order) || String(a.title).localeCompare(String(b.title), 'tr');
 const siraliSoru = (a, b) => (a.sort_order - b.sort_order) || 0;
