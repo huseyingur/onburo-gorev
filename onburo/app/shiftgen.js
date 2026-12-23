@@ -117,7 +117,7 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
   const go = async w => { if (await discard('Hafta değişirse elle yaptığınız değişiklikler silinir.')) setWs(w); };
   const warnings = grid ? check({ ws, cfg, grid, ...d }) : [];
   return (<div className="card">
-    <h2>Vardiya planı</h2>
+    <h2>Plan oluştur</h2>
     <p>
       <button type="button" className="btn ghost sm" aria-label="Önceki hafta" disabled={ws <= thisWeek} onClick={() => go(addDays(ws, -7))}>‹</button>{' '}
       <b>{fmtD(ws)} – {fmtD(days[6])}</b>{' '}
@@ -126,7 +126,7 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
       {ws !== next && <button type="button" className="btn ghost sm" onClick={() => go(next)}>Gelecek hafta</button>}
     </p>
     {live && <p className="meta">Bu hafta yayınlanmış plan düzenlenir. Hücreyi değiştirip "Yayınla ve görevleri yeniden ata" deyin: görevler yeni plana göre yeniden atanır, biten vardiyalara ve elle atanan görevlere dokunulmaz.</p>}
-    {!Object.keys(d.stats).length && <p>Bu hafta için Weekly Setup verisi yok, yoğunluk hesaba katılmayacak.</p>}
+    {!Object.keys(d.stats).length && <p>Bu hafta için Haftalık Operasyon Kurulum verisi yok, yoğunluk hesaba katılmayacak.</p>}
     <details>
       <summary>Ayarlar</summary>
       <p><label><input type="checkbox" checked={cfg.restRule} onChange={e => setCfg({ ...cfg, restRule: e.target.checked })} /> B→A ve C→B geçişini engelle</label></p>

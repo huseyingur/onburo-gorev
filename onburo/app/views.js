@@ -11,6 +11,8 @@ import { Task, Sections, ShiftGroups } from './task';
 import { DutyCard, DUTY_GROUPS } from './duty';
 import { CarriedBanner } from './devir';
 import { DaySummary, QuickTask } from './home';
+import { splitToday, opDayStartIso } from '../lib/today';
+import { closingSoon } from '../lib/closing';
 
 /* ---------- Ekranlar ---------- */
 /* Geniş ekranda yan sütun açık, dar ekranda kapalı başlar */
@@ -18,10 +20,12 @@ const isWide = () => typeof window !== 'undefined' && window.matchMedia('(min-wi
 export function Mine({ c: base }) {
   const { me } = base; const today = todayStr();
   const [tasks, c, s] = useTaskScreen(base, async () => {
-    const win = q => q.eq('status', 'open').lte('due_date', addDays(today, 7)); // yalnızca açık görevler: tamamlanan ve iptal edilenler listeden çıkar
+    const since = opDayStartIso(opDayStr());
+    // açık görevler + bu operasyon gününde tamamlananlar (yanlışlıkla işaretlenen geri alınabilsin)
+    const win = q => q.or(`status.eq.open,and(status.eq.done,completed_at.gte.${since})`).lte('due_date', addDays(today, 7));
     const own = await fetchAll(() => win(supabase.from('tasks').select(TASK_SELECT).eq('assignee', me.id)));
     // Ana görev bana atanmamış olsa bile, bana atanmış alt maddesi olan görevler de gelir
-    const { data: its, error } = await supabase.from('task_items').select('task_id, tasks!inner(due_date,status)').eq('assignee', me.id).eq('tasks.status', 'open')
+    const { data: its, error } = await supabase.from('task_items').select('task_id, tasks!inner(due_date,status)').eq('assignee', me.id).in('tasks.status', ['open', 'done'])
       .gte('tasks.due_date', addDays(today, -60)).lte('tasks.due_date', addDays(today, 7));
     if (error) throw error;
     const have = new Set(own.map(t => t.id));
@@ -36,11 +40,13 @@ export function Mine({ c: base }) {
   const now = new Date(); const open = tasks.filter(t => t.status === 'open' && t.due_at);
   const late = open.filter(t => new Date(t.due_at) < now).length;
   const soon = open.filter(t => new Date(t.due_at) >= now && new Date(t.due_at) < new Date(now.getTime() + 2 * 3600e3)).length;
-  const openCount = tasks.filter(t => t.status === 'open').length;
+  const groups = splitToday(tasks, now);
+  const openCount = groups.late.length + groups.open.length;
   const [adding, setAdding] = useState(false);
   const duty = DUTY_GROUPS.includes(me.user_group) || base.isMgr;
   return (<>
     <PageHead page="mine" sub={s.ok ? (openCount ? `${openCount} açık göreviniz var` : 'Açık göreviniz yok') : undefined}>
+      {!base.preview && closingSoon(now) && base.can('vardiya_kapat', 'view') && <a className="btn ghost" href="#kapat">Vardiyayı kapat</a>}
       {!base.preview && <button type="button" className="btn" onClick={() => setAdding(true)}><Icon name="manage" size={16} />Görev ekle</button>}
     </PageHead>
     {base.pendingAnn > 0 && (
@@ -51,16 +57,28 @@ export function Mine({ c: base }) {
     )}
     {(late > 0 || soon > 0) && <div className="notice is-warn">{late > 0 && <b>{late} görev gecikti</b>}{late > 0 && soon > 0 && ' · '}{soon > 0 && <span>{soon} görev 2 saat içinde bitiyor</span>}</div>}
     <div className={duty ? 'home' : 'home no-duty'}>
-      <div className="home-sum"><DaySummary c={base} /></div>
       <div className="home-tasks">
         <CarriedBanner c={base} />
         <Loaded s={s}>
-          {!tasks.length && <Empty title="Size atanmış görev yok" action={base.can('vardiya', 'view') && <a className="btn ghost" href="#shift">Vardiyanın tüm görevlerine bak</a>} />}
-          <Sections list={tasks} c={c} />
+          {!openCount && <Empty title="Size atanmış açık görev yok" action={base.can('vardiya', 'view') && <a className="btn ghost" href="#shift">Vardiyanın tüm görevlerine bak</a>} />}
+          {groups.late.length > 0 && (
+            <div className="grp">
+              <h3 className="grph">Geciken <span className="count-quiet">{groups.late.length}</span></h3>
+              {groups.late.map(t => <Task key={t.id} t={t} c={c} showCat />)}
+            </div>
+          )}
+          <Sections list={groups.open} c={c} />
+          {groups.done.length > 0 && (
+            <details className="aside-card">
+              <summary><b>Bugün tamamlananlar ({groups.done.length})</b></summary>
+              <div className="list">{groups.done.map(t => <Task key={t.id} t={t} c={c} showCat />)}</div>
+            </details>
+          )}
         </Loaded>
       </div>
       {duty && <div className="home-duty"><DutyCard c={base} /></div>}
       <div className="home-notes"><HomeNotes c={base} /></div>
+      <div className="home-sum"><DaySummary c={base} /></div>
     </div>
     {adding && <QuickTask c={base} onClose={() => setAdding(false)} />}
   </>);
@@ -103,6 +121,9 @@ export function ShiftView({ c: base }) {
       <Segmented label="Durum" value={status} onChange={setStatus} options={[['', 'Hepsi'], ['open', 'Açık'], ['closed', 'Kapalı']]} />
     </div>
     <div className="split">
+      <aside className="split-side" aria-label="Devir özeti">
+        <HandoverBanner c={base} open={isWide()} />
+      </aside>
       <div className="split-main">
     <Loaded s={s}>
       {total + cancelledN > 0 && (
@@ -118,9 +139,6 @@ export function ShiftView({ c: base }) {
       <ShiftGroups list={day} c={c} who now={date === today ? nowShift() : null} fold={fold} />
     </Loaded>
       </div>
-      <aside className="split-side" aria-label="Devir özeti">
-        <HandoverBanner c={base} open={isWide()} />
-      </aside>
     </div>
   </>);
 }
@@ -128,7 +146,7 @@ export function Unassigned({ c: base }) {
   const [tasks, c, s] = useTaskScreen(base, async () => (await fetchAll(() => supabase.from('tasks').select(TASK_SELECT).is('assignee', null).eq('status', 'open')))
     .filter(t => !itemsOf(t).length).sort(byDue), []);
   return (<>
-    <PageHead page="un" title="Atanmamış görevler" sub={'"Kişi ata…" listesinden birini seçtiğinizde görev hemen o kişiye atanır.'} />
+    <PageHead page="un" title="Atanmamış görevler" sub={'"Kişi ata…" listesinden birini seçip "Ata" düğmesine basın.'} />
     <Loaded s={s}>
       {!tasks.length && <Empty title="Atanmamış açık görev yok">Tüm açık görevlerin bir sorumlusu var.</Empty>}
       <ShiftGroups list={tasks} c={c} who />

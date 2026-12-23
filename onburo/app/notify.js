@@ -71,9 +71,9 @@ export function NotifyPrompt() {
   if (perm !== 'default' || hidden) return null;
   const ask = async () => { try { setPerm(await Notification.requestPermission()); } catch { setPerm('denied'); } };
   return (
-    <div className="handover" role="region" aria-label="Bildirim izni" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+    <div className="notice inline between" role="region" aria-label="Bildirim izni">
       <span>Yeni görev ve duyuru için tarayıcı bildirimi almak üzere izin verin. (Yalnızca uygulama bir sekmede açıkken çalışır.)</span>
-      <span style={{ display: 'flex', gap: 8 }}>
+      <span className="inline">
         <button type="button" className="btn sm" onClick={ask}>Bildirimleri aç</button>
         <button type="button" className="btn ghost sm" onClick={() => { store.set('notify-dismissed', '1'); setHidden(true); }}>Şimdi değil</button>
       </span>

@@ -62,10 +62,11 @@ export function HandoverScreen({ c }) {
   </>);
 }
 
-function DeptNotes({ c, dept, body, setBody, openOnly = false, limit = 100 }) {
+function DeptNotes({ c, dept, body, setBody, openOnly = false, limit = 100, compact = false }) {
   const [notes, setNotes, loadErr, retry] = useNotes(c, dept, openOnly, limit);
   const [shift, setShift] = useState(nowShift());
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const [writing, setWriting] = useState(!!body); // ana sayfada form "Not ekle" ile açılır
 
   const add = async e => {
     e.preventDefault(); setMsg('');
@@ -86,10 +87,11 @@ function DeptNotes({ c, dept, body, setBody, openOnly = false, limit = 100 }) {
     if (error || !data?.length) toast('Silinemedi: ' + (error ? errText(error) : 'bu notu silme yetkiniz yok.'), { error: true }); else { setNotes(notes.filter(x => x.id !== n.id)); toast('Not silindi.'); }
   };
 
-  return (<>
-    {c.can('devir', 'add') && <form className="card" onSubmit={add}>
+  const form = c.can('devir', 'add') && (compact && !writing
+    ? <button type="button" className="btn ghost" onClick={() => setWriting(true)}>Not ekle</button>
+    : <form className="card" onSubmit={add}>
       <Field label={`Devir notu (${DEPTS[dept]})`} hint="Yarım kalan işler, misafir istekleri, arızalar…">
-        <textarea value={body} onChange={e => setBody(e.target.value)} maxLength={2000} placeholder="Bir sonraki vardiyanın bilmesi gerekenler" />
+        <textarea autoFocus={compact} value={body} onChange={e => setBody(e.target.value)} maxLength={2000} placeholder="Bir sonraki vardiyanın bilmesi gerekenler" />
       </Field>
       <Msg>{msg}</Msg>
       <div className="actions">
@@ -98,10 +100,13 @@ function DeptNotes({ c, dept, body, setBody, openOnly = false, limit = 100 }) {
         </label>
         <button className="btn push" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Not ekle'}</button>
       </div>
-    </form>}
+    </form>);
+
+  return (<>
+    {!compact && form}
     {!notes && !loadErr && <Loading rows={2} />}
     {loadErr && <LoadError error={loadErr} onRetry={retry} />}
-    {notes && !notes.length && <Empty title="Henüz devir notu yok">İlk notu yukarıdan ekleyebilirsiniz.</Empty>}
+    {notes && !notes.length && <Empty title="Henüz devir notu yok">{compact ? 'İlk notu aşağıdan ekleyebilirsiniz.' : 'İlk notu yukarıdan ekleyebilirsiniz.'}</Empty>}
     {(notes || []).map(n => (
       <article className="card" key={n.id}>
         <div className="inline between">
@@ -113,6 +118,7 @@ function DeptNotes({ c, dept, body, setBody, openOnly = false, limit = 100 }) {
         <div className="pre">{n.body}</div>
       </article>
     ))}
+    {compact && form}
   </>);
 }
 
@@ -125,7 +131,7 @@ export function HomeNotes({ c }) {
   return (<section>
     <h2>Vardiya devir notları</h2>
     {c.isMgr && <div className="toolbar"><Segmented label="Departman" value={dept} onChange={d => { lastDept = d; setPicked(d); setBody(''); }} options={Object.entries(DEPTS)} /></div>}
-    <DeptNotes key={dept} c={c} dept={dept} body={body} setBody={setBody} openOnly limit={20} />
+    <DeptNotes key={dept} c={c} dept={dept} body={body} setBody={setBody} openOnly limit={20} compact />
     <a href="#handover">Tüm notlar</a>
   </section>);
 }

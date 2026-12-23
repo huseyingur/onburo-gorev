@@ -2,7 +2,7 @@
    Renk, boşluk, köşe ve yazı boyutları değişkenlerdedir; koyu tema (gece vardiyası) aynı renkleri yeniden tanımlar. */
 :root{
   --bg:#f6f7f9;--surface:#fff;--surface2:#f2f4f7;--ink:#101828;--mute:#566074;
-  --line:#e4e7ec;--line2:#c9ced8;--control:#8b93a3;
+  --line:#e4e7ec;--line2:#c9ced8;--control:#7d8597;
   --sap:#17408b;--sap2:#2456b8;--sap-soft:#eaf0fc;--on-sap:#fff;
   --ok:#146c43;--ok-bg:#ecfdf3;--late:#9a4207;--late-bg:#fff6ed;--late-line:#f7c99b;
   --danger:#b42318;--danger-bg:#fef3f2;--danger-line:#fda29b;--danger-solid:#b42318;--on-danger:#fff;
@@ -279,11 +279,16 @@ select.assign.is-empty{background:var(--late-bg);border-style:dashed;border-colo
 
 /* ---------- İki sütun: Görevlerim ---------- */
 .split{display:grid;grid-template-columns:minmax(0,1fr);gap:0 var(--s5)}
-.split-side{order:-1}
 @media (min-width:900px){
   .split{grid-template-columns:minmax(0,1fr) 300px;align-items:start}
-  .split-side{order:0;grid-column:2}
+  .split-side{grid-column:2;grid-row:1}
+  .split-main{grid-column:1;grid-row:1}
 }
+/* Yakın sayfalar arası sekmeler */
+.pagetabs{display:flex;gap:var(--s2);margin-bottom:var(--s3);border-bottom:1px solid var(--line)}
+.pagetabs a{min-height:44px;display:inline-flex;align-items:center;padding:0 var(--s3);color:var(--mute);text-decoration:none;border-bottom:2px solid transparent}
+.pagetabs a[aria-current=page]{color:var(--ink);font-weight:600;border-bottom-color:currentColor}
+.badgeslot{display:contents}
 .aside-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:0 var(--s3);margin-bottom:var(--s3)}
 .aside-card summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:var(--s3);font-size:var(--fs);list-style-position:outside}
 .aside-card summary::after{content:"▾";margin-left:auto;color:var(--mute)}
@@ -548,7 +553,7 @@ select option{background:var(--surface);color:var(--ink)}
 .duty-head h2{margin:0}
 .duty-list{list-style:none;padding:0;margin:var(--s3) 0 0}
 .duty-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--s2) var(--s3);padding:var(--s2) 0;border-top:1px solid var(--line)}
-.duty-list li>select,.duty-list li>button{grid-column:1/-1;justify-self:end}
+.duty-list li>select,.duty-list li>button,.duty-list li>.inline{grid-column:1/-1;justify-self:end}
 .duty-name{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
 .duty-list li>.badge{justify-self:end}
 .duty-who{display:flex;flex-direction:column;align-items:flex-end;text-align:right;line-height:1.3;max-width:140px;overflow-wrap:anywhere}
@@ -562,14 +567,17 @@ select option{background:var(--surface);color:var(--ink)}
 .home-sum dl div{display:flex;justify-content:space-between;gap:var(--s3);padding:var(--s2) 0;border-top:1px solid var(--line)}
 .home-sum dd{margin:0;font-weight:600;text-align:right}
 @media (min-width:900px){
-  .home{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"tasks tasks" "notes duty" "sum sum"}
+  .home{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"tasks tasks" "duty notes" "sum sum"}
   .home.no-duty{grid-template-areas:"tasks tasks" "notes sum"}
 }
-@media (min-width:1400px){
+@media (min-width:1700px){
   .shell>main:has(.home){max-width:calc(var(--side-w) + 1440px)}
-  .home{grid-template-columns:210px minmax(0,1fr) 270px 270px;grid-template-areas:"sum tasks notes duty"}
-  .home.no-duty{grid-template-columns:210px minmax(0,1fr) 270px;grid-template-areas:"sum tasks notes"}
+  .home{grid-template-columns:minmax(480px,1fr) 270px 270px 210px;grid-template-areas:"tasks duty notes sum"}
+  .home.no-duty{grid-template-columns:minmax(480px,1fr) 270px 210px;grid-template-areas:"tasks notes sum"}
 }
+/* Sabit alt çubuk ve yapışkan "Kaydet" satırı odaklanan alanı örtmesin */
+@media (max-width:999px){ html{scroll-padding-bottom:calc(var(--bottom-h) + var(--s4))} }
+.modal{scroll-padding-bottom:80px}
 /* İletişim sorumluları sayfasında liste dar tutulur */
 .duty{max-width:560px}
 

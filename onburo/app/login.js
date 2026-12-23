@@ -39,7 +39,7 @@ export function Login() {
         </>)}
         <Msg>{err}</Msg>
         <button className="btn block" disabled={busy}>{busy ? 'Giriş yapılıyor…' : 'Giriş yap'}</button>
-        <button type="button" className="linkbtn" onClick={() => { setErr(''); setMode(mode === 'pin' ? 'mail' : 'pin'); }}>{mode === 'pin' ? 'E-posta ile giriş (ilk yönetici)' : 'Kullanıcı adı ve PIN ile giriş'}</button>
+        <button type="button" className="linkbtn" onClick={() => { setErr(''); setMode(mode === 'pin' ? 'mail' : 'pin'); }}>{mode === 'pin' ? 'Yönetici girişi' : 'Kullanıcı adı ve PIN ile giriş'}</button>
       </form>
     </main>
   );

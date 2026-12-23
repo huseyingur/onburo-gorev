@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { navBlocks } from '../lib/nav.js';
+import { navBlocks, menuKeys, membersOf } from '../lib/nav.js';
 
 const pages = {
   mine: { group: 'Günlük' },
@@ -19,4 +19,11 @@ test('Vardiya sayfaları tek alt blokta, sıra korunur', () => {
 test('alt bölüm yoksa tek blok; başka gruptaki anahtarlar elenir', () => {
   assert.deepEqual(navBlocks(['mine', 'users', 'bilgi'], pages, 'Günlük'), [{ sub: null, keys: ['mine', 'bilgi'] }]);
   assert.deepEqual(navBlocks(['users'], pages, 'Günlük'), []);
+});
+
+test('yakın sayfalar menüde tek öğe; yetkisi olmayan üye atlanır', () => {
+  assert.deepEqual(menuKeys(['mine', 'shift', 'handover', 'kapat', 'checkin', 'ops', 'groups']), ['mine', 'handover', 'checkin', 'ops']);
+  assert.deepEqual(menuKeys(['mine', 'kapat', 'groups']), ['mine', 'kapat', 'groups']);
+  assert.deepEqual(membersOf('kapat', ['handover', 'kapat']), ['handover', 'kapat']);
+  assert.deepEqual(membersOf('checkin', ['checkin']), ['checkin']);
 });

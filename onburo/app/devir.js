@@ -249,6 +249,7 @@ export function CarriedBanner({ c }) {
     return { r, tasks: r.snapshot.tasks.filter(t => have.has(t.id)) };
   }, c.ver, [], null);
   const d = s.data;
+  if (s.error && !d) return <div className="notice is-warn" role="alert">Devredilen işler yüklenemedi. <button type="button" className="linkbtn inl" onClick={s.retry}>Tekrar dene</button></div>;
   if (!d) return null;
   if (d.r.status !== 'bekliyor' && !d.tasks.length) return null;
   return (

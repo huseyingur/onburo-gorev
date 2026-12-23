@@ -6,23 +6,23 @@ import { pageVisible } from './perms';
 import { nowShift } from './handover';
 import { SHIFT_NAME } from './common';
 import { splitHash } from '../lib/hash';
-import { navBlocks } from '../lib/nav';
+import { navBlocks, familyOf, membersOf, menuKeys } from '../lib/nav';
 
 // Sayfa listesi tek yerde: ad, kısa ad (alt çubuk), bölüm ve gereken yetki
 export const PAGES = {
-  // Sıra menü sırasıdır; sub: 'Vardiya' olanlar Günlük içinde girintili "Vardiya" alt bölümünde görünür (lib/nav.js)
+  // Sıra menü sırasıdır; yakın sayfalar menüde tek öğe olur (lib/nav.js FAMILIES)
   mine: { label: 'Bugün', short: 'Bugün', group: 'Günlük' },
+  shift: { label: 'Vardiya Görevleri', short: 'Vardiya', group: 'Günlük' },
+  handover: { label: 'Vardiya Devir Notları', short: 'Devir', group: 'Günlük' },
+  kapat: { label: 'Vardiyayı Kapat', short: 'Devir', group: 'Günlük' },
+  checkin: { label: 'Vardiya Kontrolleri', short: 'Kontroller', group: 'Günlük' },
+  plan: { label: 'Çalışma Planım', short: 'Planım', group: 'Günlük' },
   ops: { label: 'Haftalık Operasyon', short: 'Operasyon', group: 'Günlük' },
   groups: { label: 'Grup Operasyonları', short: 'Gruplar', group: 'Günlük' },
-  shift: { label: 'Vardiya Görevleri', short: 'Vardiya', group: 'Günlük', sub: 'Vardiya' },
-  handover: { label: 'Vardiya Devir Notları', short: 'Devir', group: 'Günlük', sub: 'Vardiya' },
-  kapat: { label: 'Vardiyayı Kapat', short: 'Kapat', group: 'Günlük', sub: 'Vardiya' },
-  checkin: { label: 'Vardiya Kontrolleri', short: 'Kontroller', group: 'Günlük', sub: 'Vardiya' },
   bilgi: { label: 'Duyuru Merkezi', short: 'Duyuru', group: 'Günlük' },
-  plan: { label: 'Shift', short: 'Shift', group: 'Günlük' },
-  kort: { label: 'Kort Rezervasyon', short: 'Kort', group: 'Günlük', need: 'kort' },
   wiki: { label: 'Bilgi Merkezi', short: 'Bilgi', group: 'Günlük' }, // MODULES'te yok: Rol yetkileri ekranında görünmez, kapatılamaz
-  devirler: { label: 'Vardiya Devirleri', group: 'Planlama' },
+  kort: { label: 'Kort Rezervasyon', short: 'Kort', group: 'Günlük', need: 'kort' },
+  devirler: { label: 'Devir Geçmişi', group: 'Planlama' },
   manage: { label: 'Yeni görev ekle', group: 'Görevler', need: 'mgr' },
   presets: { label: 'Hızlı şablonlar', group: 'Görevler', need: 'mgr' },
   rec: { label: 'Tekrarlayan görevler', group: 'Görevler', need: 'mgr' },
@@ -31,7 +31,7 @@ export const PAGES = {
   staffs: { label: 'Personel listesi', group: 'Personel yönetimi', need: 'mgr' },
   auto: { label: 'Görev atama sistemi', group: 'Personel yönetimi', need: 'mgr' },
   leave: { label: 'İzin istekleri', group: 'Personel yönetimi', need: 'admin' },
-  gen: { label: 'Vardiya planı', group: 'Personel yönetimi', need: 'mgr' },
+  gen: { label: 'Plan oluştur', group: 'Personel yönetimi', need: 'mgr' },
   report: { label: 'Personel raporu', group: 'Personel yönetimi', need: 'mgr' },
   setup: { label: 'Haftalık Operasyon Kurulum', group: 'Planlama', need: 'admin' },
   users: { label: 'Kullanıcılar', group: 'Sistem', need: 'admin' },
@@ -41,7 +41,7 @@ export const PAGES = {
   settings: { label: 'Ayarlarım', group: 'Sistem' },
 };
 const ICONS = { kapat: 'handover', devirler: 'audit', kort: 'plan', presets: 'manage', rec: 'manage', duty: 'users', auto: 'settings', leave: 'plan', gen: 'plan' };
-const BOTTOM = ['mine', 'bilgi', 'shift', 'handover'];
+const BOTTOM = ['mine', 'handover', 'plan', 'bilgi'];
 // Kort Rezervasyon yalnızca bu gruplara açıktır (asıl güvenlik veritabanındaki court_can() / court_admin() fonksiyonlarındadır)
 export const KORT_GROUPS = ['rezidans', 'santralist', 'supervisor', 'shift_leader', 'manager', 'admin', 'kort'];
 // Kort grubu yalnızca Kort Rezervasyon ve Ayarlarım sayfalarını görür (ana sayfa dahil her şey kapalı)
@@ -122,18 +122,30 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
   useEffect(() => { document.title = `${PAGES[page].label} · Önbüro Görevler`; }, [page]);
 
   const keys = Object.keys(PAGES).filter(k => allowed(k, isMgr, isAdmin, can, group));
-  const tabs = BOTTOM.filter(k => keys.includes(k));
-  const link = (k, short) => (
-    <a key={k} href={`#${k}`} className="navlink" aria-current={page === k ? 'page' : undefined} onClick={() => setMenu(false)} title={PAGES[k].label}>
-      <Icon name={ICONS[k] || k} />
-      <span>{short ? PAGES[k].short : PAGES[k].label}</span>
-      {k === 'un' && unCount > 0 && <span className="count" aria-label={`${unCount} atanmamış görev`}>{unCount}</span>}
-      {k === 'leave' && leaveCount > 0 && <span className="count" aria-label={`${leaveCount} izin isteği bekliyor`}>{leaveCount}</span>}
-      {k === 'wiki' && wikiCount > 0 && <span className="count" aria-label={`${wikiCount} açık bilgi bildirimi`}>{wikiCount}</span>}
-      {k === 'checkin' && onayCount > 0 && <span className="count is-alert" aria-label={`${onayCount} kayıt onay bekliyor`}>{onayCount}</span>}
-      {k === 'bilgi' && annCount > 0 && <span className="count is-alert" role="img" aria-label={`${annCount} duyuru onay bekliyor`}>!</span>}
-    </a>
-  );
+  const menu1 = menuKeys(keys);
+  const head = k => membersOf(k, keys)[0]; // bu sayfanın menüdeki öğesi
+  const tabs = [...new Set(BOTTOM.map(head).filter(k => menu1.includes(k)))];
+  const here = head(page);
+  const badges = k => (<>
+    {k === 'un' && unCount > 0 && <span className="count" aria-label={`${unCount} atanmamış görev`}>{unCount}</span>}
+    {k === 'leave' && leaveCount > 0 && <span className="count" aria-label={`${leaveCount} izin isteği bekliyor`}>{leaveCount}</span>}
+    {k === 'wiki' && wikiCount > 0 && <span className="count" aria-label={`${wikiCount} açık bilgi bildirimi`}>{wikiCount}</span>}
+    {k === 'checkin' && onayCount > 0 && <span className="count is-alert" aria-label={`${onayCount} kayıt onay bekliyor`}>{onayCount}</span>}
+    {k === 'bilgi' && annCount > 0 && <span className="count is-alert" role="img" aria-label={`${annCount} duyuru onay bekliyor`}>!</span>}
+  </>);
+  const link = (k, short) => {
+    const f = familyOf(k); const members = membersOf(k, keys);
+    const label = f && members.length > 1 ? (short ? f.short : f.label) : short ? PAGES[k].short : PAGES[k].label;
+    return (
+      <a key={k} href={`#${k}`} className="navlink" aria-current={here === k ? 'page' : undefined} onClick={() => setMenu(false)} title={label}>
+        <Icon name={ICONS[k] || k} />
+        <span>{label}</span>
+        {members.map(m => <span key={m} className="badgeslot">{badges(m)}</span>)}
+      </a>
+    );
+  };
+  const family = familyOf(page); const siblings = membersOf(page, keys);
+  const waiting = (isMgr ? unCount : 0) + leaveCount + wikiCount + onayCount; // menü düğmesindeki toplam
   const sections = [...new Set(keys.map(k => PAGES[k].group))].map(g => {
     const shut = isGroupClosed(g);
     return (
@@ -143,7 +155,7 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
           <Icon name={shut ? 'right' : 'down'} size={14} />
         </button>
         <div className={`navgroup-items${shut ? ' is-shut' : ''}`}>
-          {navBlocks(keys, PAGES, g).map((b, i) => b.sub
+          {navBlocks(menu1, PAGES, g).map((b, i) => b.sub
             ? <div key={i} className="navsub" role="group" aria-label={b.sub}><span className="navsub-title">{b.sub}</span>{b.keys.map(k => link(k))}</div>
             : b.keys.map(k => link(k)))}
         </div>
@@ -180,12 +192,19 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
           </nav>
         )}
       </header>
-      <main id="icerik" tabIndex={-1}>{children}</main>
+      <main id="icerik" tabIndex={-1}>
+        {family && siblings.length > 1 && (
+          <nav className="pagetabs" aria-label={family.label}>
+            {siblings.map(k => <a key={k} href={`#${k}`} aria-current={page === k ? 'page' : undefined}>{family.tabs[k]}</a>)}
+          </nav>
+        )}
+        {children}
+      </main>
       <nav className="bottombar" aria-label="Hızlı menü" style={{ '--tabs': tabs.length + 1 }}>
         {tabs.map(k => link(k, true))}
-        <button type="button" className="navlink" aria-haspopup="dialog" aria-current={BOTTOM.includes(page) ? undefined : 'page'} onClick={() => setMenu(true)}>
+        <button type="button" className="navlink" aria-haspopup="dialog" aria-current={tabs.includes(here) ? undefined : 'page'} onClick={() => setMenu(true)}>
           <Icon name="menu" /><span>Menü</span>
-          {isMgr && unCount > 0 && <span className="count" aria-hidden="true">{unCount}</span>}
+          {waiting > 0 && <span className="count" aria-label={`${waiting} bekleyen iş`}>{waiting}</span>}
         </button>
       </nav>
       {menu && (

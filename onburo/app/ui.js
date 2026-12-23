@@ -2,6 +2,8 @@
 /* Ortak arayüz bileşenleri: simgeler, pencere, onay, bildirim, menü, form alanı, durum blokları.
    Ek bağımlılık yoktur; tüm stiller globals.css içindeki değişkenlerden gelir. */
 import { cloneElement, createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
+import { errText } from '../lib/errtext';
+import { createBackGuard } from '../lib/navguard';
 
 /* ---------- Simgeler (24x24, çizgi) ---------- */
 const ICONS = {
@@ -43,13 +45,7 @@ export function Icon({ name, size = 18 }) {
   );
 }
 
-/* Supabase / ağ hatalarını anlaşılır metne çevirir */
-export const errText = e => {
-  const m = e?.message || String(e || '');
-  if (/failed to fetch|network|load failed/i.test(m)) return 'Bağlantı kurulamadı. İnternetinizi kontrol edip tekrar deneyin.';
-  if (e?.code === '42501') return 'Bu işlem için yetkiniz yok.';
-  return m || 'Beklenmeyen bir hata oluştu.';
-};
+export { errText };
 
 /* ---------- Bildirimler ---------- */
 let pushToast = () => {};
@@ -80,6 +76,7 @@ export function Toasts() {
 
 /* ---------- Pencere (dialog) ---------- */
 const stack = []; // üstteki pencere Esc ve odak yönetimini alır
+let backGuard = null; // geri tuşu üstteki pencereyi kapatır
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
 
 const CleanCtx = createContext(() => {});
@@ -113,7 +110,9 @@ export function Modal({ title, subtitle, onClose, children, size }) {
     };
     document.addEventListener('keydown', key);
     document.body.classList.add('modal-open');
+    const release = (backGuard ||= createBackGuard(window))(() => tryClose());
     return () => {
+      release();
       document.removeEventListener('keydown', key);
       stack.splice(stack.indexOf(me), 1);
       if (!stack.length) document.body.classList.remove('modal-open');

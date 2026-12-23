@@ -265,19 +265,21 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
 }
 /* ---------- İptal ve notlar ---------- */
 export function CancelForm({ t, c, onCancel, onDone }) {
-  const [reason, setReason] = useState(''); const [msg, setMsg] = useState('');
+  const [reason, setReason] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const save = async e => {
     e.preventDefault();
     if (reason.trim().length < 3) { setMsg('İptal sebebini yazın (en az 3 karakter).'); return; }
-    const { error } = await supabase.from('tasks').update({ status: 'cancelled', cancel_reason: reason.trim(), cancelled_at: new Date().toISOString(), cancelled_by: c.me.id }).eq('id', t.id);
-    if (error) setMsg('İptal edilemedi: ' + errText(error)); else onDone();
+    setBusy(true);
+    const { data, error } = await supabase.from('tasks').update({ status: 'cancelled', cancel_reason: reason.trim(), cancelled_at: new Date().toISOString(), cancelled_by: c.me.id }).eq('id', t.id).select('id');
+    setBusy(false);
+    if (error || !data?.length) setMsg('İptal edilemedi: ' + (error ? errText(error) : 'kayıt bulunamadı veya yetkiniz yok.')); else onDone();
   };
   return (
     <form onSubmit={save}>
       <Field label="İptal sebebi" required hint="En az 3 karakter. Sebep görevde herkese görünür."><textarea value={reason} onChange={e => setReason(e.target.value)} data-autofocus /></Field>
       <Msg>{msg}</Msg>
       <div className="actions">
-        <button className="btn danger-solid">Görevi iptal et</button>
+        <button className="btn danger-solid" disabled={busy}>{busy ? 'İptal ediliyor…' : 'Görevi iptal et'}</button>
         <button type="button" className="btn ghost" onClick={onCancel}>Vazgeç</button>
       </div>
     </form>
@@ -323,12 +325,15 @@ export function PresetForm({ initial, c, onSaved, onCancel }) {
   const [f, setF] = useState({ name: i.name || '', title: i.title || '', description: i.description || '', category_id: i.category_id ?? (c.catList[0]?.id || ''),
     shift: i.shift || 'A', assignee: i.assignee || '', allowed: i.allowed_groups?.length ? i.allowed_groups : [], due_n: i.due_n || '', due_unit: i.due_unit || 'saat' });
   const [msg, setMsg] = useState(''); const set = (k, v) => setF(x => ({ ...x, [k]: v }));
+  const [busy, setBusy] = useState(false);
   const save = async e => {
-    e.preventDefault(); setMsg('');
+    e.preventDefault(); setMsg(''); setBusy(true);
     const row = { name: f.name.trim(), title: f.title.trim(), description: f.description || null, category_id: f.category_id || null, shift: f.shift,
       assignee: f.assignee || null, allowed_groups: f.allowed.length ? f.allowed : null, due_n: f.due_n ? Number(f.due_n) : null, due_unit: f.due_n ? f.due_unit : null };
-    const { error } = i.id ? await supabase.from('task_presets').update(row).eq('id', i.id) : await supabase.from('task_presets').insert(row);
-    if (error) setMsg('Kaydedilemedi: ' + errText(error)); else onSaved();
+    const q = supabase.from('task_presets');
+    const { data, error } = await (i.id ? q.update(row).eq('id', i.id) : q.insert(row)).select('id');
+    setBusy(false);
+    if (error || !data?.length) setMsg('Kaydedilemedi: ' + (error ? errText(error) : 'kayıt bulunamadı veya yetkiniz yok.')); else onSaved();
   };
   return (
     <form onSubmit={save}>
@@ -344,7 +349,7 @@ export function PresetForm({ initial, c, onSaved, onCancel }) {
       </div>
       <GroupPicker value={f.allowed} onChange={v => setF(x => ({ ...x, allowed: v, assignee: canTake(c.people.find(p => p.id === x.assignee), v) ? x.assignee : '' }))} />
       <Msg>{msg}</Msg>
-      <div className="actions"><button className="btn">Kaydet</button><button type="button" className="btn ghost" onClick={onCancel}>Vazgeç</button></div>
+      <div className="actions"><button className="btn" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</button><button type="button" className="btn ghost" onClick={onCancel}>Vazgeç</button></div>
     </form>
   );
 }

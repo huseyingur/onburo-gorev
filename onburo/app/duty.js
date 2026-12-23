@@ -5,6 +5,7 @@ import { opDayStr, addDays, fmtD, fmtDT } from '../lib/util';
 import { nowShift } from './handover';
 import { useLoad } from './data';
 import { sysNotify } from './notify';
+import { AssignSelect } from './assignselect';
 import { Modal, Field, Msg, toast, ask, errText } from './ui';
 
 /* Vardiya kanal sorumluluğu (WhatsApp grupları ve e-posta). Görev değildir: tik yok, rapora sayılmaz.
@@ -106,11 +107,11 @@ export function DutyCard({ c, date = opDayStr(), shift, editable }) {
                 ? <span className="duty-who">{nameLines(who(owner)).map(n => <span key={n}>{n}</span>)}{mine && <span className="badge is-info">Sizde</span>}</span>
                 : <span className="badge is-urgent">Sorumlusu yok</span>}
               {canAssign && (
-                <select className="auto" aria-label={`${ch.name} sorumlusunu değiştir`} value="" onChange={e => assign(ch, e.target.value === 'auto' ? null : e.target.value)}>
+                <span className="inline push"><AssignSelect className="auto" aria-label={`${ch.name} sorumlusunu değiştir`} value="" onAssign={v => assign(ch, v === 'auto' ? null : v)}>
                   <option value="" disabled>Değiştir…</option>
                   {pool.filter(id => id !== owner).map(id => <option key={id} value={id}>{who(id)}</option>)}
                   <option value="auto">Otomatik atamaya bırak</option>
-                </select>
+                </AssignSelect></span>
               )}
               {canClaim && !owner && <button type="button" className="btn ghost sm" onClick={() => claim(ch)}>Sorumlu ol</button>}
             </li>

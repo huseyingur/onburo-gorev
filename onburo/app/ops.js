@@ -152,7 +152,7 @@ export function OpsScreen({ c, Head }) {
   );
 }
 
-const NoList = ({ isAdmin }) => <Empty title="Bu hafta için rezervasyon listesi yok" action={isAdmin && <a className="btn" href="#setup">Weekly Setup'a git</a>}>Liste yüklendiğinde rakamlar burada görünür.</Empty>;
+const NoList = ({ isAdmin }) => <Empty title="Bu hafta için rezervasyon listesi yok" action={isAdmin && <a className="btn" href="#setup">Kurulum sayfasına git</a>}>Liste yüklendiğinde rakamlar burada görünür.</Empty>;
 
 function Week({ d, ws, isAdmin, onDay }) {
   const wk = useWeekWeather();

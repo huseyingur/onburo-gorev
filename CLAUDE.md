@@ -44,7 +44,9 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `app/ui.js` | `Icon`, `Modal`, `ask()`, `toast()`, `Menu`, `Field`, `DateInput`, `TimeInput`, `Segmented`, `SearchBox`, `Loading`, `LoadError`, `Empty`, `Msg`, `errText` |
 | `app/checklist.js` | sub-items list / editor, cash handover form, `TASK_SELECT` |
 | `app/checkin.js` · `kayit.js` · `eksik.js` · `checkin-onay.js` | Check-in Kontrol page (`CheckinPage`): voucher PDF ↔ PMS Excel control, registration-form (kayıt belgesi) shift control and Eksik bilgi kontrolü (missing ID / phone); `checkin-onay.js` = pending-approval list (`usePendingChecks`) and the Vardiyayı Kapat card; module `checkin` in `perms.js` |
-| `lib/nav.js` | sidebar blocks (`navBlocks`); `PAGES` entries with `sub: 'Vardiya'` render as an indented block |
+| `lib/nav.js` | sidebar blocks (`navBlocks`) and page families (`FAMILIES`: related pages share one menu item and are switched with tabs above the page) |
+| `lib/today.js`, `lib/closing.js`, `lib/errtext.js`, `lib/navguard.js`, `lib/ratelimit.js` | Bugün grouping (late / open / done), shift-closing window, Turkish error texts (`errText`), back-button and unsaved-result guards, PIN attempt limiter |
+| `app/assignselect.js`, `app/error.js` | assignee select with a confirm button; screen error boundary |
 | `lib/checkin/`, `lib/kayit/`, `lib/eksik/` | Check-in Kontrol pure engine (`lib/eksik/`: `findMissing`, `verifyCompleted`, `eksikReport`): name / voucher parsing, comparison, PMS Excel reader, PDF report model (testable in Node); `lib/pdf.js` (jsPDF, fonts in `public/fonts`), `lib/onay.js` + `app/onaybar.js` (manager approval) |
 | `app/planning.js` | `LeavePage`, `AutoPage` (auto-assign settings), `GenPage` (shift generator page) |
 | `app/shiftgen.js`, `lib/shiftgen.js` | Vardiya planı (shift generator): draft grid, publish via `publish_shift_draft` (returns the assignment result); the current week opens from the published plan (`gridFromPlan`) and is edited in place; pure rules |

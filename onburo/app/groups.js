@@ -49,7 +49,7 @@ export function GroupsScreen({ c, Tasks, Head }) {
     .sort((a, b) => (a.arrival < b.arrival ? -1 : 1) * (showOld ? -1 : 1));
 
   return (<>
-    <Head page="groups" title="Grup Operasyonları (BEO)">
+    <Head page="groups" title="Grup Operasyonları">
       {c.isMgr && <button type="button" className="btn ghost" onClick={() => setRulesOpen(true)}>Grup görev kuralları</button>}
       {canAdd && <button type="button" className="btn ghost" onClick={() => setPdfOpen(true)}>PDF'den ekle</button>}
       {canAdd && <button type="button" className="btn" onClick={() => setForm({})}>+ Grup ekle</button>}
