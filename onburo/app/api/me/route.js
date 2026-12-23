@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { noStoreFetch } from '../../../lib/nostore';
+import { takeAttempt, clearAttempt } from '../../../lib/ratelimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,17 +48,17 @@ export async function POST(req) {
   if (pin === oldPin) return bad('Yeni PIN mevcut PIN ile aynı olamaz.');
 
   const key = `pin:${m.user.id}`;
-  const { count, error: countError } = await m.sb.from('login_attempts').select('id', { count: 'exact', head: true }).eq('key', key).gte('at', new Date(Date.now() - 15 * 60e3).toISOString());
-  if (countError) return bad('PIN şu anda değiştirilemiyor. Biraz sonra tekrar deneyin.', 500);
-  if (count >= 5) return bad('Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.', 429);
+  const t = await takeAttempt(m.sb, [key], [5]);
+  if (t.error) return bad('PIN şu anda değiştirilemiyor. Biraz sonra tekrar deneyin.', 500);
+  if (t.blocked) return bad('Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.', 429);
 
   const anon = client(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
   const check = await anon.auth.signInWithPassword({ email: m.user.email, password: `${oldPin}${pepper}` });
-  if (check.error) { await m.sb.from('login_attempts').insert({ key }); return bad('Mevcut PIN hatalı.'); }
+  if (check.error) return bad('Mevcut PIN hatalı.');
 
   const { error } = await m.sb.auth.admin.updateUserById(m.user.id, { password: `${pin}${pepper}` });
   if (error) return bad(error.message, 500);
-  await m.sb.from('login_attempts').delete().eq('key', key);
+  await clearAttempt(m.sb, key);
   // Şifre değişince eski oturumlar geçersiz olur; bu cihaz için yeni oturum döndürülür
   const { data } = await client(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY).auth.signInWithPassword({ email: m.user.email, password: `${pin}${pepper}` });
   return Response.json({ ok: true, access_token: data?.session?.access_token, refresh_token: data?.session?.refresh_token });

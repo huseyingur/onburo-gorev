@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { noStoreFetch } from '../../../lib/nostore';
+import { takeAttempt, clearAttempt } from '../../../lib/ratelimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,11 +27,11 @@ export async function POST(req) {
 
   // Deneme sınırı: imzalayan başına 15 dakikada 5 hatalı PIN
   const key = `devir:${email}`;
-  const { count } = await sb.from('login_attempts').select('id', { count: 'exact', head: true }).eq('key', key).gte('at', new Date(Date.now() - 15 * 60e3).toISOString());
-  if ((count || 0) >= 5) return bad('Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.', 429);
+  const t = await takeAttempt(sb, [key], [5]);
+  if (t.blocked) return bad('Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.', 429);
   const check = await client(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY).auth.signInWithPassword({ email, password: `${pin}${pepper}` });
-  if (check.error || !check.data.user) { await sb.from('login_attempts').insert({ key }); return bad('PIN hatalı.'); }
-  await sb.from('login_attempts').delete().eq('key', key);
+  if (check.error || !check.data.user) return bad('PIN hatalı.');
+  await clearAttempt(sb, key);
   const p_user = check.data.user.id;
 
   const { error } = b.action === 'devret'

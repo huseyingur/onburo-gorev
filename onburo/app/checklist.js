@@ -143,7 +143,8 @@ export function CashForm({ t, c, onCancel, onDone }) {
       if (up.error) { setBusy(false); setMsg('Fotoğraf yüklenemedi: ' + errText(up.error)); return; }
     }
     const row = { task_id: t.id, giver, receiver, report_path: path };
-    const r = existing ? await supabase.from('cash_handovers').update(row).eq('task_id', t.id) : await supabase.from('cash_handovers').insert(row);
+    const r = existing ? await supabase.from('cash_handovers').update(row).eq('task_id', t.id).select('task_id') : await supabase.from('cash_handovers').insert(row);
+    if (!r.error && existing && !r.data?.length) { setBusy(false); setMsg('Tamamlanmış kasa devrini yalnızca yönetici veya süpervizör değiştirebilir.'); return; }
     if (r.error) {
       setBusy(false);
       setMsg(r.error.code === '42501' ? 'Devreden veya alan kişi siz olmalısınız (ya da yönetici).' : 'Kaydedilemedi: ' + errText(r.error));
