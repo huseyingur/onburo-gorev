@@ -1,0 +1,769 @@
+{
+ "id": "d9f49ba3-3d7c-5803-b959-b3d6c0dd3312",
+ "group": "receptionist",
+ "name": "ÖRNEK — Resepsiyonist programı",
+ "sections": [
+  {
+   "id": "72138a40-4ca4-521c-8748-323f4a042311",
+   "title": "ÖRNEK — Misafirle ilk temas",
+   "target_days": 3,
+   "test_size": 10,
+   "sort_order": 1,
+   "subsections": [
+    {
+     "id": "634dde48-f3f6-5175-ac7e-0df80fcb71e2",
+     "title": "ÖRNEK — Karşılama ve ilk izlenim",
+     "sort_order": 1,
+     "blocks": [
+      {
+       "type": "warning",
+       "text": "ÖRNEK içerik: genel hizmet ilkelerinden oluşur; otelin gerçek prosedürü veya kuralı değildir. Gerçek içerik yönetim tarafından yazılacaktır."
+      },
+      {
+       "type": "heading",
+       "text": "İlk izlenim neden önemlidir"
+      },
+      {
+       "type": "text",
+       "text": "Misafir resepsiyona geldiği ilk anlarda sizin ve otel hakkında bir kanıya varır. Bu kanıyı en çok göz teması, yüzünüzdeki ifade ve söze nasıl başladığınız belirler."
+      },
+      {
+       "type": "heading",
+       "text": "Karşılamanın üç adımı"
+      },
+      {
+       "type": "steps",
+       "items": [
+        "Misafire dönün ve göz teması kurun.",
+        "İçten bir gülümsemeyle selam verin.",
+        "Yaptığınız işi bırakıp misafire yönelin. Hemen bırakamıyorsanız bir bakışla veya kısa bir sözle onu fark ettiğinizi belli edin."
+       ]
+      },
+      {
+       "type": "text",
+       "text": "Misafir konuşmaya başlamadan önce fark edilmiş olmalıdır; bekleyen kişi görmezden gelindiğini düşünür."
+      }
+     ],
+     "questions": [
+      {
+       "id": "1540da4e-119f-5cfa-985e-10dc4259f5d5",
+       "text": "Derse göre karşılamanın ilk adımı nedir?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Misafire dönüp göz teması kurmak"
+        },
+        {
+         "id": "o2",
+         "text": "Misafirin neye ihtiyacı olduğunu sormak"
+        },
+        {
+         "id": "o3",
+         "text": "Bilgisayardaki işi bitirmek"
+        },
+        {
+         "id": "o4",
+         "text": "Yanındaki iş arkadaşına haber vermek"
+        }
+       ],
+       "correct": "o1",
+       "test_only": false,
+       "sort_order": 1
+      },
+      {
+       "id": "9eb36d70-295b-5ba8-97f8-edcddd7e3793",
+       "text": "Derse göre misafir ilk anlarda kanısını en çok neye dayandırır?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Resepsiyon masasının düzenine ve ışıklandırmasına"
+        },
+        {
+         "id": "o2",
+         "text": "Göz temasına, yüz ifadesine ve söze nasıl başlandığına"
+        },
+        {
+         "id": "o3",
+         "text": "Misafirin yanındaki kişilerin davranışına"
+        },
+        {
+         "id": "o4",
+         "text": "Otelin yıldız sayısına ve fiyatlarına"
+        }
+       ],
+       "correct": "o2",
+       "test_only": false,
+       "sort_order": 2
+      },
+      {
+       "id": "9181d220-597f-56e3-a5f8-ab723670a05b",
+       "text": "Hemen bırakamadığınız bir işle meşgulken yeni bir misafir geldi. Derse göre ne yaparsınız?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "İşimi bitirene kadar sessizce beklerim ve sonra ilgilenirim"
+        },
+        {
+         "id": "o2",
+         "text": "Misafirin kendiliğinden konuşmasını beklerim"
+        },
+        {
+         "id": "o3",
+         "text": "Bir bakışla veya kısa bir sözle onu fark ettiğimi belli ederim"
+        },
+        {
+         "id": "o4",
+         "text": "Başka bir iş arkadaşı gelene kadar görmezden gelirim"
+        }
+       ],
+       "correct": "o3",
+       "test_only": false,
+       "sort_order": 3
+      },
+      {
+       "id": "bf7c72fc-4fba-525a-8a63-0c70ce526e72",
+       "text": "Doğru mu yanlış mı: Misafir konuşmaya başlamadan önce fark edilmiş olmalıdır.",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Doğru"
+        },
+        {
+         "id": "o2",
+         "text": "Yanlış"
+        }
+       ],
+       "correct": "o1",
+       "test_only": true,
+       "sort_order": 4
+      }
+     ]
+    },
+    {
+     "id": "79560957-d32c-5b92-a7d7-e3ed1f4eff6f",
+     "title": "ÖRNEK — Telefonda görüşme",
+     "sort_order": 2,
+     "blocks": [
+      {
+       "type": "warning",
+       "text": "ÖRNEK içerik: genel hizmet ilkelerinden oluşur; otelin gerçek prosedürü veya kuralı değildir. Gerçek içerik yönetim tarafından yazılacaktır."
+      },
+      {
+       "type": "heading",
+       "text": "Sesiniz sizin yüzünüzdür"
+      },
+      {
+       "type": "text",
+       "text": "Telefonda misafir sizi göremez; izlenimi tamamen sesiniz, söz seçiminiz ve dinleme biçiminiz oluşturur."
+      },
+      {
+       "type": "steps",
+       "items": [
+        "Selam verin, bölümünüzü ve adınızı söyleyin.",
+        "Arayanı sözünü kesmeden dinleyin.",
+        "Önemli bilgileri (ad, tarih, oda numarası gibi) not alın ve arayana tekrar ederek doğrulayın.",
+        "Görüşmeyi, arayanın isteğini kısaca özetleyerek ve yardımcı olup olamadığınızı sorarak kapatın."
+       ]
+      }
+     ],
+     "questions": [
+      {
+       "id": "d162c246-12bc-5385-b378-46d50aaa1115",
+       "text": "Telefona cevap verirken önce ne yaparsınız?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Önce arayanın ne istediğini sorarım"
+        },
+        {
+         "id": "o2",
+         "text": "Önce arayanın adını ve oda numarasını sorarım"
+        },
+        {
+         "id": "o3",
+         "text": "Önce arayanı beklemeye alırım"
+        },
+        {
+         "id": "o4",
+         "text": "Selam verir, bölümümü ve adımı söylerim"
+        }
+       ],
+       "correct": "o4",
+       "test_only": false,
+       "sort_order": 1
+      },
+      {
+       "id": "cab7b104-9879-53c9-8017-7b75da572242",
+       "text": "Arayan konuşurken ne yaparsınız?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Sözünü kesmeden dinlerim"
+        },
+        {
+         "id": "o2",
+         "text": "Cevabımı hazırlamak için araya girerim"
+        },
+        {
+         "id": "o3",
+         "text": "Aynı anda başka bir iş yaparım"
+        },
+        {
+         "id": "o4",
+         "text": "Daha hızlı bitirmesi için onu hızlandırırım"
+        }
+       ],
+       "correct": "o1",
+       "test_only": false,
+       "sort_order": 2
+      },
+      {
+       "id": "e27dcfe2-6e03-5a3e-96a9-0bb2a4d243c4",
+       "text": "Derse göre önemli bilgileri alırken ne yaparsınız?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Aklımda tutarım"
+        },
+        {
+         "id": "o2",
+         "text": "Not alır ve arayana tekrar ederek doğrularım"
+        },
+        {
+         "id": "o3",
+         "text": "Yalnızca bir kez dinlerim"
+        },
+        {
+         "id": "o4",
+         "text": "Arayanın tekrar aramasını isterim"
+        }
+       ],
+       "correct": "o2",
+       "test_only": false,
+       "sort_order": 3
+      },
+      {
+       "id": "3ff1c040-6bac-5d8a-9ebc-550fcb6a297a",
+       "text": "Derse göre telefon görüşmesi nasıl kapatılır?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Hemen teşekkür edip telefonu kapatarak"
+        },
+        {
+         "id": "o2",
+         "text": "Arayanın önce kapatmasını bekleyerek"
+        },
+        {
+         "id": "o3",
+         "text": "İsteği kısaca özetleyip yardımcı olup olamadığımı sorarak"
+        },
+        {
+         "id": "o4",
+         "text": "Yeni bir konu açıp görüşmeyi uzatarak"
+        }
+       ],
+       "correct": "o3",
+       "test_only": true,
+       "sort_order": 4
+      }
+     ]
+    },
+    {
+     "id": "33dfad68-d3a8-5e8f-aa97-7a1f9379393d",
+     "title": "ÖRNEK — Dinlemek ve misafire adıyla hitap etmek",
+     "sort_order": 3,
+     "blocks": [
+      {
+       "type": "warning",
+       "text": "ÖRNEK içerik: genel hizmet ilkelerinden oluşur; otelin gerçek prosedürü veya kuralı değildir. Gerçek içerik yönetim tarafından yazılacaktır."
+      },
+      {
+       "type": "heading",
+       "text": "Dinlemek"
+      },
+      {
+       "type": "text",
+       "text": "İyi dinlemek, misafirin ne istediğini doğru anlamanızı sağlar ve ona değer verdiğinizi gösterir. Misafir konuşurken cevabınızı hazırlamak yerine söylediğine odaklanın."
+      },
+      {
+       "type": "heading",
+       "text": "Adıyla hitap etmek"
+      },
+      {
+       "type": "text",
+       "text": "Misafirin adını öğrendiğinizde görüşme boyunca uygun bir hitapla kullanın. Adı yanlış söylememek için emin değilseniz nazikçe sorun."
+      },
+      {
+       "type": "steps",
+       "items": [
+        "Misafirin adını öğrenin.",
+        "Doğru telaffuzdan emin olun; emin değilseniz nazikçe sorun.",
+        "Görüşme boyunca adıyla ve uygun hitapla seslenin."
+       ]
+      }
+     ],
+     "questions": [
+      {
+       "id": "50f0de70-e436-516c-aaee-7d5661776df3",
+       "text": "Misafir konuşurken neye odaklanırsınız?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Vereceğim cevaba"
+        },
+        {
+         "id": "o2",
+         "text": "Sıradaki işime"
+        },
+        {
+         "id": "o3",
+         "text": "Söylediğine"
+        },
+        {
+         "id": "o4",
+         "text": "Konuşmanın ne kadar süreceğine"
+        }
+       ],
+       "correct": "o3",
+       "test_only": false,
+       "sort_order": 1
+      },
+      {
+       "id": "57422369-9593-5d90-81a6-bf9e00d14be0",
+       "text": "Misafirin adının doğru telaffuzundan emin değilseniz ne yaparsınız?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Tahmin ederek söylerim"
+        },
+        {
+         "id": "o2",
+         "text": "Adını hiç kullanmam"
+        },
+        {
+         "id": "o3",
+         "text": "Başka bir adla hitap ederim"
+        },
+        {
+         "id": "o4",
+         "text": "Nazikçe sorarım"
+        }
+       ],
+       "correct": "o4",
+       "test_only": false,
+       "sort_order": 2
+      },
+      {
+       "id": "c301c308-46ac-514e-bd4f-cd01a2579d40",
+       "text": "Derse göre iyi dinlemek neyi sağlar?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Misafirin ne istediğini doğru anlamayı ve ona değer verdiğinizi göstermeyi"
+        },
+        {
+         "id": "o2",
+         "text": "Görüşmeyi mümkün olduğunca kısaltmayı ve işi hızlandırmayı"
+        },
+        {
+         "id": "o3",
+         "text": "Daha az not almayı ve daha az soru sormayı"
+        },
+        {
+         "id": "o4",
+         "text": "Misafiri başka bir iş arkadaşına yönlendirmeyi kolaylaştırmayı"
+        }
+       ],
+       "correct": "o1",
+       "test_only": false,
+       "sort_order": 3
+      },
+      {
+       "id": "ac584927-6167-57b1-8b51-23c039ba10da",
+       "text": "Derse göre misafirin adı ne zaman kullanılır?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Yalnızca görüşmenin sonunda"
+        },
+        {
+         "id": "o2",
+         "text": "Öğrenildikten sonra görüşme boyunca uygun hitapla"
+        },
+        {
+         "id": "o3",
+         "text": "Hiçbir zaman, yalnızca “siz” denir"
+        },
+        {
+         "id": "o4",
+         "text": "Yalnızca misafir isterse"
+        }
+       ],
+       "correct": "o2",
+       "test_only": true,
+       "sort_order": 4
+      },
+      {
+       "id": "3a42c191-d393-5a07-88b8-26389e48f144",
+       "text": "Doğru mu yanlış mı: Konuşan misafirin sözü, cevabı hazırlamak için kesilmelidir.",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Doğru"
+        },
+        {
+         "id": "o2",
+         "text": "Yanlış"
+        }
+       ],
+       "correct": "o2",
+       "test_only": true,
+       "sort_order": 5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "48390942-b74d-571f-b6c1-60ac8116570e",
+   "title": "ÖRNEK — Şikâyet ve geri bildirim",
+   "target_days": 5,
+   "test_size": 10,
+   "sort_order": 2,
+   "subsections": [
+    {
+     "id": "77b60863-4219-5373-903c-1f34b7813eca",
+     "title": "ÖRNEK — Şikâyeti dinlemek",
+     "sort_order": 1,
+     "blocks": [
+      {
+       "type": "warning",
+       "text": "ÖRNEK içerik: genel hizmet ilkelerinden oluşur; otelin gerçek prosedürü veya kuralı değildir. Gerçek içerik yönetim tarafından yazılacaktır."
+      },
+      {
+       "type": "heading",
+       "text": "Şikâyet bir fırsattır"
+      },
+      {
+       "type": "text",
+       "text": "Şikâyet eden misafir çoğu zaman sorunu çözmenizi ister; sessizce otelden ayrılan misafir ise sorunu size hiç söylememiş olur. Şikâyeti dinlemek, sorunu öğrenmenin ve misafirin güvenini geri kazanmanın ilk adımıdır."
+      },
+      {
+       "type": "steps",
+       "items": [
+        "Misafirin sözünü kesmeden sonuna kadar dinleyin.",
+        "Savunmaya geçmeyin ve suçlayıcı konuşmayın.",
+        "Sorunu kendi cümlelerinizle özetleyerek doğru anladığınızı gösterin.",
+        "Yaşadığı rahatsızlık için içtenlikle üzgün olduğunuzu söyleyin."
+       ]
+      },
+      {
+       "type": "text",
+       "text": "Misafir sinirli olsa bile kişisel almayın; öfke çoğunlukla size değil, yaşanan soruna yöneliktir."
+      }
+     ],
+     "questions": [
+      {
+       "id": "20c4d9bb-e548-5879-8307-bff11d533c44",
+       "text": "Şikâyet eden misafire ilk ne yaparsınız?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Hatanın kimde olduğunu açıklarım"
+        },
+        {
+         "id": "o2",
+         "text": "Hemen bir çözüm teklif ederim"
+        },
+        {
+         "id": "o3",
+         "text": "Konuyu hemen başkasına devrederim"
+        },
+        {
+         "id": "o4",
+         "text": "Sözünü kesmeden sonuna kadar dinlerim"
+        }
+       ],
+       "correct": "o4",
+       "test_only": false,
+       "sort_order": 1
+      },
+      {
+       "id": "a47ae6c2-65d6-58d4-b6cd-cb632f5f2ed9",
+       "text": "Sorunu kendi cümlelerinizle özetlemenin amacı nedir?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Doğru anladığınızı göstermek"
+        },
+        {
+         "id": "o2",
+         "text": "Konuşmayı kısaltmak"
+        },
+        {
+         "id": "o3",
+         "text": "Misafirin haksız olduğunu göstermek"
+        },
+        {
+         "id": "o4",
+         "text": "Kayıt tutmak"
+        }
+       ],
+       "correct": "o1",
+       "test_only": false,
+       "sort_order": 2
+      },
+      {
+       "id": "c0667573-8a23-50fd-b556-49fb600d01a7",
+       "text": "Derse göre misafirin öfkesi çoğunlukla neye yöneliktir?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Çalışana kişisel olarak"
+        },
+        {
+         "id": "o2",
+         "text": "Yaşanan soruna"
+        },
+        {
+         "id": "o3",
+         "text": "Otelin adına"
+        },
+        {
+         "id": "o4",
+         "text": "Diğer misafirlere"
+        }
+       ],
+       "correct": "o2",
+       "test_only": false,
+       "sort_order": 3
+      },
+      {
+       "id": "1f6f3f38-5b3e-5f67-9a6c-5d323d408e5e",
+       "text": "Derse göre şikâyet dinlerken hangisi yapılmaz?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Sorunu özetlemek"
+        },
+        {
+         "id": "o2",
+         "text": "Üzgün olduğunu söylemek"
+        },
+        {
+         "id": "o3",
+         "text": "Savunmaya geçmek ve suçlayıcı konuşmak"
+        },
+        {
+         "id": "o4",
+         "text": "Sözünü kesmeden dinlemek"
+        }
+       ],
+       "correct": "o3",
+       "test_only": false,
+       "sort_order": 4
+      },
+      {
+       "id": "bc45bc90-f784-5e46-a346-b267a3537dba",
+       "text": "Doğru mu yanlış mı: Şikâyet etmeden otelden ayrılan misafir, sorunu size söylememiş olur.",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Doğru"
+        },
+        {
+         "id": "o2",
+         "text": "Yanlış"
+        }
+       ],
+       "correct": "o1",
+       "test_only": true,
+       "sort_order": 5
+      }
+     ]
+    },
+    {
+     "id": "18bab465-e011-5297-9ced-ea4e0e5ec601",
+     "title": "ÖRNEK — Çözüm sunmak ve takip etmek",
+     "sort_order": 2,
+     "blocks": [
+      {
+       "type": "warning",
+       "text": "ÖRNEK içerik: genel hizmet ilkelerinden oluşur; otelin gerçek prosedürü veya kuralı değildir. Gerçek içerik yönetim tarafından yazılacaktır."
+      },
+      {
+       "type": "heading",
+       "text": "Çözümü sunmak"
+      },
+      {
+       "type": "text",
+       "text": "Misafiri dinleyip sorunu anladıktan sonra, kendi yetkiniz dahilindeki çözümü açıkça söyleyin. Çözüm yetkinizin dışındaysa bunu dürüstçe belirtin, konuyu ilgili kişiye ileteceğinizi ve misafire nasıl geri döneceğinizi söyleyin."
+      },
+      {
+       "type": "heading",
+       "text": "Takip"
+      },
+      {
+       "type": "text",
+       "text": "Söz verdiğiniz işi yaptığınızdan emin olun ve misafire dönüş yapın. Verilen sözün tutulması, çözümün kendisi kadar önemlidir."
+      },
+      {
+       "type": "steps",
+       "items": [
+        "Sorunu anladığınızı doğrulayın.",
+        "Yetkiniz dahilindeki çözümü açıkça söyleyin; yetkiniz dışındaysa bunu dürüstçe belirtin.",
+        "Konuyu ilgili kişiye iletin ve misafire nasıl geri döneceğinizi söyleyin.",
+        "Söz verdiğiniz işi yapın ve misafire dönüş yapın."
+       ]
+      }
+     ],
+     "questions": [
+      {
+       "id": "eec6c5be-8a96-5d4e-a0e0-a0b1ddc453e2",
+       "text": "Çözüm yetkinizin dışındaysa ne yaparsınız?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Yine de çözüm sözü verir, sonra yetkili birini ararım"
+        },
+        {
+         "id": "o2",
+         "text": "Konuyu görmezden gelir ve misafirin kendiliğinden vazgeçmesini beklerim"
+        },
+        {
+         "id": "o3",
+         "text": "Bunu dürüstçe söyler, konuyu ilgili kişiye iletir ve misafire nasıl döneceğimi belirtirim"
+        },
+        {
+         "id": "o4",
+         "text": "Misafirden başka bir yerde şikâyet etmesini ister ve konuyu kapatırım"
+        }
+       ],
+       "correct": "o3",
+       "test_only": false,
+       "sort_order": 1
+      },
+      {
+       "id": "87d86bd1-c2ec-53a3-af71-478c7e2b53ac",
+       "text": "Derse göre verilen sözü tutmak ne kadar önemlidir?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Çözümün kendisinden çok daha önemsizdir"
+        },
+        {
+         "id": "o2",
+         "text": "Yalnızca misafir hatırlatırsa önemlidir"
+        },
+        {
+         "id": "o3",
+         "text": "Yalnızca büyük sorunlarda önemlidir"
+        },
+        {
+         "id": "o4",
+         "text": "Çözümün kendisi kadar önemlidir"
+        }
+       ],
+       "correct": "o4",
+       "test_only": false,
+       "sort_order": 2
+      },
+      {
+       "id": "17cb8a45-0dc1-553d-851d-0d0f42dbb85c",
+       "text": "Çözümü sunmadan önceki adım nedir?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Sorunu anladığınızı doğrulamak"
+        },
+        {
+         "id": "o2",
+         "text": "Misafirden özür beklemek"
+        },
+        {
+         "id": "o3",
+         "text": "Konuyu kapatmak"
+        },
+        {
+         "id": "o4",
+         "text": "Misafirin gitmesini beklemek"
+        }
+       ],
+       "correct": "o1",
+       "test_only": false,
+       "sort_order": 3
+      },
+      {
+       "id": "c92e9222-15cc-5e09-94f9-33cef0be9f3f",
+       "text": "Derse göre takipte ne yapılır?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Misafirin tekrar gelmesi beklenir"
+        },
+        {
+         "id": "o2",
+         "text": "Söz verilen iş yapılır ve misafire dönüş yapılır"
+        },
+        {
+         "id": "o3",
+         "text": "Konu unutulur"
+        },
+        {
+         "id": "o4",
+         "text": "Yalnızca not alınır"
+        }
+       ],
+       "correct": "o2",
+       "test_only": false,
+       "sort_order": 4
+      },
+      {
+       "id": "10b4cb1d-59e9-5204-878b-ca4ceadd93e4",
+       "text": "Doğru mu yanlış mı: Yetkinizin dışındaki bir çözümü yine de misafire söz vermelisiniz.",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Doğru"
+        },
+        {
+         "id": "o2",
+         "text": "Yanlış"
+        }
+       ],
+       "correct": "o2",
+       "test_only": true,
+       "sort_order": 5
+      },
+      {
+       "id": "686f87f2-35e8-5de3-8bbd-fcdc8cb7908b",
+       "text": "Derse göre çözümü sunarken neyi açıkça söylersiniz?",
+       "options": [
+        {
+         "id": "o1",
+         "text": "Sorunun kimin hatası olduğunu"
+        },
+        {
+         "id": "o2",
+         "text": "Misafirin ne kadar haklı olduğunu"
+        },
+        {
+         "id": "o3",
+         "text": "Diğer misafirlerin yaşadıklarını"
+        },
+        {
+         "id": "o4",
+         "text": "Yetkim dahilindeki çözümü"
+        }
+       ],
+       "correct": "o4",
+       "test_only": true,
+       "sort_order": 6
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
