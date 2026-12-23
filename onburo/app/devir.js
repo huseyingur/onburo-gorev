@@ -7,6 +7,7 @@ import { compressJpeg } from '../lib/image';
 import { useLoad, Loaded } from './data';
 import { SHIFT_NAME, nameOf } from './common';
 import { Field, Msg, Empty, toast, ask, errText } from './ui';
+import { PendingChecksCard } from './checkin-onay';
 
 const SHIFT_KEYS = ['A', 'B', 'C'];
 const startMs = (d, s) => new Date(zonedIso(s === 'C' ? addDays(d, 1) : d, SHIFT_START[s])).getTime();
@@ -219,6 +220,7 @@ export function CloseScreen({ c }) {
 
   return (
     <Loaded s={s}>
+      <PendingChecksCard c={c} />
       {rejected && <div className="notice is-warn" role="alert">{label(rejected.duty_date, rejected.shift)} devri iade edildi ({c.names[rejected.rejected_by] || '—'}): {rejected.reject_reason}</div>}
       {pending.map(r => <Receive key={r.id} r={r} c={c} />)}
       {sel ? (<>

@@ -45,8 +45,8 @@ select tests.as_user(tests.uid('admin'));
 select tests.denied('yönetici bile egitim_bolum_arsiv_engeli çağıramaz (iç kanca)', $$select egitim_bolum_arsiv_engeli('e1000000-0000-4000-8000-000000000011')$$);
 select tests.denied('yönetici bile egitim_program_arsiv_engeli çağıramaz (iç kanca)', $$select egitim_program_arsiv_engeli('e1000000-0000-4000-8000-000000000001')$$);
 select tests.reset();
-select tests.check('kanca bölüm için v69''da null döner', (select egitim_bolum_arsiv_engeli('e1000000-0000-4000-8000-000000000011') is null), true);
-select tests.check('kanca program için v69''da null döner', (select egitim_program_arsiv_engeli('e1000000-0000-4000-8000-000000000001') is null), true);
+select tests.check('kanca bölüm için v70''te null döner', (select egitim_bolum_arsiv_engeli('e1000000-0000-4000-8000-000000000011') is null), true);
+select tests.check('kanca program için v70''te null döner', (select egitim_program_arsiv_engeli('e1000000-0000-4000-8000-000000000001') is null), true);
 
 -- ===== egitim_program_olustur =====
 select tests.as_user(tests.uid('admin'));
@@ -111,7 +111,7 @@ select tests.check('bölümün tüm alt bölümleri kapanır', (select count(*) 
 select tests.check('alt bölümlerin tüm soruları kapanır', (select count(*) from egitim_questions where subsection_id in ('e1000000-0000-4000-8000-000000000021', 'e1000000-0000-4000-8000-000000000022') and archived_at is null), 0);
 select tests.check('zaten arşivli alt bölümün tarihi korunur (üzerine yazılmaz)', (select archived_at = now() - interval '1 day' from egitim_subsections where id = 'e1000000-0000-4000-8000-000000000023'), true);
 
--- Kanca (v70'te gerçek denetim gelecek): doluysa arşivleme reddedilir ve hiçbir şey değişmez
+-- Kanca (v71'de gerçek denetim gelecek): doluysa arşivleme reddedilir ve hiçbir şey değişmez
 select tests.reset();
 create or replace function public.egitim_bolum_arsiv_engeli(p_section uuid) returns text language sql as $$ select '2 kişi bu bölümde'::text $$;
 create or replace function public.egitim_program_arsiv_engeli(p_program uuid) returns text language sql as $$ select '3 açık atama var'::text $$;

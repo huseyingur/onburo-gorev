@@ -30,7 +30,7 @@ create function pg_temp.hata(q text) returns text language plpgsql as $$
 begin execute q; return 'hata yok'; exception when others then return sqlerrm; end $$;
 create function pg_temp.damga(sec uuid) returns timestamptz language sql as $$ select updated_at from egitim_drafts where section_id = sec $$;
 
--- Yayın sonrası kancası kaydı (v70 gerçek davranışı getirecek)
+-- Yayın sonrası kancası kaydı (v71 gerçek davranışı getirecek)
 create table hook_log (n serial, section_id uuid, yeni uuid[]);
 create or replace function public.egitim_yayin_sonrasi(p_section uuid, p_new_subsections uuid[]) returns void language plpgsql as $$
 begin insert into hook_log (section_id, yeni) values (p_section, p_new_subsections); end $$;

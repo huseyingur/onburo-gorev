@@ -38,13 +38,13 @@ function tamTaslak(n = 3) {
   return t;
 }
 
-test('EGITIM_GRUPLARI: 8 pozisyon, etiketler GROUPS\'tan, migration_v69 ile aynı anahtarlar', () => {
+test('EGITIM_GRUPLARI: 8 pozisyon, etiketler GROUPS\'tan, migration_v70 ile aynı anahtarlar', () => {
   assert.deepEqual(EGITIM_GRUPLARI.map((g) => g.key), ['supervisor', 'shift_leader', 'receptionist', 'santralist', 'rezidans', 'bellboy', 'bellcaptain', 'buggy']);
   for (const g of EGITIM_GRUPLARI) assert.equal(g.label, GROUPS[g.key].label);
-  const sql = readFileSync(new URL('../supabase/migration_v69.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../supabase/migration_v70.sql', import.meta.url), 'utf8');
   // Pozisyon listesi migration'da üç yerde geçer (tablo kısıtı, program_olustur, program_kopyala); hepsi aynı olmalı
   const listeler = [...sql.matchAll(/\(\s*('supervisor'[^)]*)\)/g)].map((m) => [...m[1].matchAll(/'([a-z_]+)'/g)].map((x) => x[1]).sort());
-  assert.equal(listeler.length, 3, 'migration_v69.sql içinde 3 pozisyon listesi bulunmalı');
+  assert.equal(listeler.length, 3, 'migration_v70.sql içinde 3 pozisyon listesi bulunmalı');
   const beklenen = EGITIM_GRUPLARI.map((g) => g.key).sort();
   for (const l of listeler) assert.deepEqual(l, beklenen);
 });

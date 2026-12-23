@@ -19,6 +19,8 @@ import { OnayBekleyenler } from './checkin-onay';
 import { RoomMap, UnknownRooms } from './checkin-map';
 import { codeKey } from '../lib/checkin/rooms';
 import { KayitScreen } from './kayit';
+import { EksikScreen } from './eksik';
+import { useHashRest } from './shell';
 import { ask, toast, errText, Field, Msg, Segmented, SearchBox, Loading, Empty } from './ui';
 
 const XLSX = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -314,11 +316,14 @@ export function CheckinPage({ c, pendingCount = 0 }) {
   const [mode, setMode] = useState('kayit');
   const [target, setTarget] = useState(null); // onay listesinden açılan kayıt
   const go = (m, id = null) => { setTarget(id ? { mode: m, id } : null); setMode(m); };
-  const opts = [['kayit', 'Kayıt belgesi kontrolü'], ['voucher', 'Voucher kontrolü'], ...(sira(c.me) >= 2 ? [['onay', pendingCount ? `Onay bekleyenler (${pendingCount})` : 'Onay bekleyenler']] : [])];
+  const rest = useHashRest(); // Vardiyayı Kapat kartından gelen #checkin/<kayit|voucher|eksik>/<id>
+  useEffect(() => { const [m, id] = rest.split('/'); if (id && ['kayit', 'voucher', 'eksik'].includes(m)) go(m, id); }, [rest]); // eslint-disable-line react-hooks/exhaustive-deps
+  const opts = [['kayit', 'Kayıt belgesi kontrolü'], ['voucher', 'Voucher kontrolü'], ['eksik', 'Eksik bilgi kontrolü'], ...(sira(c.me) >= 2 ? [['onay', pendingCount ? `Onay bekleyenler (${pendingCount})` : 'Onay bekleyenler']] : [])];
   return (<>
     <div className="toolbar"><Segmented label="Bölüm" value={mode} onChange={m => go(m)} options={opts} /></div>
     {mode === 'kayit' && <KayitScreen key={target?.id} c={c} initialId={target?.id} />}
     {mode === 'voucher' && <VoucherScreen key={target?.id} c={c} openId={target?.id} />}
+    {mode === 'eksik' && <EksikScreen key={target?.id} c={c} initialId={target?.id} />}
     {mode === 'onay' && <OnayBekleyenler c={c} onOpen={go} />}
   </>);
 }

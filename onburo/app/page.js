@@ -133,7 +133,7 @@ function Main() {
   useEffect(() => { // yöneticinin / süpervizörün onay bekleyen kayıtları (kendi gönderdikleri hariç)
     if (!me?.active || sira(me) < 2) return;
     const q = t => supabase.from(t).select('id', { count: 'exact', head: true }).eq('status', 'bekliyor').neq('submitted_by', me.id);
-    Promise.all([q('checkin_reports'), q('kb_sessions')]).then(([a, b]) => setOnayCount((a.count || 0) + (b.count || 0)));
+    Promise.all([q('checkin_reports'), q('kb_sessions'), q('eb_sessions')]).then(([a, b, d]) => setOnayCount((a.count || 0) + (b.count || 0) + (d.count || 0)));
   }, [me?.id, ver, hashPage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ann = useAnnouncements(me?.active ? me.id : null, ver);
@@ -220,7 +220,7 @@ function Main() {
         {page === 'settings' && (pv ? <><PageHead page="settings" /><Empty title="Ayarlar kişiseldir">Bu sayfa önizlemede gösterilmez.</Empty></> : <SettingsScreen account={account} Head={PageHead} />)}
         {page === 'roles' && <RolesScreen c={c} Head={PageHead} onStart={startPreview} />}
         {page === 'audit' && <><PageHead page="audit" title="Denetim" /><AuditScreen c={c} /></>}
-        {page === 'checkin' && <><PageHead page="checkin" sub="Kayıt belgesi ve acenta voucher kontrolü (PMS listesiyle)" /><CheckinPage c={c} pendingCount={onayCount} /></>}
+        {page === 'checkin' && <><PageHead page="checkin" sub="Kayıt belgesi, acenta voucher ve eksik bilgi kontrolü (PMS listesiyle)" /><CheckinPage c={c} pendingCount={onayCount} /></>}
         {page === 'usage' && <><PageHead page="usage" sub="Vardiyada kim uygulamayı kullanıyor" /><UsageScreen c={c} /></>}
       </Shell>
       {!pv && can('bilgilendirmeler', 'view') && <UrgentPopup key={me.id} c={c} ann={ann} />}

@@ -24,7 +24,7 @@ export function uretSql(ornek) {
 --
 -- ÖRNEK Resepsiyonist eğitim içeriği (${bolumler.length} bölüm, ${altlar.length} alt bölüm, ${sorular.length} soru). Otelin gerçek prosedürü veya kuralı değildir;
 -- yalnızca ekranları denemek için genel hizmet ilkelerinden yazılmıştır. Gerçek içerik yönetim tarafından yazılacaktır.
--- Bu dosya migration değildir. migration_v69.sql uygulandıktan sonra, Supabase SQL Editor'de test dalında bir kez çalıştırılır.
+-- Bu dosya migration değildir. migration_v70.sql uygulandıktan sonra, Supabase SQL Editor'de test dalında bir kez çalıştırılır.
 -- Üretici: node supabase/ornek/uret-sql.mjs (kaynak: resepsiyonist-ornek.json). Elle düzenlemeyin.
 -- İkinci çalıştırma zararsızdır (içerik varsa atlanır). Arşivlenen ÖRNEK program bu dosyayla geri gelmez.
 `);

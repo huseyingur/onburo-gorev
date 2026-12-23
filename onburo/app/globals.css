@@ -152,6 +152,10 @@ input.num{width:90px}
 .navtitle:hover{color:var(--ink)}
 .navgroup-items{display:flex;flex-direction:column}
 .navgroup-items.is-shut{display:none}
+.navsub{display:flex;flex-direction:column;margin:var(--s1) 0 var(--s1) var(--s2);padding-left:var(--s2);border-left:2px solid var(--line)}
+.navsub-title{font-size:var(--fs-sm);font-weight:600;color:var(--mute);padding:var(--s1) var(--s2)}
+.sidebar.is-collapsed .navsub{margin-left:0;padding-left:0;border-left:0}
+.sidebar.is-collapsed .navsub-title{display:none}
 .sidebar.is-collapsed .navgroup-items.is-shut{display:flex}
 .navlink{display:flex;align-items:center;gap:var(--s3);min-height:var(--h-ctl);padding:0 var(--s2);border-radius:var(--r-sm);color:var(--ink);text-decoration:none;font-size:var(--fs);background:none;border:0;cursor:pointer;position:relative}
 .navlink:hover{background:var(--surface2)}

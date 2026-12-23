@@ -4,7 +4,7 @@
      { title, target_days, test_size,
        subsections: [{ id, title, blocks, questions: [{ id, text, test_only, correct, options: [{ id, text }] }] }] }
 
-   validateTaslak kuralları supabase/migration_v69.sql içindeki egitim_valid_taslak ile AYNI olmalıdır; ikisi
+   validateTaslak kuralları supabase/migration_v70.sql içindeki egitim_valid_taslak ile AYNI olmalıdır; ikisi
    test/fixtures/egitim-taslak.json örnekleriyle birlikte sınanır. Birini değiştirirseniz ötekini ve örnekleri de değiştirin.
    Taslak EKSİK olabilir (seçenek yok, doğru cevap boş, soru metni boş ...): eksiksizlik yayın anında denetlenir
    (egitim_yayinla); yayinHatalari aynı denetimi yayından ÖNCE ekranda göstermek içindir, asıl denetim veritabanındadır.
@@ -13,7 +13,7 @@
 import { GROUPS } from '../util.js';
 import { cleanBlocks, validateBlocks } from '../wiki/blocks.js';
 
-// Programı olabilen 8 pozisyon (Yönetici, Manager, Trainee, GR, Kort için program yok); migration_v69.sql'deki kısıtla aynı
+// Programı olabilen 8 pozisyon (Yönetici, Manager, Trainee, GR, Kort için program yok); migration_v70.sql'deki kısıtla aynı
 const EGITIM_ANAHTARLARI = ['supervisor', 'shift_leader', 'receptionist', 'santralist', 'rezidans', 'bellboy', 'bellcaptain', 'buggy'];
 export const EGITIM_GRUPLARI = EGITIM_ANAHTARLARI.map((key) => ({ key, label: GROUPS[key].label }));
 
