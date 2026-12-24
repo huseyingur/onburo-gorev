@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { todayStr, addDays, SHIFT_END, NIGHT_END, shiftDateOf, timeOf, fmtDT, toLocalInput, occursOn, dueFor, zonedIso, visibleRoleGroups, canTake, TEAMS, GROUPS, SHIFT_START } from '../lib/util';
+import { taskFromTemplate } from '../lib/recurrence';
 import { nowShift } from './handover';
 import { ItemsEditor } from './checklist';
 import { Field, Msg, toast, ask, errText, useModalClean, DateInput, TimeInput } from './ui';
@@ -121,7 +122,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
         const { data, error: e1 } = ex ? await supabase.from('templates').update(cols).eq('id', ex.id).select().single() : await supabase.from('templates').insert(cols).select().single();
         error = e1;
         if (!error) error = await syncItems(data.id, cleanFor(s)); // önce maddeler: bugünün görevi eklenince tetikleyici bunları kopyalar
-        if (!error && !ex && occursOn(data, today)) error = (await supabase.from('tasks').insert({ ...row, due_date: today, due_at: dueFor(data, today), template_id: data.id })).error;
+        if (!error && !ex && occursOn(data, today)) error = (await supabase.from('tasks').insert(taskFromTemplate(data, today))).error;
         if (error) {
           if (done.length) { setMsg(`${done.join(', ')} vardiyası kaydedildi, ${s} kaydedilemedi: ${error.message}. Aynı vardiyayı tekrar eklememek için "Tekrarlayan" listesini kontrol edin.`); c.bump(); return; }
           break;

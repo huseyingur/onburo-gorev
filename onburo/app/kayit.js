@@ -96,7 +96,7 @@ function Session({ c, id, twoPerson, onBack }) {
     if (s.error || e.error) { toast(errText(s.error || e.error), { error: true }); return; }
     setSess(s.data); setEntries(e.data);
   }, [id]);
-  useEffect(() => { refresh(); const t = setInterval(refresh, 15000); return () => clearInterval(t); }, [refresh]); // vardiyadaki diğer kullanıcıların kayıtları görünsün
+  useEffect(() => { refresh(); const t = setInterval(() => { if (!document.hidden) refresh(); }, 15000); return () => clearInterval(t); }, [refresh]); // vardiyadaki diğer kullanıcıların kayıtları görünsün
   if (!sess) return <Loading />;
   const closed = !['acik', 'geri'].includes(sess.status); // geri gönderilen oturum yeniden düzenlenir
   const rec = reconcile(sess.pms, entries);

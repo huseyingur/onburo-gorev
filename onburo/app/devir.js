@@ -1,6 +1,6 @@
 'use client';
 /* Vardiyayı Kapat (checklist → kasa devri → devir sebepleri → açık notlar → iki imza) ve Vardiya Devirleri takip sayfası */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { opDayStr, addDays, zonedIso, SHIFT_START, fmtD, fmtDT } from '../lib/util';
 import { compressJpeg } from '../lib/image';
@@ -128,6 +128,8 @@ function Hand({ c, date, shift, prevReasons }) {
   const [reasons, setReasons] = useState({});
   const [file, setFile] = useState(null); const [preview, setPreview] = useState('');
   const [pin, setPin] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]); // eski önizlemeler bellekte kalmaz
 
   const pick = async e => {
     const f = e.target.files?.[0]; if (!f) return;

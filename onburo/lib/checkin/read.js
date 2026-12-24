@@ -1,9 +1,9 @@
-/* Tarayıcıda PDF'ten metin çıkarır; dosya hiçbir yere yüklenmez. Küçük dosyalar için ayrı worker kullanılmaz (beo.js ile aynı yöntem). */
+/* Tarayıcıda PDF'ten metin çıkarır; dosya hiçbir yere yüklenmez. */
+import { loadPdfjs } from '../pdfjs.js';
 import { toLines } from '../beo.js';
 
 export async function readPdfText(file) {
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.min.mjs');
-  globalThis.pdfjsWorker = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs');
+  const pdfjs = await loadPdfjs();
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
   try {
     const pages = [];

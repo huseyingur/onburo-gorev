@@ -1,42 +1,51 @@
 'use client';
 import { todayStr } from '../lib/util';
-import { useEffect, useState, useRef, useCallback } from 'react';
+import dynamic from 'next/dynamic';
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import { useLiveRefresh } from './live';
+import { useBadges } from './badges';
 import { supabase, setReadOnly } from '../lib/supabase';
 import { RolesScreen, previewProfile } from './roles';
 import { usePermissions, canFor } from './perms';
 import { GroupsScreen } from './groups';
 import { HandoverScreen } from './handover';
 import { CloseScreen, DevirlerScreen } from './devir';
-import { AuditScreen } from './audit';
 import { UsageScreen, usePresence } from './usage';
 import { sira } from '../lib/onay';
-import { CheckinPage } from './checkin';
-import { PlanScreen, StaffPage } from './plan';
-import { SetupScreen } from './setup';
 import { OpsScreen } from './ops';
 import { useAnnouncements, AnnouncementsScreen, UrgentPopup } from './announce';
 import { NotifyPrompt, notifyAssigned } from './notify';
 import { notifyDuty } from './duty';
-import { SettingsScreen } from './settings';
 import { useAccountPrefs, useAutoLogout } from '../lib/prefs';
 import { CashForm } from './checklist';
 import { Shell, PAGES, allowed, useHashPage, kortOnly } from './shell';
-import WikiScreen from './wiki';
 import { Modal, Loading, LoadError, Empty, Toasts, AskHost, toast, errText } from './ui';
 import { goto, groupName } from './common';
 import { PageHead } from './data';
 import { Login } from './login';
 import { GroupTasks } from './task';
 import { Mine, ShiftView, Unassigned } from './views';
-import { Report } from './report';
-import { Manage } from './manage';
-import { LeavePage, AutoPage, GenPage } from './planning';
 import { DutyCard } from './duty';
 import { TaskForm, CancelForm, NotesPanel, PresetForm } from './taskform';
-import { Users } from './users';
 import Court from './court';
 
 /* ---------- Ana uygulama ---------- */
+// Nadir ve ağır ekranlar gerektiğinde indirilir
+const lazy = load => dynamic(load, { loading: () => <Loading rows={3} /> });
+const AuditScreen = lazy(() => import('./audit').then(m => m.AuditScreen));
+const CheckinPage = lazy(() => import('./checkin').then(m => m.CheckinPage));
+const PlanScreen = lazy(() => import('./plan').then(m => m.PlanScreen));
+const StaffPage = lazy(() => import('./plan').then(m => m.StaffPage));
+const SetupScreen = lazy(() => import('./setup').then(m => m.SetupScreen));
+const SettingsScreen = lazy(() => import('./settings').then(m => m.SettingsScreen));
+const WikiScreen = lazy(() => import('./wiki'));
+const Report = lazy(() => import('./report').then(m => m.Report));
+const Manage = lazy(() => import('./manage').then(m => m.Manage));
+const LeavePage = lazy(() => import('./planning').then(m => m.LeavePage));
+const AutoPage = lazy(() => import('./planning').then(m => m.AutoPage));
+const GenPage = lazy(() => import('./planning').then(m => m.GenPage));
+const Users = lazy(() => import('./users').then(m => m.Users));
+
 function Main() {
   const [session, setSession] = useState(undefined);
   const [me, setMe] = useState(null);
@@ -47,7 +56,6 @@ function Main() {
   const [loadErr, setLoadErr] = useState('');
   const [ver, setVer] = useState(0);
   const [editing, setEditing] = useState(null);
-  const [unCount, setUnCount] = useState(0);
   const [preview, setPreview] = useState(null); // { group, userId }
 
   useEffect(() => {
@@ -79,67 +87,14 @@ function Main() {
   const startPreview = p => { setReadOnly(true); setEditing(null); setPreview(p); goto('mine'); };
   const stopPreview = () => { setReadOnly(false); setEditing(null); setPreview(null); goto('roles'); };
 
-  useEffect(() => {
-    if (!isMgr) return;
-    // Alt maddeleri olan checklist görevlerinin ana görevi atamasızdır; onlar "atanmamış" sayılmaz
-    supabase.from('tasks').select('id, category_id, task_items(id)').is('assignee', null).eq('status', 'open')
-      .then(({ data }) => setUnCount((data || []).filter(t => !(t.task_items || []).length).length));
-  }, [isMgr, ver, catList]);
-
-  // Canlı yenileme: başkasının değişikliği (görev/not) gelince ekranlar yeniden yüklenir
-  useEffect(() => {
-    if (!session) return;
-    let timer;
-    const kick = () => { clearTimeout(timer); timer = setTimeout(() => setVer(v => v + 1), 800); };
-    const ch = supabase.channel('live-tasks')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, p => { notifyAssigned(p, session.user.id); kick(); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'task_notes' }, kick)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'task_items' }, kick)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'cash_handovers' }, kick)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'beo_groups' }, kick)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'handover_notes' }, kick)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'shift_closings' }, kick)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'leave_requests' }, kick)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'hotel_imports' }, kick)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'duty_managers' }, kick)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'hotel_events' }, kick)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'hotel_vip_rules' }, kick)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'duty_channels' }, kick)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'duty_assignments' }, kick)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'duty_log' }, p => { notifyDuty(p.new, session.user.id); kick(); })
-      .subscribe();
-    const onVis = () => { if (document.visibilityState === 'visible') kick(); };
-    document.addEventListener('visibilitychange', onVis);
-    const poll = setInterval(kick, 5 * 60e3); // bağlantı koparsa yedek
-    return () => { clearTimeout(timer); clearInterval(poll); document.removeEventListener('visibilitychange', onVis); supabase.removeChannel(ch); };
-  }, [session]);
-
-  const [leaveCount, setLeaveCount] = useState(0);
-  useEffect(() => {
-    if (!isAdmin) return;
-    supabase.from('leave_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending').gte('date_to', todayStr())
-      .then(({ count }) => setLeaveCount(count || 0));
-  }, [isAdmin, ver, hashPage]);
-
-  const [wikiCount, setWikiCount] = useState(0); // Bilgi Merkezi: çözülmemiş "yanlış / anlamadım" bildirimleri (yalnız yönetici)
-  useEffect(() => {
-    if (!isAdmin) { setWikiCount(0); return; }
-    supabase.from('wiki_feedback').select('id', { count: 'exact', head: true }).is('resolved_at', null)
-      .then(({ count }) => setWikiCount(count || 0));
-  }, [isAdmin, ver, hashPage]);
-
-  const [onayCount, setOnayCount] = useState(0);
-  useEffect(() => { // yöneticinin / süpervizörün onay bekleyen kayıtları (kendi gönderdikleri hariç)
-    if (!me?.active || sira(me) < 2) return;
-    const q = t => supabase.from(t).select('id', { count: 'exact', head: true }).eq('status', 'bekliyor').neq('submitted_by', me.id);
-    Promise.all([q('checkin_reports'), q('kb_sessions'), q('eb_sessions')]).then(([a, b, d]) => setOnayCount((a.count || 0) + (b.count || 0) + (d.count || 0)));
-  }, [me?.id, ver, hashPage]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLiveRefresh(session, hashPage, () => setVer(v => v + 1));
+  const { unCount, leaveCount, wikiCount, onayCount } = useBadges({ me, isMgr, isAdmin, ver, hashPage, catList });
 
   const ann = useAnnouncements(me?.active ? me.id : null, ver);
   const account = useAccountPrefs(session === undefined ? undefined : session?.user.id || null);
   useAutoLogout(!!session, () => { signOut('local'); toast('İşlem yapılmadığı için oturum kapatıldı.'); });
 
-  const names = Object.fromEntries(people.map(p => [p.id, p.full_name || p.username || p.email]));
+  const names = useMemo(() => Object.fromEntries(people.map(p => [p.id, p.full_name || p.username || p.email])), [people]);
   const bump = () => setVer(v => v + 1);
   // RLS yetkisiz güncellemeyi hata vermeden 0 satırla geçer; bu yüzden dönen satır kontrol edilir
   const writeTask = async (id, f) => {

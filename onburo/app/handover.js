@@ -132,6 +132,6 @@ export function HomeNotes({ c }) {
     <h2>Vardiya devir notları</h2>
     {c.isMgr && <div className="toolbar"><Segmented label="Departman" value={dept} onChange={d => { lastDept = d; setPicked(d); setBody(''); }} options={Object.entries(DEPTS)} /></div>}
     <DeptNotes key={dept} c={c} dept={dept} body={body} setBody={setBody} openOnly limit={20} compact />
-    <a href="#handover">Tüm notlar</a>
+    <p><a href="#handover">Tüm notlar</a></p>
   </section>);
 }

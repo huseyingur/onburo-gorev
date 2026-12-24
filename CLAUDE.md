@@ -8,7 +8,7 @@ Hotel front-office task app (Grand Sapphire, Cyprus). Next.js 14 App Router + pl
 - **Never open:** old `migration_v*.sql` files, `onburo/README.md` (outdated), `onburo/CLAUDE.md` and `onburo/PLAN.md` (stale copies of the root files; the root ones win).
 - **Open only when needed:** `globals.css` (styling), `schema.sql` (database work; `grep -n` the table or function).
 - Search code only: `grep -rn X onburo/app onburo/lib`.
-- Plain JavaScript; no TypeScript, linter or CI. Verify with `npm run build` only when asked or when touching build-sensitive code (imports, `'use client'`, routes).
+- Plain JavaScript; no TypeScript or linter. CI (`.github/workflows/test.yml`) runs the unit and SQL tests and the build on pull requests. Verify with `npm run build` only when asked or when touching build-sensitive code (imports, `'use client'`, routes).
 - Do not add dependencies without asking. Do not reformat files you are not changing. Keep answers short.
 - Never run SQL against the live database or push to `main` without being asked. Migrations are applied by hand in the Supabase SQL Editor.
 
@@ -46,6 +46,9 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `app/checkin.js` · `kayit.js` · `eksik.js` · `checkin-onay.js` | Check-in Kontrol page (`CheckinPage`): voucher PDF ↔ PMS Excel control, registration-form (kayıt belgesi) shift control and Eksik bilgi kontrolü (missing ID / phone); `checkin-onay.js` = pending-approval list (`usePendingChecks`) and the Vardiyayı Kapat card; module `checkin` in `perms.js` |
 | `lib/nav.js` | sidebar blocks (`navBlocks`) and page families (`FAMILIES`: related pages share one menu item and are switched with tabs above the page) |
 | `lib/today.js`, `lib/closing.js`, `lib/errtext.js`, `lib/navguard.js`, `lib/ratelimit.js` | Bugün grouping (late / open / done), shift-closing window, Turkish error texts (`errText`), back-button and unsaved-result guards, PIN attempt limiter |
+| `app/live.js` + `lib/live.js` · `app/badges.js` | realtime refresh (which table refreshes which page) · menu counters |
+| `lib/duty/` | channel duty data access; the client refreshes assignments at most every 10 minutes (the database triggers of v71 do the rest) |
+| `lib/recurrence.js`, `lib/pdfjs.js` | task from a recurring template (one place) · pdf.js loader with a separate worker |
 | `app/assignselect.js`, `app/error.js` | assignee select with a confirm button; screen error boundary |
 | `lib/checkin/`, `lib/kayit/`, `lib/eksik/` | Check-in Kontrol pure engine (`lib/eksik/`: `findMissing`, `verifyCompleted`, `eksikReport`): name / voucher parsing, comparison, PMS Excel reader, PDF report model (testable in Node); `lib/pdf.js` (jsPDF, fonts in `public/fonts`), `lib/onay.js` + `app/onaybar.js` (manager approval) |
 | `app/planning.js` | `LeavePage`, `AutoPage` (auto-assign settings), `GenPage` (shift generator page) |
@@ -61,7 +64,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `TASK_GROUPS`, `canTake` |
 | `lib/presence.js`, `shiftplan.js`, `hotelimport.js`, `hotelstats.js`, `beo.js` | pure parsers / calculators (testable in Node) |
 | `lib/prefs.js`, `supabase.js`, `nostore.js`, `image.js` | prefs, client, server fetch, JPEG compression |
-| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v69; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
+| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v71; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
 
 ## Code conventions
 
@@ -80,7 +83,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v70**. `schema.sql` holds everything through v69 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v72**. `schema.sql` holds everything through v71 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
 
 ## Domain gotchas
 
@@ -95,6 +98,7 @@ Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migratio
 - `auto_assigned` is written only by `apply_plan_assignments()`; a manual assignment clears it. Do not set it from the client.
 - Assignment rules (v67): `apply_plan_assignments` gives a task only to someone whose real plan start is before the task's `due_at` (a D person starting 12:00 never gets a task due 09:00; nobody eligible = stays unassigned, shown in Atanmamış) and skips people with approved `leave_requests` for that day (matched like leave above; no `staff_plan` row is written). Tasks without `due_at` have no start rule. Since v68, İletişim-category tasks and items (matched by name, as in v56) are never auto-assigned to `user_group` supervisor / manager / admin (shift_leader is allowed); manual assignment is not blocked.
 - Contact tasks (v67): `close_contact_tasks()` sets open `normal` tasks of the İletişim category (matched by name, as in v56) to `done` once their shift has ended (A 16:00, B 24:00, C 08:00 next day, Europe/Nicosia); `completed_by` stays empty. Run hourly by pg_cron (`iletisim-kapat`), with `/api/cron` as backup.
+- In new RLS policies write `(select my_role())`, `(select has_perm(…))`, `(select auth.uid())` (v71).
 - `completed_by`, `completed_at` are stamped by the database; do not trust client values.
 - `profiles.email` and `notify_email` are not readable by the browser; use `/api/users` (admin) or `/api/me`.
 - Server routes must use `noStoreFetch` for Supabase clients (Next caches fetch otherwise).
