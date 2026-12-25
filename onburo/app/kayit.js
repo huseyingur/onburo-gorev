@@ -96,7 +96,7 @@ function Session({ c, id, twoPerson, onBack }) {
     if (s.error || e.error) { toast(errText(s.error || e.error), { error: true }); return; }
     setSess(s.data); setEntries(e.data);
   }, [id]);
-  useEffect(() => { refresh(); const t = setInterval(refresh, 15000); return () => clearInterval(t); }, [refresh]); // vardiyadaki diğer kullanıcıların kayıtları görünsün
+  useEffect(() => { refresh(); const t = setInterval(() => { if (!document.hidden) refresh(); }, 15000); return () => clearInterval(t); }, [refresh]); // vardiyadaki diğer kullanıcıların kayıtları görünsün
   if (!sess) return <Loading />;
   const closed = !['acik', 'geri'].includes(sess.status); // geri gönderilen oturum yeniden düzenlenir
   const rec = reconcile(sess.pms, entries);
@@ -223,8 +223,8 @@ function Reconcile({ c, sess, rec, closed, twoPerson, onChanged }) {
       <table className="rtable"><thead><tr><th>Oda</th><th>Belgedeki isim</th><th>Sonuç</th><th>Anahtar</th><th>Kaydeden</th><th>Kapat</th></tr></thead><tbody>
         {rec.openExceptions.map(e => {
           const own = twoPerson && e.created_by === c.me.id;
-          return (<tr key={e.id}><td>{e.oda_no}</td><td>{e.girilen_isim}{e.note && <div className="meta">{e.note}</div>}</td><td>{LABEL[e.sonuc]}</td>
-            <td>{e.anahtar_verildi === null ? '—' : e.anahtar_verildi ? 'Verildi' : 'Verilmedi'}</td><td>{c.names[e.created_by] || '—'}<div className="meta">{fmtDT(e.created_at)}</div></td>
+          return (<tr key={e.id}><td className="lead">Oda {e.oda_no}</td><td data-label="Belgedeki isim"><span>{e.girilen_isim}{e.note && <span className="meta block">{e.note}</span>}</span></td><td data-label="Sonuç">{LABEL[e.sonuc]}</td>
+            <td data-label="Anahtar">{e.anahtar_verildi === null ? '—' : e.anahtar_verildi ? 'Verildi' : 'Verilmedi'}</td><td data-label="Kaydeden"><span>{c.names[e.created_by] || '—'}<span className="meta block">{fmtDT(e.created_at)}</span></span></td>
             <td className="act">{closed ? '—' : own ? <span className="meta">Başka bir kullanıcı kapatmalı</span> : (<span className="inline">
               <select aria-label="Çözüm" value={how[e.id] || ''} onChange={ev => setHow({ ...how, [e.id]: ev.target.value })}><option value="">Çözüm seçin</option><option>PMS'te check-in yapıldı</option><option>İptal / anahtar geri alındı</option><option>Diğer</option></select>
               <input aria-label="Not" placeholder="Not" maxLength={200} value={notes[e.id] || ''} onChange={ev => setNotes({ ...notes, [e.id]: ev.target.value })} />
@@ -234,15 +234,15 @@ function Reconcile({ c, sess, rec, closed, twoPerson, onChanged }) {
     <h2>Belgesi onaylanmamış PMS odaları</h2>
     {!rec.missing.length ? <p className="meta">Tüm PMS odaları için onaylı belge var.</p> : (
       <table className="rtable"><thead><tr><th>Oda</th><th>Misafirler</th><th>Acenta</th></tr></thead><tbody>
-        {rec.missing.map(r => <tr key={r.room_no}><td>{r.room_no}</td><td>{r.guests}</td><td>{r.agency}</td></tr>)}
+        {rec.missing.map(r => <tr key={r.room_no}><td className="lead">Oda {r.room_no}</td><td data-label="Misafirler">{r.guests}</td><td data-label="Acenta">{r.agency}</td></tr>)}
       </tbody></table>)}
   </>);
 }
 
 function Log({ c, entries }) {
   if (!entries.length) return <Empty title="Kayıt yok">Onaylar ve istisnalar burada listelenir.</Empty>;
-  return (<table className="rtable"><thead><tr><th>Saat</th><th>Kullanıcı</th><th>Tür</th><th>Oda</th><th>Belgedeki isim</th><th>PMS ismi</th><th>Sonuç</th><th>Durum</th></tr></thead><tbody>
-    {entries.map(e => (<tr key={e.id}><td>{fmtDT(e.created_at)}</td><td>{c.names[e.created_by] || '—'}</td><td>{e.tur === 'onay' ? 'Onay' : 'İstisna'}</td><td>{e.oda_no}</td><td>{e.girilen_isim}</td><td>{e.pms_isim || '—'}</td><td>{LABEL[e.sonuc]}</td>
-      <td>{e.tur === 'istisna' ? (e.durum === 'acik' ? 'Açık' : `Kapandı: ${e.kapatma_notu || ''} (${c.names[e.closed_by] || ''})`) : ''}</td></tr>))}
+  return (<table className="rtable"><thead><tr><th>Oda · Tür</th><th>Saat</th><th>Kullanıcı</th><th>Belgedeki isim</th><th>PMS ismi</th><th>Sonuç</th><th>Durum</th></tr></thead><tbody>
+    {entries.map(e => (<tr key={e.id}><td className="lead">Oda {e.oda_no} · {e.tur === 'onay' ? 'Onay' : 'İstisna'}</td><td data-label="Saat">{fmtDT(e.created_at)}</td><td data-label="Kullanıcı">{c.names[e.created_by] || '—'}</td><td data-label="Belgedeki isim">{e.girilen_isim}</td><td data-label="PMS ismi">{e.pms_isim || '—'}</td><td data-label="Sonuç">{LABEL[e.sonuc]}</td>
+      <td data-label="Durum">{e.tur === 'istisna' ? (e.durum === 'acik' ? 'Açık' : `Kapandı: ${e.kapatma_notu || ''} (${c.names[e.closed_by] || ''})`) : ''}</td></tr>))}
   </tbody></table>);
 }

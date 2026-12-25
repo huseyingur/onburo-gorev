@@ -1,4 +1,5 @@
 /* Satış'tan gelen grup BEO PDF'ini grup formu alanlarına çevirir. Okunamayan alan boş kalır. */
+import { loadPdfjs } from './pdfjs.js';
 const TR_FROM = 'İIıŞşĞğÜüÖöÇç';
 const TR_TO = 'iiissgguuoocc';
 // Karakter sayısını korur: sadeleşmiş metindeki konum, asıl metinde de aynıdır
@@ -92,10 +93,9 @@ export function parseBeo(lines) {
   };
 }
 
-/* Tarayıcıda PDF okur; dosya hiçbir yere yüklenmez. Küçük dosyalar olduğu için ayrı worker kullanılmaz (Next 14 derlemesiyle uyum). */
+/* Tarayıcıda PDF okur; dosya hiçbir yere yüklenmez. */
 export async function readBeo(file) {
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.min.mjs');
-  globalThis.pdfjsWorker = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs');
+  const pdfjs = await loadPdfjs();
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
   const lines = [];
   for (let n = 1; n <= doc.numPages; n++) lines.push(...toLines((await (await doc.getPage(n)).getTextContent()).items));

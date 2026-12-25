@@ -113,7 +113,7 @@ function Session({ c, id, onBack }) {
     if (s.error || e.error) { toast(errText(s.error || e.error), { error: true }); return; }
     setSess(s.data); setEntries(e.data);
   }, [id]);
-  useEffect(() => { refresh(); const t = setInterval(refresh, 15000); return () => clearInterval(t); }, [refresh]); // vardiyadaki diğerlerinin işaretleri görünsün
+  useEffect(() => { refresh(); const t = setInterval(() => { if (!document.hidden) refresh(); }, 15000); return () => clearInterval(t); }, [refresh]); // vardiyadaki diğerlerinin işaretleri görünsün
   const by = useMemo(() => Object.fromEntries(entries.map(e => [e.satir_key, e])), [entries]);
   if (!sess) return <Loading />;
   const items = sess.items;

@@ -4,8 +4,10 @@ import { supabase } from '../lib/supabase';
 import { todayStr, dateOf, timeOf, fmtD, fmtDT, canTake, completerName } from '../lib/util';
 import { TASK_SELECT, itemsOf, cashOf, ItemsList, CashInfo } from './checklist';
 import { Icon, Menu } from './ui';
-import { SHIFTS, SHIFT_NAME, nameOf, initials, isChecklist, catColor, byDue } from './common';
+import { SHIFTS, SHIFT_NAME, nameOf, initials, isChecklist, catColor, byDue, lower } from './common';
 import { fetchAll, Loaded, useTaskScreen } from './data';
+import { AssignSelect } from './assignselect';
+import { isFresh } from '../lib/today';
 
 /* ---------- Görev kartı ve gruplar ---------- */
 export function Task({ t, c, who, showCat, inShift, fold }) {
@@ -14,7 +16,7 @@ export function Task({ t, c, who, showCat, inShift, fold }) {
   const mine = t.assignee === c.me.id; const n = c.noteCounts[t.id] || 0;
   const items = itemsOf(t);
   const cash = t.kind === 'cash_handover'; const hasItems = items.length > 0;
-  const fresh = !t.template_id && !t.group_id && t.status === 'open';
+  const fresh = isFresh(t);
   const left = items.filter(i => !i.done).length;
   const pending = hasItems && t.status !== 'done' && left > 0; // alt maddeler bitmeden ana görev tamamlanamaz
   // Veritabanı kurallarıyla aynı: yetkisi olmayan kişide kutu kapalı görünür (kayıt zaten reddedilir)
@@ -44,8 +46,7 @@ export function Task({ t, c, who, showCat, inShift, fold }) {
           {cancelled && <span className="badge">İptal edildi</span>}
           {fresh && <span className="badge is-new">Yeni</span>}
 
-          {cash && <span className="badge is-info">Kasa devri</span>}
-          {t.auto_assigned && t.assignee && !cancelled && <span className="badge" title="Shift planına göre otomatik atandı. Elle değiştirirseniz işaret kalkar ve plan bu göreve bir daha dokunmaz.">Plana göre</span>}
+          {cash && lower(t.title).trim() !== 'kasa devri' && <span className="badge is-info">Kasa devri</span>}
           {!inShift && <span className="shbadge" data-shift={t.shift} title={SHIFT_NAME(t.shift)}>{t.shift}</span>}
           <span className="meta">
             {`Son: ${due}`}
@@ -55,10 +56,10 @@ export function Task({ t, c, who, showCat, inShift, fold }) {
           {c.isMgr && !cancelled ? (
             <span className="assign-chip">
               {t.assignee && c.names[t.assignee] && <span className="avatar" aria-hidden="true">{initials(c.names[t.assignee])}</span>}
-              <select className={`assign ${!t.assignee && !hasItems ? 'is-empty' : ''} ${t.assignee ? 'has-avatar' : ''}`} value={t.assignee || ''} onChange={e => c.assign(t, e.target.value, c.patch)} aria-label={`Sorumlu: ${t.title}`}>
+              <AssignSelect className={`assign ${!t.assignee && !hasItems ? 'is-empty' : ''} ${t.assignee ? 'has-avatar' : ''}`} value={t.assignee || ''} onAssign={v => c.assign(t, v, c.patch)} aria-label={`Sorumlu: ${t.title}`}>
                 <option value="" disabled>{hasItems ? 'Ana sorumlu yok' : 'Kişi ata…'}</option>
                 {choices.map(p => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}
-              </select>
+              </AssignSelect>
             </span>
           ) : who && (t.assignee || !hasItems) && <span className="meta">{c.names[t.assignee] || 'Atanmamış'}</span>}
         </div>
@@ -128,10 +129,10 @@ export function GroupTasks({ g, base }) {
     </Loaded>
   );
 }
-/* Sıra: şablondan üretilmeyen (yeni) görevler en üstte, Checklist kategorisi en altta */
+/* Sıra: yeni (ilk 8 saat) elle görevler en üstte, Checklist kategorisi en altta */
 export function Sections({ list, c, who, inShift, fold }) {
-  const fresh = list.filter(t => !t.template_id && !t.group_id);
-  const rest = list.filter(t => t.template_id || t.group_id);
+  const fresh = list.filter(t => isFresh(t));
+  const rest = list.filter(t => !isFresh(t));
   const other = rest.filter(t => !isChecklist(c, t));
   const chk = rest.filter(t => isChecklist(c, t));
   return (<>

@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
+import { taskFromTemplate } from '../../../lib/recurrence';
 import { noStoreFetch } from '../../../lib/nostore';
-import { todayStr, addDays, occursOn, dueFor, fmtDT } from '../../../lib/util';
+import { todayStr, addDays, occursOn, fmtDT } from '../../../lib/util';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,17 +21,13 @@ export async function GET(req) {
   const { data: tpls, error: tplError } = await db.from('templates').select('*').eq('active', true);
   // Hata yutulmasın: Vercel kaydında 500 görünsün
   if (tplError) { console.error('cron: şablonlar okunamadı', tplError.message); return Response.json({ error: tplError.message }, { status: 500 }); }
-  const mk = (t, d) => ({
-    title: t.title, description: t.description, category_id: t.category_id, shift: t.shift,
-    assignee: t.assignee, allowed_groups: t.allowed_groups || null, kind: t.kind || 'normal', audience: t.audience || null, due_date: d, due_at: dueFor(t, d), template_id: t.id
-  });
   const days = [today];
   const since = addDays(today, -3);
   const { data: have } = await db.from('tasks').select('due_date').not('template_id', 'is', null).gte('due_date', since).lt('due_date', today).limit(5000);
   const haveDays = new Set((have || []).map(x => x.due_date));
   const catchUp = [];
   for (let k = 3; k >= 1; k--) { const d = addDays(today, -k); if (!haveDays.has(d)) catchUp.push(d); }
-  const rows = [...catchUp, ...days].flatMap(d => (tpls || []).filter(t => occursOn(t, d)).map(t => mk(t, d)));
+  const rows = [...catchUp, ...days].flatMap(d => (tpls || []).filter(t => occursOn(t, d)).map(t => taskFromTemplate(t, d)));
   const { error: genError } = rows.length ? await db.from('tasks').upsert(rows, { onConflict: 'template_id,due_date', ignoreDuplicates: true }) : {};
   if (genError) console.error('cron: görevler üretilemedi', genError.message);
   await db.from('audit_log').delete().lt('at', new Date(Date.now() - 365 * 24 * 3600e3).toISOString()); // denetim kayıtları bir yıl saklanır

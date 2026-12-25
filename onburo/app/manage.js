@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { todayStr, SHIFT_END, occursOn, dueFor, canTake, groupTemplates } from '../lib/util';
+import { todayStr, SHIFT_END, occursOn, canTake, groupTemplates } from '../lib/util';
+import { taskFromTemplate } from '../lib/recurrence';
 import { Icon, Menu, Field, Segmented, Empty, toast, ask, errText } from './ui';
 import { SHIFT_NAME, catColor, repeatText } from './common';
 import { useLoad, Loaded, PageHead } from './data';
@@ -41,8 +42,7 @@ export function Manage({ c, page = 'manage' }) {
       const { data, error } = await supabase.from('templates').update({ active: true, ...(drop ? { assignee: null } : {}) }).eq('id', t.id).select('*').single();
       if (error) { setResuming(null); toast('Devam ettirilemedi: ' + errText(error), { error: true }); return; }
       if (occursOn(data, today)) {
-        ({ error: e2 } = await supabase.from('tasks').upsert({ title: data.title, description: data.description, category_id: data.category_id, shift: data.shift, assignee: data.assignee,
-          allowed_groups: data.allowed_groups || null, audience: data.audience || null, kind: data.kind || 'normal', due_date: today, due_at: dueFor(data, today), template_id: data.id }, { onConflict: 'template_id,due_date', ignoreDuplicates: true }));
+        ({ error: e2 } = await supabase.from('tasks').upsert(taskFromTemplate(data, today), { onConflict: 'template_id,due_date', ignoreDuplicates: true }));
         if (e2) break;
       }
     }

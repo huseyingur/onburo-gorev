@@ -1,7 +1,7 @@
 'use client';
 /* Check-in Kontrol (pilot): acenta voucher PDF'leri ile PMS (Elektraweb) Excel raporunu karşılaştırır.
    Dosyalar yalnızca tarayıcıda işlenir; sunucuya ham dosya gitmez, kaydedilen yalnızca sonuç satırlarıdır. */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { readWorkbook } from '../lib/shiftplan';
 import { fmtDT } from '../lib/util';
@@ -21,10 +21,12 @@ import { codeKey } from '../lib/checkin/rooms';
 import { KayitScreen } from './kayit';
 import { EksikScreen } from './eksik';
 import { useHashRest } from './shell';
+import { guardLeave } from '../lib/navguard';
 import { ask, toast, errText, Field, Msg, Segmented, SearchBox, Loading, Empty } from './ui';
 
 const XLSX = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const ICON = { err: '❌', warn: '⚠️', ok: '✅' };
+const STATUS = { err: 'Uyuşmayan', warn: 'Kontrol et', ok: 'Uyuşan' }; // durum yalnız simgeyle anlatılmaz
 const CLS = { err: 'is-late', warn: 'is-info', ok: 'is-ok' };
 const TRACK = [['', '—'], ['bildirildi', 'Bildirildi'], ['duzeltildi', 'Düzeltildi'], ['onaylandi', 'Onaylandı']];
 const BAD = { err: { background: 'var(--late-bg)', color: 'var(--late)' }, warn: { background: 'var(--sap-soft)', color: 'var(--sap)' } };
@@ -49,12 +51,18 @@ async function loadSettings() {
 // Kontrol tarihi: PMS'te en çok görülen geliş tarihi
 const modeDate = pms => { const n = {}; pms.forEach(r => { if (r.arrival) n[r.arrival] = (n[r.arrival] || 0) + 1; }); return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || null; };
 
-function VoucherScreen({ c, openId }) {
+const LEAVE = { title: 'Kaydedilmemiş kontrol sonucu var', body: 'Ayrılırsanız karşılaştırma sonucu ve takip notları silinir.', confirm: 'Kaydetmeden ayrıl', cancel: 'Sonuca dön', danger: true };
+
+function VoucherScreen({ c, openId, onUnsaved }) {
   const [tab, setTab] = useState(openId ? 'reports' : 'check');
   const [settings, setSettings] = useState(null);
   const [res, setRes] = useState(null);
   const reloadSettings = () => loadSettings().then(setSettings);
   useEffect(() => { reloadSettings(); }, []);
+  // Kaydedilmemiş karşılaştırma sonucu: sayfadan ayrılma ve yenileme sorulur
+  const unsaved = !!res && !res.reportId;
+  useEffect(() => { onUnsaved?.(unsaved); return () => onUnsaved?.(false); }, [unsaved]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (unsaved ? guardLeave(window, () => true, () => ask(LEAVE)) : undefined), [unsaved]);
   return (<>
     <div className="toolbar"><Segmented label="Bölüm" value={tab} onChange={setTab} options={[['check', 'Kontrol'], ['reports', 'Kayıtlı raporlar'], ['settings', 'Ayarlar']]} /></div>
     {!settings ? <Loading /> : (<>
@@ -174,7 +182,7 @@ function Results({ c, res, setRes }) {
     </div>
     <div className="toolbar">
       <SearchBox value={q} onChange={setQ} label="Oda no, isim, voucher no ara" />
-      <Segmented label="Durum" value={f} onChange={setF} options={[['all', 'Hepsi'], ['err', '❌'], ['warn', '⚠️'], ['ok', '✅']]} />
+      <Segmented label="Durum" value={f} onChange={setF} options={[['all', 'Hepsi'], ...['err', 'warn', 'ok'].map(k => [k, `${ICON[k]} ${STATUS[k]}`])]} />
       <label className="inline"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} /> Tümünü göster</label>
       <Segmented label="Rapor kapsamı" value={pm} onChange={setPm} options={[['issues', 'Sadece uyuşmazlıklar'], ['all', 'Tümü']]} />
       {canSend && <button type="button" className="btn" disabled={saving} onClick={send}>{saving ? 'Gönderiliyor…' : res.reportId ? 'Onaya gönder' : 'Kaydet ve onaya gönder'}</button>}
@@ -193,7 +201,7 @@ function Results({ c, res, setRes }) {
     <p className="meta">PMS'te bulunamayan voucherlar ve voucher'ı yüklenmeyen PMS satırları.</p>
     {!unm.length ? <p className="meta">Eşleşmeyen kayıt yok.</p> : (
       <table className="rtable"><thead><tr><th>Durum</th><th>Oda No</th><th>Voucher No / Dosya</th><th>Misafirler</th><th>Açıklama</th><th>Takip</th></tr></thead><tbody>
-        {unm.map(r => (<tr key={r.id}><td data-label="Durum">{ICON[r.status]}</td><td data-label="Oda No">{r.room_no}</td><td data-label="Voucher">{r.voucher_no}</td><td data-label="Misafirler">{r.guests}</td><td data-label="Açıklama">{r.diffs.map(d => d.text).join(' | ')}{r.text && <details><summary>Voucher metni (sorun giderme)</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: '.85em' }}>{r.text}</pre></details>}</td><td className="act"><Track t={tr(r)} locked={locked} onTrack={p => setTrack(r, p)} persist={n => persist(r, n)} /></td></tr>))}
+        {unm.map(r => (<tr key={r.id}><td data-label="Durum">{ICON[r.status]} {STATUS[r.status]}</td><td data-label="Oda No">{r.room_no}</td><td data-label="Voucher">{r.voucher_no}</td><td data-label="Misafirler">{r.guests}</td><td data-label="Açıklama">{r.diffs.map(d => d.text).join(' | ')}{r.text && <details><summary>Voucher metni (sorun giderme)</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: '.85em' }}>{r.text}</pre></details>}</td><td className="act"><Track t={tr(r)} locked={locked} onTrack={p => setTrack(r, p)} persist={n => persist(r, n)} /></td></tr>))}
       </tbody></table>)}
   </>);
 }
@@ -207,10 +215,13 @@ function Track({ t, locked, onTrack, persist }) {
 
 function RowView({ r, open, toggle, t, locked, onTrack, persist }) {
   return (<>
-    <tr onClick={toggle} style={{ cursor: 'pointer' }} aria-expanded={open}>
-      <td data-label="Durum">{ICON[r.status]}</td><td data-label="Oda No">{r.room_no}</td><td data-label="Acenta">{r.agency}</td><td data-label="Voucher No">{r.voucher_no}</td>
+    <tr onClick={toggle} style={{ cursor: 'pointer' }}>
+      <td data-label="Durum">{ICON[r.status]} {STATUS[r.status]}</td><td data-label="Oda No">{r.room_no}</td><td data-label="Acenta">{r.agency}</td><td data-label="Voucher No">{r.voucher_no}</td>
       <td data-label="Misafirler">{r.guests}</td><td data-label="Farklar">{r.diffs.map(d => d.text).join(' | ') || 'Uyumlu'}</td>
-      <td className="act" onClick={e => e.stopPropagation()}>{r.status !== 'ok' && <Track t={t} locked={locked} onTrack={onTrack} persist={persist} />}</td>
+      <td className="act" onClick={e => e.stopPropagation()}>
+        <button type="button" className="btn quiet sm" aria-expanded={open} aria-label={`Oda ${r.room_no || '—'} ayrıntısı`} onClick={toggle}>{open ? 'Gizle' : 'Detay'}</button>
+        {r.status !== 'ok' && <Track t={t} locked={locked} onTrack={onTrack} persist={persist} />}
+      </td>
     </tr>
     {open && <tr><td colSpan={7}><Detail r={r} /></td></tr>}
   </>);
@@ -315,14 +326,18 @@ function SettingsTab({ c, settings, reload }) {
 export function CheckinPage({ c, pendingCount = 0 }) {
   const [mode, setMode] = useState('kayit');
   const [target, setTarget] = useState(null); // onay listesinden açılan kayıt
-  const go = (m, id = null) => { setTarget(id ? { mode: m, id } : null); setMode(m); };
+  const unsaved = useRef(false);
+  const go = async (m, id = null) => {
+    if (unsaved.current && m !== mode && !(await ask(LEAVE))) return;
+    setTarget(id ? { mode: m, id } : null); setMode(m);
+  };
   const rest = useHashRest(); // Vardiyayı Kapat kartından gelen #checkin/<kayit|voucher|eksik>/<id>
   useEffect(() => { const [m, id] = rest.split('/'); if (id && ['kayit', 'voucher', 'eksik'].includes(m)) go(m, id); }, [rest]); // eslint-disable-line react-hooks/exhaustive-deps
   const opts = [['kayit', 'Kayıt belgesi kontrolü'], ['voucher', 'Voucher kontrolü'], ['eksik', 'Eksik bilgi kontrolü'], ...(sira(c.me) >= 2 ? [['onay', pendingCount ? `Onay bekleyenler (${pendingCount})` : 'Onay bekleyenler']] : [])];
   return (<>
     <div className="toolbar"><Segmented label="Bölüm" value={mode} onChange={m => go(m)} options={opts} /></div>
     {mode === 'kayit' && <KayitScreen key={target?.id} c={c} initialId={target?.id} />}
-    {mode === 'voucher' && <VoucherScreen key={target?.id} c={c} openId={target?.id} />}
+    {mode === 'voucher' && <VoucherScreen key={target?.id} c={c} openId={target?.id} onUnsaved={v => { unsaved.current = v; }} />}
     {mode === 'eksik' && <EksikScreen key={target?.id} c={c} initialId={target?.id} />}
     {mode === 'onay' && <OnayBekleyenler c={c} onOpen={go} />}
   </>);

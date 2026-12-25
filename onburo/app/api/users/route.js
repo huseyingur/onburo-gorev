@@ -1,10 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
 import { noStoreFetch } from '../../../lib/nostore';
+import { GROUPS } from '../../../lib/util'; // kullanıcı grupları tek yerde
 
 export const dynamic = 'force-dynamic';
 
 const db = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: noStoreFetch } });
-const GROUPS = { admin: { role: 'admin' }, manager: { role: 'admin' }, rezidans: { role: 'receptionist' }, bellboy: { role: 'receptionist' }, bellcaptain: { role: 'receptionist' }, buggy: { role: 'receptionist' }, supervisor: { role: 'supervisor' }, receptionist: { role: 'receptionist' }, shift_leader: { role: 'supervisor' }, santralist: { role: 'receptionist' }, trainee: { role: 'receptionist' }, gr: { role: 'receptionist' }, kort: { role: 'receptionist' } };
 const userOk = u => /^[a-z0-9._-]{3,30}$/.test(u);
 const pinOk = p => /^\d{4,6}$/.test(p);
 const bad = (m, s = 400) => Response.json({ error: m }, { status: s });

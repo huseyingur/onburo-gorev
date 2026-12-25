@@ -1,6 +1,6 @@
 'use client';
 /* Vardiyayı Kapat (checklist → kasa devri → devir sebepleri → açık notlar → iki imza) ve Vardiya Devirleri takip sayfası */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { opDayStr, addDays, zonedIso, SHIFT_START, fmtD, fmtDT } from '../lib/util';
 import { compressJpeg } from '../lib/image';
@@ -129,6 +129,8 @@ function Hand({ c, date, shift, prevReasons }) {
   const [file, setFile] = useState(null); const [preview, setPreview] = useState('');
   const [pin, setPin] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
 
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]); // eski önizlemeler bellekte kalmaz
+
   const pick = async e => {
     const f = e.target.files?.[0]; if (!f) return;
     try { const blob = await compressJpeg(f); setFile(blob); setPreview(URL.createObjectURL(blob)); setMsg(''); }
@@ -249,6 +251,7 @@ export function CarriedBanner({ c }) {
     return { r, tasks: r.snapshot.tasks.filter(t => have.has(t.id)) };
   }, c.ver, [], null);
   const d = s.data;
+  if (s.error && !d) return <div className="notice is-warn" role="alert">Devredilen işler yüklenemedi. <button type="button" className="linkbtn inl" onClick={s.retry}>Tekrar dene</button></div>;
   if (!d) return null;
   if (d.r.status !== 'bekliyor' && !d.tasks.length) return null;
   return (

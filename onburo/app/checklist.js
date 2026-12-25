@@ -1,4 +1,5 @@
 'use client';
+import { AssignSelect } from './assignselect';
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { compressJpeg } from '../lib/image';
@@ -51,13 +52,12 @@ export function ItemsList({ t, c, fold }) {
             <input type="checkbox" checked={i.done} disabled={t.status === 'cancelled' || !canTake(c.me, t.allowed_groups)} title={!canTake(c.me, t.allowed_groups) ? 'Grubunuz bu görevi yapamaz' : undefined} onChange={() => tick(i)} />
             <span>{i.label}</span>
           </label>
-          {i.auto_assigned && i.assignee && <span className="badge" title="Shift planına göre otomatik atandı. Elle değiştirirseniz işaret kalkar ve plan bu maddeye bir daha dokunmaz.">Plana göre</span>}
           {c.isMgr
-            ? <select className="assign" value={i.assignee || ''} onChange={e => reassign(i, e.target.value)} aria-label={`Sorumlu: ${i.label}`}>
-                <option value="">Atanmamış</option>
+            ? <span className="inline"><AssignSelect className="assign" value={i.assignee || ''} onAssign={v => reassign(i, v)} aria-label={`Sorumlu: ${i.label}`}>
+                <option value="">Sorumlu yok</option>
                 {c.people.filter(p => p.id === i.assignee || (p.active && canTake(p, t.allowed_groups) && !(mgrOnly && p.role === 'receptionist'))).map(p => <option key={p.id} value={p.id}>{p.full_name || p.username}</option>)}
-              </select>
-            : <span className="meta">{c.names[i.assignee] || 'Atanmamış'}</span>}
+              </AssignSelect></span>
+            : <span className="meta">{c.names[i.assignee] || 'Sorumlu yok'}</span>}
         </div>
       ))}
     </div>
@@ -143,7 +143,8 @@ export function CashForm({ t, c, onCancel, onDone }) {
       if (up.error) { setBusy(false); setMsg('Fotoğraf yüklenemedi: ' + errText(up.error)); return; }
     }
     const row = { task_id: t.id, giver, receiver, report_path: path };
-    const r = existing ? await supabase.from('cash_handovers').update(row).eq('task_id', t.id) : await supabase.from('cash_handovers').insert(row);
+    const r = existing ? await supabase.from('cash_handovers').update(row).eq('task_id', t.id).select('task_id') : await supabase.from('cash_handovers').insert(row);
+    if (!r.error && existing && !r.data?.length) { setBusy(false); setMsg('Tamamlanmış kasa devrini yalnızca yönetici veya süpervizör değiştirebilir.'); return; }
     if (r.error) {
       setBusy(false);
       setMsg(r.error.code === '42501' ? 'Devreden veya alan kişi siz olmalısınız (ya da yönetici).' : 'Kaydedilemedi: ' + errText(r.error));

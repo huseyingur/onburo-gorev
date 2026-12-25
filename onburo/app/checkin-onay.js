@@ -37,13 +37,14 @@ export function OnayBekleyenler({ c, onOpen }) {
   </tbody></table>);
 }
 
-/* Vardiyayı Kapat: süpervizör ve üstü tüm bekleyenleri, diğerleri yalnız kendi gönderdiklerini görür.
+/* Vardiyayı Kapat: yalnızca onaylayabilenler (süpervizör ve üstü) görür.
    Bağlantı ilgili kontrolü açar; PDF raporu orada indirilir. Kapatmayı engellemez. */
 export function PendingChecksCard({ c }) {
   const { list, err } = usePendingChecks(c.ver);
+  if (sira(c.me) < 2) return null; // onaylayamayanlar için kart gereksiz
   if (err) return <Msg>{err}</Msg>;
   if (!list) return null;
-  const mine = sira(c.me) >= 2 ? list : list.filter(r => (r.submitted_by || r.created_by) === c.me.id);
+  const mine = list;
   return (<div className="card">
     <h2 style={{ marginTop: 0 }}>Onay bekleyen kontroller ve raporlar</h2>
     {!mine.length ? <p className="meta">Onay bekleyen kontrol yok.</p> : (

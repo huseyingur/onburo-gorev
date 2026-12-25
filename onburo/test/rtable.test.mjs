@@ -1,0 +1,13 @@
+// Telefonda tablo başlıkları gizlenir: her hücre ya başlık (lead), ya işlem (act), ya da data-label taşımalı
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+test('kayıt belgesi tablolarında etiketsiz hücre yok', () => {
+  const src = readFileSync(new URL('../app/kayit.js', import.meta.url), 'utf8');
+  const tables = src.match(/<table className="rtable">[\s\S]*?<\/table>/g) || [];
+  assert.ok(tables.length >= 3);
+  for (const t of tables) {
+    for (const td of t.match(/<td\b[^>]*>/g) || []) assert.match(td, /data-label=|className="(lead|act)"/, td);
+  }
+});
