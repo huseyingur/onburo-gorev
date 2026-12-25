@@ -71,6 +71,7 @@ onburo-gorev/
     │   ├── planning.js           ← LeavePage, AutoPage (auto-assign settings), GenPage (shift generator page)
     │   ├── shiftgen.js           ← shift generator dialog (draft grid, publish)
     │   ├── wiki.js, wikiadmin.js, wikiedit.js, wikifeedback.js, wikibackup.js, wikiblocks.js ← Bilgi Merkezi: reading and search, admin list, editor, feedback, ZIP backup, block renderer
+    │   ├── egitim.js, egitimadmin.js, egitimedit.js, egitimbackup.js ← Eğitim (stage 1, content writing): route shell, positions and program tree, section editor, ZIP backup
     │   ├── leave.js              ← off / leave requests; admin entry of approved leave, week / department filters, read-only team view (v58 / v59)
     │   ├── ops.js                ← "Haftalık Operasyon" board (day / week), weather, FX
     │   ├── setup.js              ← Weekly Setup: reservations, duty managers, VIP rules, events
@@ -97,6 +98,7 @@ onburo-gorev/
     │   ├── shiftgen.js           ← shift generator rules and defaults (pure)
     │   ├── staffcard.js, staffsort.js ← seniority / age helpers, staff ordering (pure)
     │   ├── wiki/                 ← Bilgi Merkezi pure logic: blocks (rules, mirrors SQL `wiki_valid_blocks`), draft, search, route, order, feedback, export + zip (backup), date, categories
+    │   ├── egitim/               ← Eğitim pure logic: route, draft rules (mirror SQL `egitim_valid_taslak`), summary, export (backup), db calls
     │   ├── hotelimport.js        ← reservation list and duty manager Excel parsers (pure)
     │   ├── hotelstats.js         ← occupancy, density score, VIP rules, groups (pure)
     │   ├── beo.js                ← BEO PDF → group form fields
@@ -112,6 +114,7 @@ onburo-gorev/
     │   ├── migration_shift_generator.sql, migration_staff_card.sql, migration_staff_hired_on.sql ← unnumbered
     │   ├── rollback_v51.sql
     │   ├── wiki_metrics.sql      ← Bilgi Merkezi metrics: read-only queries run by hand in the SQL Editor (not a migration)
+    │   ├── ornek/                ← ÖRNEK Resepsiyonist training content (JSON, generator, generated SQL): test branch only, NOT a migration
     │   └── CLAUDE.md             ← database rules
     └── test/                     ← checkin, io (PDF → compare), kayit, onay, presence, shift colour, Bilgi Merkezi (`wiki-*.test.mjs`, `fake-db`, `schema-sync`) tests + fixtures; `test/sql/` = database tests on a throwaway PostgreSQL (`bash test/sql/run.sh`)
 ```
@@ -141,6 +144,7 @@ onburo-gorev/
 | Shift closing (v55) | `shift_closings`; `handover_notes.closed_at` / `closed_by` |
 | Check-in Kontrol (v46, v47, v57, v69) | `kb_sessions`, `kb_entries` (registration forms), `eb_sessions`, `eb_entries` (missing ID / phone control, v69), `checkin_reports`, `checkin_report_rows`, `checkin_settings`, `concept_map`, `room_alias`, `checkin_room_map` |
 | Bilgi Merkezi (v66) | `wiki_pages` (published pages), `wiki_drafts` (one draft per page, optimistic lock), `wiki_page_versions` (replaced versions), `wiki_feedback` ("info wrong / did not understand") |
+| Eğitim (v70) | `egitim_programs` (one active program per position), `egitim_sections` (main sections, `target_days`, `test_size`), `egitim_subsections` (lessons: blocks), `egitim_questions` (options, `correct_option`, `test_only`), `egitim_drafts` (one draft per section, optimistic lock) |
 | Court (tables not in repo) | `court_apartments`, `court_reservations`, `court_log`; `court_can()` is in `migration_v54.sql` only |
 | Other | `app_presence`, `handover_notes`, `announcements`, `announcement_reads`, `announcement_files`, `audit_log`, `login_attempts` (service role only) |
 | Storage | `kasa-raporlari` (JPEG, 2 MB), `bilgilendirme-ekleri` (JPG / PNG / PDF, 5 MB), `wiki-foto` (JPEG, 2 MB); all private |
@@ -181,6 +185,7 @@ Module permissions (`role_permissions`, group × module → view / add / edit / 
 | Key | Label | Who |
 |---|---|---|
 | wiki | Bilgi Merkezi | everyone signed in (group Günlük, not a permission module); admin and manager (`role = 'admin'`) also get the admin list `#wiki/yonetim` (feedback, pages, archive, order, ZIP backup) and the editor `#wiki/duzenle/<draft>`; emergency pages `#wiki/acil` are never locked |
+| egitim | Eğitim | admin and manager (`role = 'admin'`) only, stage 1 = content writing (group Günlük, not a permission module): positions `#egitim`, program tree `#egitim/program/<id>`, section editor `#egitim/duzenle/<section>`, ZIP backup |
 | mine | Bugün | everyone; also tasks where only a sub-item is assigned, open follow-ups, day summary, channel duty, quick task |
 | ops | Haftalık Operasyon | per permission `operasyon` (data from Weekly Setup) |
 | bilgi | Duyuru Merkezi | per permission |
@@ -199,7 +204,7 @@ Module permissions (`role_permissions`, group × module → view / add / edit / 
 | audit, usage | Denetim, Kullanım takibi | managers |
 | settings | Ayarlarım | everyone |
 
-Sidebar order (Günlük): Bugün, Haftalık Operasyon, Grup Operasyonları, then the indented **Vardiya** block (Vardiya Görevleri, Devir Notları, Vardiyayı Kapat, Vardiya Kontrolleri), Duyuru Merkezi, Shift, Kort Rezervasyon, Bilgi Merkezi. The red Acil durum buttons are hidden for now (`#wiki/acil` still works). Vardiyayı Kapat shows a card of controls awaiting approval (links open `#checkin/<kayit|voucher|eksik>/<id>`).
+Sidebar order (Günlük): Bugün, Haftalık Operasyon, Grup Operasyonları, then the indented **Vardiya** block (Vardiya Görevleri, Devir Notları, Vardiyayı Kapat, Vardiya Kontrolleri), Duyuru Merkezi, Shift, Kort Rezervasyon, Bilgi Merkezi, Eğitim (Yönetici and Manager only). The red Acil durum buttons are hidden for now (`#wiki/acil` still works). Vardiyayı Kapat shows a card of controls awaiting approval (links open `#checkin/<kayit|voucher|eksik>/<id>`).
 
 The old `request` page (Misafir Talep ve Takip) is gone; guest requests are created from the home page.
 
@@ -296,7 +301,7 @@ No code for either until its requirements are approved.
 
 ### 11.1 Onboarding, training and performance evaluation
 
-**Status (2026-12-19):** the first stage, the Knowledge Center (Bilgi Merkezi), is built (v66, §11.4). Onboarding, regular training and the quarterly performance evaluation are **not built yet**; they need their own approved design.
+**Status (2026-12-19):** the first stage, the Knowledge Center (Bilgi Merkezi), is built (v66, §11.4). Stage 1 of onboarding (**Eğitim, content writing only**, v70, §11.5) is built; staff cannot see it yet. Assignment and learning (v71), the report and badge (v72), regular training and the quarterly performance evaluation are **not built yet**.
 
 Four parts: Knowledge Center, onboarding, continuous training, quarterly performance reviews with development plans. One hotel first, data model ready for about 100.
 
@@ -369,6 +374,27 @@ Notes: the audit log does **not** hold old content, so it cannot be used for thi
 The Yönetici owns the backup: admin list → "Dışa aktar (yedek)" downloads a ZIP (`index.html`, one HTML file per page, photos, `veri.json`; opens offline). Suggested rhythm: once a month and after every large content change. The Supabase database backup does **not** include the photos in storage, so the ZIP backup is really needed, not optional.
 
 Metrics: `onburo/supabase/wiki_metrics.sql` (read-only queries, run by hand in the SQL Editor: open feedback and the age of the oldest, median time to resolve, pages not updated for 90 days, pages per category). One manual measure: once a month the Yönetici asks three staff members "Son ay Bilgi Merkezi'nde aradığınızı buldunuz mu?".
+
+### 11.5 Eğitim: content writing (stage 1, v70)
+
+Decided on 2026-12-20 (12 decisions; the design document and mockups are private pages held by the owner). Only the Yönetici and Manager (`role = 'admin'`, `wiki_is_editor()`) can open `#egitim`; staff, supervisors and mentors see nothing in this stage.
+
+**Structure.** Eight positions can have a program (Süpervizör, Shift Leader, Resepsiyonist, Santralist, Rezidans, Bellboy, Bellcaptain, Buggy Driver); Yönetici, Manager, Trainee, GR and Kort have none. A program has ordered **sections** (target days, test size 10–15), a section has ordered **subsections** (lessons: heading, text, steps, warning, photo, video link; same block rules as Bilgi Merkezi), a subsection has 2–5-option single-answer **questions**, each optionally "Yalnızca testte kullan" (only in the section test, not after the lesson). A section can be published only when it has at least one subsection, every subsection has at least one text or steps block and 3–5 questions that are not test-only, and the question pool is not smaller than the test size.
+
+**Writing.** `egitim_taslak_ac(section)` opens (or builds from the live content) the draft; the editor saves `egitim_drafts.body` (the browser may only update `body`, guarded by the `updated_at` stamp) and `egitim_yayinla(section, stamp)` validates the draft and replaces the live subsections and questions, keeping the ids of rows that stay (so later results are not orphaned) and archiving removed ones. Publishing a section does not touch people who already finished it (stage 2). `egitim_program_kopyala(from, to)` copies only the published, non-archived sections to an empty position as new **drafts** (photos share the file). Archiving a program, section, subsection or question only sets `archived_at`; the open draft of an archived section is deleted, and a published draft is removed when it goes live.
+
+**Audit and backup.** The audit log records program, section and subsection changes without lesson content. "Dışa aktar (yedek)" (positions list or program tree) downloads `egitim-yedek-<date>.zip` (`index.html`, one page per program, section, draft, photos, `veri.json`; correct answers are marked "✓ Doğru"; opens offline). It is built in the browser like the Bilgi Merkezi backup and has no restore path. The Supabase backup does not include the `egitim-foto` bucket (private, 2 MiB JPEG, editors only), so the ZIP is needed. Assignments and results are not in it (they do not exist yet).
+
+**Sample content.** `supabase/ornek/ornek_resepsiyonist.sql` (generated by `node supabase/ornek/uret-sql.mjs` from `resepsiyonist-ornek.json`) adds a sample Resepsiyonist program (2 sections, 5 lessons, 24 questions, every title starts with "ÖRNEK", first block of every lesson says it is not the hotel's real procedure). It is **not** a migration: run it only on the test branch. It refuses to run when the position already has an active program and does nothing the second time. To remove it, archive the program in the Programlar screen. Real content is written by the owner; nothing here is invented hotel policy.
+
+**Applying.** `migration_v70.sql` after v69 (live order: v65 → v66 → v67 → v68 → v69 → v70). It only adds objects, except three placeholder functions that stage 2 replaces (`egitim_bolum_arsiv_engeli`, `egitim_program_arsiv_engeli`, `egitim_yayin_sonrasi`).
+
+**Known limits (stage 1).**
+- No assignment, learning, tests, mentor approval or report yet (v71, v72).
+- A photo removed from a lesson stays in `egitim-foto`.
+- A section with a saved draft shows "Değişiklik var" even if the draft equals the live content.
+- The position list appears three times in `migration_v70.sql` and once in `EGITIM_GRUPLARI`; a new position needs all four (a test compares them with `GROUPS`).
+- Content is Turkish only; no AI draft path yet (a future tool may only add sourced drafts, never publish).
 
 ## 12. Open issues on GitHub (2026-12-14, not re-checked on 2026-12-18: no GitHub API access in that session)
 

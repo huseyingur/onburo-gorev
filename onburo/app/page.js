@@ -22,6 +22,7 @@ import { useAccountPrefs, useAutoLogout } from '../lib/prefs';
 import { CashForm } from './checklist';
 import { Shell, PAGES, allowed, useHashPage, kortOnly } from './shell';
 import WikiScreen from './wiki';
+import EgitimScreen from './egitim';
 import { Modal, Loading, LoadError, Empty, Toasts, AskHost, toast, errText } from './ui';
 import { goto, groupName } from './common';
 import { PageHead } from './data';
@@ -198,6 +199,7 @@ function Main() {
         {page === 'ops' && <OpsScreen c={c} Head={PageHead} />}
         {page === 'bilgi' && <AnnouncementsScreen c={c} ann={ann} Head={PageHead} />}
         {page === 'wiki' && <WikiScreen c={c} />}
+        {page === 'egitim' && <EgitimScreen c={c} />}
         {page === 'shift' && <ShiftView c={c} />}
         {page === 'plan' && <PlanScreen c={c} Head={PageHead} />}
         {page === 'handover' && <><PageHead page="handover" sub="Bir sonraki vardiyaya bırakılan notlar" /><HandoverScreen c={c} /></>}

@@ -59,7 +59,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `TASK_GROUPS`, `canTake` |
 | `lib/presence.js`, `shiftplan.js`, `hotelimport.js`, `hotelstats.js`, `beo.js` | pure parsers / calculators (testable in Node) |
 | `lib/prefs.js`, `supabase.js`, `nostore.js`, `image.js` | prefs, client, server fetch, JPEG compression |
-| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v69; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
+| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v70; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
 
 ## Code conventions
 
@@ -78,7 +78,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v70**. `schema.sql` holds everything through v69 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v71**. `schema.sql` holds everything through v70 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
 
 ## Domain gotchas
 
@@ -105,6 +105,7 @@ Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migratio
 - Leave (v58): `leave_requests` rows carry `staff_id` (`user_id` may be null for staff without an account); managers enter approved leave only through `add_manual_leave()`; employees cannot request `R.I` (Resmi izin stays in `absence_types` for the Excel plan). Match leave to staff by `staff_id`, falling back to `user_id` = `staff.profile_id`. Read access (v59, `leave_read`): own rows; admin all rows; `user_group = 'supervisor'` (not shift_leader) all rows, read-only; `bellcaptain` only rows where `leave_team()` = `bellboy_buggy` (mirrors the default of `teamOf` in `lib/shiftgen.js`; keep both in step). Only admin decides or adds.
 - Check-in reports: status changes only via `onaya_gonder`, `onay_karar`, `kb_iptal` (v47) and, for `eb_sessions` (v69, Eksik bilgi kontrolü), `eb_iptal`; keep the approver rank in `lib/onay.js` in step with `onay_sira()`. `onaya_gonder('eksik')` refuses a session unless every Tamamlandı entry appears in its `guncel` verification (and a returned session loses `guncel`). Excluded markets: `checkin_settings.excluded_markets`.
 - Bilgi Merkezi (v66): the browser may write only `archived_at` and `sort_order` on `wiki_pages`; content changes only through `wiki_publish()` (draft → page, copies the replaced version into `wiki_page_versions`). Editors are `my_role() = 'admin'` (Yönetici + Manager). Staff screens filter archived pages in the query **and** with `visiblePages`. Block rules live in `wiki_valid_blocks()` (SQL) **and** `lib/wiki/blocks.js`; change both together; both are tested against the same examples in `test/fixtures/wiki-blocks.json` (add a case there when a rule changes). The audit log for `wiki_pages` is content-free (`İçerik: değişti`); old content is only in `wiki_page_versions`. Every new table starts with `revoke all … from public, anon, authenticated`, then explicit grants.
+- Eğitim (v70, stage 1 of onboarding: content writing only; Yönetici and Manager, page `#egitim`): `egitim_programs/sections/subsections/questions` are read-only for the browser (select + `update(body)` on `egitim_drafts` only). Programs, sections, order, archive, publish and copy go through `egitim_*` functions that check `wiki_is_editor()`. Lessons and questions are written in a draft body (`egitim_drafts.body`, same optimistic `updated_at` lock as Bilgi Merkezi); `egitim_yayinla()` validates it and writes the live rows. Draft rules exist twice, in `egitim_valid_taslak()` (SQL) and `lib/egitim/taslak.js`, and are tested against `test/fixtures/egitim-taslak.json`; the position list exists three times in `migration_v70.sql` plus `EGITIM_GRUPLARI` (keep in step with `GROUPS` in `lib/util.js`). Correct answers are never sent to staff screens (there are none yet; stage 2 must keep it that way). Sample content `supabase/ornek/` is **not** a migration and must never run on the live database. Stages 2 and 3 are planned as v71 and v72.
 
 ## Open items and upcoming features
 
