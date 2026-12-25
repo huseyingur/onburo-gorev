@@ -52,6 +52,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `app/assignselect.js`, `app/error.js` | assignee select with a confirm button; screen error boundary |
 | `lib/checkin/`, `lib/kayit/`, `lib/eksik/` | Check-in Kontrol pure engine (`lib/eksik/`: `findMissing`, `verifyCompleted`, `eksikReport`): name / voucher parsing, comparison, PMS Excel reader, PDF report model (testable in Node); `lib/pdf.js` (jsPDF, fonts in `public/fonts`), `lib/onay.js` + `app/onaybar.js` (manager approval) |
 | `app/planning.js` | `LeavePage`, `AutoPage` (auto-assign settings), `GenPage` (shift generator page) |
+| `app/planexcel.js`, `lib/planexport.js` | Excel section on Plan oluştur: import (dialog in `plan.js`) and download of the published week in the same layout `lib/shiftplan.js` reads |
 | `app/shiftgen.js`, `lib/shiftgen.js` | Vardiya planı (shift generator): draft grid, publish via `publish_shift_draft` (returns the assignment result); the current week opens from the published plan (`gridFromPlan`) and is edited in place; pure rules |
 | `app/assign.js` | Görev atama sistemi helpers shared by `plan.js` / `shiftgen.js`: `reassign(from?, to?)` (calls `apply_plan_assignments`) and `autoText` (result sentence) |
 | `lib/staffcard.js`, `lib/staffsort.js` | staff card (seniority, age) and staff ordering; the staff list lives in `plan.js` |
