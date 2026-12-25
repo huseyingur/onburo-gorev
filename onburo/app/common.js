@@ -20,6 +20,9 @@ export const REPEATS = { none: 'Tek seferlik', daily: 'Her gün', weekly: 'Hafta
 const CAT_COLORS = { 'Operasyon': '#1f5bc4', 'İdari': '#c62828', 'Checklist': '#2e7d32', 'Yönetim': '#6a1b9a', 'Grup': '#00838f' };
 export const KINDS = { normal: 'Normal görev', cash_handover: 'Kasa devri' };
 export const isChecklist = (c, t) => c.catList.find(k => k.id === t.category_id)?.name === 'Checklist';
+export const isTrace = (c, t) => c.catList.find(k => k.id === t.category_id)?.name === 'Trace';
+/* Görev formlarında seçilebilen kategoriler: Trace yalnızca kendi bölümünden girilir */
+export const taskCats = catList => catList.filter(k => k.name !== 'Trace');
 export const catColor = (catList, id) => CAT_COLORS[catList.find(c => c.id === id)?.name] || '#6b7280';
 export const repeatText = t => t.recurrence === 'weekly' ? (t.weekdays || []).map(d => DAYS[d - 1]).join(', ') : REPEATS[t.recurrence];
 export const byDue = (a, b) => (a.status !== 'open') - (b.status !== 'open') || new Date(a.due_at || 0) - new Date(b.due_at || 0);

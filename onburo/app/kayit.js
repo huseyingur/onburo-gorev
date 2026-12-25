@@ -7,7 +7,7 @@ import { readWorkbook } from '../lib/shiftplan';
 import { fmtDT } from '../lib/util';
 import { parsePms } from '../lib/checkin/pms';
 import { verifyEntry, reconcile } from '../lib/kayit/verify';
-import { noPhone } from '../lib/kayit/phone';
+import { noPhone, isCasino } from '../lib/kayit/phone';
 import { kayitReport } from '../lib/kayit/report';
 import { DURUM } from '../lib/onay';
 import { savePdf } from './pdfsave';
@@ -184,7 +184,7 @@ function Check({ c, sess, onSaved }) {
       {r.pmsRow && (r.pmsRow.phone === undefined
         ? <p className="notice is-warn">Yüklenen PMS listesinde telefon sütunu yok; telefon kontrol edilemedi.</p>
         : noPhone(r.pmsRow.phone)
-          ? <p className="notice is-warn" role="alert"><b>Telefon numarası yok.</b> Misafirden alıp PMS'e girin.</p>
+          ? !isCasino(r.pmsRow.agency) && <p className="notice is-warn" role="alert"><b>Telefon numarası yok.</b> Misafirden alıp PMS'e girin.</p>
           : <p>Telefon: <b style={{ fontSize: '1.2em' }}>{r.pmsRow.phone}</b></p>)}
       {r.suggestions.length > 0 && (<p>PMS'te bu isme yakın kayıtlar: {r.suggestions.map((x, i) => (<button type="button" key={i} className="btn ghost sm" style={{ marginRight: 6 }} onClick={() => { setRoom(x.room_no); setRes(verifyEntry({ room: x.room_no, name }, sess.pms)); }}>{x.room_no} · {x.name}</button>))}</p>)}
       {r.sonuc === 'uyumlu' && <button type="button" className="btn" disabled={busy} onClick={() => save('onay')}>Onayla</button>}
