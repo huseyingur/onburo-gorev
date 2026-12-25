@@ -1,4 +1,4 @@
--- v70 güvenlik testleri. Canlı tabloların yalnızca gereken sütunlarıyla küçük kopyaları kurulur (işlem geri alınır).
+-- v71 güvenlik testleri. Canlı tabloların yalnızca gereken sütunlarıyla küçük kopyaları kurulur (işlem geri alınır).
 select tests.reset();
 create table login_attempts (id bigint generated always as identity primary key, key text not null, at timestamptz not null default now());
 alter table login_attempts enable row level security;
@@ -9,7 +9,7 @@ create table cash_handovers (task_id uuid primary key references tasks(id), give
 alter table cash_handovers enable row level security;
 create policy cash_read on cash_handovers for select to authenticated using (true);
 create table eb_sessions (id uuid primary key, created_by uuid, created_at timestamptz not null default now(), kontrol_tarihi date, items jsonb, guncel jsonb);
-\i supabase/migration_v70.sql
+\i supabase/migration_v71.sql
 create trigger audit_cash after insert or update on cash_handovers for each row execute function audit_row();
 
 insert into tasks (id, title, kind, status) values

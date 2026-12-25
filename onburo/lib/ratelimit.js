@@ -1,9 +1,9 @@
-// PIN deneme sınırı. Sayım ve kayıt veritabanında tek işlemde yapılır (pin_attempt, v70).
+// PIN deneme sınırı. Sayım ve kayıt veritabanında tek işlemde yapılır (pin_attempt, v71).
 // Dönüş: { blocked } ya da { ids } (başarıda silinecek kayıtlar).
 export async function takeAttempt(admin, keys, limits) {
   const { data, error } = await admin.rpc('pin_attempt', { p_keys: keys, p_limits: limits });
   if (!error) return data ? { ids: data } : { blocked: true };
-  // v70 henüz çalıştırılmadıysa eski yöntem: say, sonra ekle
+  // v71 henüz çalıştırılmadıysa eski yöntem: say, sonra ekle
   if (error.code !== 'PGRST202' && error.code !== '42883') return { error };
   const since = new Date(Date.now() - 15 * 60e3).toISOString();
   for (let i = 0; i < keys.length; i++) {

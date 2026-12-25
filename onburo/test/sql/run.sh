@@ -47,9 +47,13 @@ run_sql() { # run_sql <başlık> <dosya>
 
 run_sql "stub.sql" "$HERE/stub.sql"
 run_sql "migration_v66.sql" "$ROOT/supabase/migration_v66.sql"
+run_sql "migration_v70.sql" "$ROOT/supabase/migration_v70.sql"
 
 node "$HERE/gen_block_cases.mjs" > "$WORK/blocks.sql"
 run_sql "wiki-blocks.json örnekleri" "$WORK/blocks.sql"
+
+node "$HERE/gen_egitim_cases.mjs" > "$WORK/egitim.sql"
+run_sql "egitim-taslak.json örnekleri" "$WORK/egitim.sql"
 
 # Test dosyaları depo yollarını (\i supabase/...) onburo/ köküne göre verir
 cd "$ROOT"

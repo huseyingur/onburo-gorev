@@ -22,7 +22,8 @@ export const PAGES = {
   bilgi: { label: 'Duyuru Merkezi', short: 'Duyuru', group: 'Günlük' },
   wiki: { label: 'Bilgi Merkezi', short: 'Bilgi', group: 'Günlük' }, // MODULES'te yok: Rol yetkileri ekranında görünmez, kapatılamaz
   kort: { label: 'Kort Rezervasyon', short: 'Kort', group: 'Günlük', need: 'kort' },
-  devirler: { label: 'Devir Geçmişi', group: 'Planlama' },
+  egitim: { label: 'Eğitim', short: 'Eğitim', group: 'Günlük', need: 'admin' }, // 1. aşama: yalnızca içerik yazımı (Yönetici, Manager); MODULES'te yok
+  devirler: { label: 'Vardiya Devirleri', group: 'Planlama' },
   manage: { label: 'Yeni görev ekle', group: 'Görevler', need: 'mgr' },
   presets: { label: 'Hızlı şablonlar', group: 'Görevler', need: 'mgr' },
   rec: { label: 'Tekrarlayan görevler', group: 'Görevler', need: 'mgr' },

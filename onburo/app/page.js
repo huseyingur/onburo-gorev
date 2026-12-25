@@ -32,6 +32,7 @@ import Court from './court';
 /* ---------- Ana uygulama ---------- */
 // Nadir ve ağır ekranlar gerektiğinde indirilir
 const lazy = load => dynamic(load, { loading: () => <Loading rows={3} /> });
+const EgitimScreen = lazy(() => import('./egitim'));
 const AuditScreen = lazy(() => import('./audit').then(m => m.AuditScreen));
 const CheckinPage = lazy(() => import('./checkin').then(m => m.CheckinPage));
 const PlanScreen = lazy(() => import('./plan').then(m => m.PlanScreen));
@@ -153,6 +154,7 @@ function Main() {
         {page === 'ops' && <OpsScreen c={c} Head={PageHead} />}
         {page === 'bilgi' && <AnnouncementsScreen c={c} ann={ann} Head={PageHead} />}
         {page === 'wiki' && <WikiScreen c={c} />}
+        {page === 'egitim' && <EgitimScreen c={c} />}
         {page === 'shift' && <ShiftView c={c} />}
         {page === 'plan' && <PlanScreen c={c} Head={PageHead} />}
         {page === 'handover' && <><PageHead page="handover" sub="Bir sonraki vardiyaya bırakılan notlar" /><HandoverScreen c={c} /></>}
