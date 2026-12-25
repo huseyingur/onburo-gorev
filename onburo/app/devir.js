@@ -128,6 +128,15 @@ function Hand({ c, date, shift, prevReasons }) {
   const [reasons, setReasons] = useState({});
   const [file, setFile] = useState(null); const [preview, setPreview] = useState('');
   const [pin, setPin] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState(''); const [noteBusy, setNoteBusy] = useState(false);
+  // Devir notu yalnızca burada yazılır; devir Resepsiyon içindir
+  const addNote = async () => {
+    setNoteBusy(true);
+    const { error } = await supabase.from('handover_notes').insert({ department: 'resepsiyon', from_shift: shift, body: note.trim() });
+    setNoteBusy(false);
+    if (error) { toast('Not kaydedilemedi: ' + errText(error), { error: true }); return; }
+    setNote(''); toast('Devir notu eklendi.'); c.bump();
+  };
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]); // eski önizlemeler bellekte kalmaz
 
@@ -144,7 +153,7 @@ function Hand({ c, date, shift, prevReasons }) {
         const tasks = s.data.tasks; const notes = s.data.notes;
         const reasonOf = t => reasons[t.id] ?? prevReasons[t.id] ?? '';
         const missing = tasks.filter(t => reasonOf(t).trim().length < 3).length;
-        const ready = !openList.length && file && !missing && pin;
+        const ready = !openList.length && file && !missing && pin && !note.trim();
         const submit = async e => {
           e.preventDefault(); setMsg(''); setBusy(true);
           const path = `devir/${date}-${shift}-${Date.now()}.jpg`;
@@ -186,12 +195,19 @@ function Hand({ c, date, shift, prevReasons }) {
             <div className="card">
               <h2>4. Açık vardiya notları <span className="badge">{notes.length}</span></h2>
               {notes.map(n => <div key={n.id} className="hn"><div className="meta">{SHIFT_NAME(n.from_shift)} · {n.author || '—'} · {fmtDT(n.created_at)}</div><div className="pre">{n.body}</div></div>)}
-              <p className="meta">Açık notlar yeni vardiyaya aktarılır. <a href="#handover">Not ekle veya kapat</a></p>
+              <p className="meta">Açık notlar yeni vardiyaya aktarılır. <a href="#handover">Notları kapat</a></p>
+              {!c.preview && c.can('devir', 'add') && <>
+                <Field label="Devir notu" optional hint="Sonraki vardiyanın bilmesi gerekenler. Takip edilecek işleri Bugün ekranındaki Trace / Takip bölümüne girin.">
+                  <textarea value={note} maxLength={2000} onChange={e => setNote(e.target.value)} />
+                </Field>
+                <button type="button" className="btn ghost" disabled={noteBusy || !note.trim()} onClick={addNote}>{noteBusy ? 'Ekleniyor…' : 'Notu ekle'}</button>
+              </>}
             </div>
             {!c.preview && <div className="card">
               <h2>İmza: {nameOf(c.me)}</h2>
               <PinInput label="PIN kodunuz" value={pin} onChange={setPin} />
               <Msg>{msg}</Msg>
+              {note.trim() && <p className="meta">Yazdığınız devir notunu imzalamadan önce ekleyin.</p>}
               <div className="actions"><button className="btn" disabled={!ready || busy}>{busy ? 'İmzalanıyor…' : 'İmzala ve devret'}</button></div>
             </div>}
           </form>

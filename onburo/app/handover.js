@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { TZ, fmtDT, teamOf } from '../lib/util';
-import { Field, Msg, Loading, LoadError, Empty, Segmented, toast, ask, errText } from './ui';
+import { Loading, LoadError, Empty, Segmented, toast, ask, errText } from './ui';
 
 const SHIFT = { A: 'A Vardiyası', B: 'B Vardiyası', C: 'C Vardiyası' };
 // Departmanlar: anahtarlar lib/util.js içindeki TEAMS ve veritabanındaki my_team() ile aynıdır
@@ -49,34 +49,22 @@ function DeptBanner({ c, dept, open: startOpen }) {
   );
 }
 
-/* Devir notları sekmesi: personel yalnızca kendi departmanını, yönetim departmanları ayrı sekmelerde görür */
+/* Devir notları sekmesi: personel yalnızca kendi departmanını, yönetim departmanları ayrı sekmelerde görür.
+   v73: not yalnızca Vardiyayı Kapat ekranında yazılır; burada okunur, kapatılır, silinir. */
 export function HandoverScreen({ c }) {
   const [picked, setPicked] = useState(lastDept);
-  const [drafts, setDrafts] = useState({}); // yazılmakta olan not departmana bağlıdır; sekme değişince karışmaz
   const dept = c.isMgr ? picked : myDept(c);
   return (<>
     {c.isMgr
       ? <div className="toolbar"><Segmented label="Departman" value={dept} onChange={d => { lastDept = d; setPicked(d); }} options={Object.entries(DEPTS)} /></div>
       : <h2>{DEPTS[dept]}</h2>}
-    <DeptNotes key={dept} c={c} dept={dept} body={drafts[dept] || ''} setBody={v => setDrafts(x => ({ ...x, [dept]: v }))} />
+    <DeptNotes key={dept} c={c} dept={dept} />
   </>);
 }
 
-function DeptNotes({ c, dept, body, setBody, openOnly = false, limit = 100, compact = false }) {
-  const [notes, setNotes, loadErr, retry] = useNotes(c, dept, openOnly, limit);
-  const [shift, setShift] = useState(nowShift());
-  const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
-  const [writing, setWriting] = useState(!!body); // ana sayfada form "Not ekle" ile açılır
+function DeptNotes({ c, dept }) {
+  const [notes, setNotes, loadErr, retry] = useNotes(c, dept, false, 100);
 
-  const add = async e => {
-    e.preventDefault(); setMsg('');
-    if (!body.trim()) { setMsg('Not yazın.'); return; }
-    setBusy(true);
-    const { data, error } = await supabase.from('handover_notes').insert({ department: dept, from_shift: shift, body: body.trim() }).select().single();
-    setBusy(false);
-    if (error) { setMsg('Kaydedilemedi: ' + errText(error)); return; }
-    setNotes([data, ...(notes || [])]); setBody(''); toast('Devir notu eklendi.');
-  };
   const close = async n => {
     const { error } = await supabase.rpc('devir_notu_kapat', { p_id: n.id });
     if (error) toast('Kapatılamadı: ' + errText(error), { error: true }); else { toast('Not kapatıldı.'); c.bump(); }
@@ -87,26 +75,10 @@ function DeptNotes({ c, dept, body, setBody, openOnly = false, limit = 100, comp
     if (error || !data?.length) toast('Silinemedi: ' + (error ? errText(error) : 'bu notu silme yetkiniz yok.'), { error: true }); else { setNotes(notes.filter(x => x.id !== n.id)); toast('Not silindi.'); }
   };
 
-  const form = c.can('devir', 'add') && (compact && !writing
-    ? <button type="button" className="btn ghost" onClick={() => setWriting(true)}>Not ekle</button>
-    : <form className="card" onSubmit={add}>
-      <Field label={`Devir notu (${DEPTS[dept]})`} hint="Yarım kalan işler, misafir istekleri, arızalar…">
-        <textarea autoFocus={compact} value={body} onChange={e => setBody(e.target.value)} maxLength={2000} placeholder="Bir sonraki vardiyanın bilmesi gerekenler" />
-      </Field>
-      <Msg>{msg}</Msg>
-      <div className="actions">
-        <label className="inline meta">Devreden vardiya
-          <select value={shift} onChange={e => setShift(e.target.value)}>{Object.entries(SHIFT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        </label>
-        <button className="btn push" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Not ekle'}</button>
-      </div>
-    </form>);
-
   return (<>
-    {!compact && form}
     {!notes && !loadErr && <Loading rows={2} />}
     {loadErr && <LoadError error={loadErr} onRetry={retry} />}
-    {notes && !notes.length && <Empty title="Henüz devir notu yok">{compact ? 'İlk notu aşağıdan ekleyebilirsiniz.' : 'İlk notu yukarıdan ekleyebilirsiniz.'}</Empty>}
+    {notes && !notes.length && <Empty title="Henüz devir notu yok">Notlar Vardiyayı Kapat ekranında yazılır.</Empty>}
     {(notes || []).map(n => (
       <article className="card" key={n.id}>
         <div className="inline between">
@@ -118,20 +90,5 @@ function DeptNotes({ c, dept, body, setBody, openOnly = false, limit = 100, comp
         <div className="pre">{n.body}</div>
       </article>
     ))}
-    {compact && form}
   </>);
-}
-
-/* Ana sayfanın altı: açık notlar ve hızlı not ekleme */
-export function HomeNotes({ c }) {
-  const [picked, setPicked] = useState(lastDept);
-  const [body, setBody] = useState('');
-  const dept = c.isMgr ? picked : myDept(c);
-  if (!c.can('devir', 'view')) return null;
-  return (<section>
-    <h2>Vardiya devir notları</h2>
-    {c.isMgr && <div className="toolbar"><Segmented label="Departman" value={dept} onChange={d => { lastDept = d; setPicked(d); setBody(''); }} options={Object.entries(DEPTS)} /></div>}
-    <DeptNotes key={dept} c={c} dept={dept} body={body} setBody={setBody} openOnly limit={20} compact />
-    <p><a href="#handover">Tüm notlar</a></p>
-  </section>);
 }

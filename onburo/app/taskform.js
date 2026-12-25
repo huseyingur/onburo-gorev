@@ -6,7 +6,7 @@ import { taskFromTemplate } from '../lib/recurrence';
 import { nowShift } from './handover';
 import { ItemsEditor } from './checklist';
 import { Field, Msg, toast, ask, errText, useModalClean, DateInput, TimeInput } from './ui';
-import { SHIFTS, SHIFT_NAME, SHIFT_SHORT, NIGHT_HINT, autoDue, nameOf, DAYS, REPEATS, KINDS } from './common';
+import { SHIFTS, SHIFT_NAME, SHIFT_SHORT, NIGHT_HINT, autoDue, nameOf, DAYS, REPEATS, KINDS, taskCats } from './common';
 import { useLoad, Loaded } from './data';
 
 /* Görevi hangi kullanıcı grupları yapabilir: hiçbiri işaretli değilse herkes (v60). Görünürlük (ekip) seçiminden ayrıdır. */
@@ -37,7 +37,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
   const isTpl = mode === 'tpl-edit'; const isNew = mode === 'new'; const i = initial || {};
   const startShift = i.shift || (isNew ? nowShift() : 'A');
   const [f, setF] = useState({
-    title: i.title || '', description: i.description || '', category_id: i.category_id ?? (c.catList[0]?.id || ''),
+    title: i.title || '', description: i.description || '', category_id: i.category_id ?? (taskCats(c.catList)[0]?.id || ''),
     shift: startShift, assignee: i.assignee || '',
     dmode: i.dmode || 'exact', due_local: i.due_at ? toLocalInput(i.due_at) : autoDue(startShift), due_pick: isNew ? 'auto' : 'manual', rel_n: i.rel_n || 2, rel_unit: i.rel_unit || 'saat',
     repeat: isTpl ? i.recurrence : 'none', weekdays: i.weekdays || [1, 2, 3, 4, 5, 6, 7], due_time: (i.due_time || '').slice(0, 5),
@@ -174,7 +174,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
         <Field label="Görev başlığı" required><input value={f.title} onChange={e => set('title', e.target.value)} data-autofocus={modal || undefined} /></Field>
         <Field label="Açıklama" optional><textarea value={f.description} onChange={e => set('description', e.target.value)} /></Field>
         <div className="grid">
-          <Field label="Kategori"><select value={f.category_id} onChange={e => set('category_id', e.target.value)}>{c.catList.map(k => <option key={k.id} value={k.id}>{k.name}{k.mgr_only ? ' (yalnızca yönetim)' : ''}</option>)}</select></Field>
+          <Field label="Kategori"><select value={f.category_id} onChange={e => set('category_id', e.target.value)}>{taskCats(c.catList).map(k => <option key={k.id} value={k.id}>{k.name}{k.mgr_only ? ' (yalnızca yönetim)' : ''}</option>)}</select></Field>
           {(isNew || isTpl) && <Field label="Tür"><select value={f.kind} onChange={e => set('kind', e.target.value)}>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>}
           {(isNew || isTpl) && <Field label="Tekrar"><select value={f.repeat} onChange={e => set('repeat', e.target.value)}>{Object.entries(REPEATS).filter(([k]) => !(isTpl && k === 'none')).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>}
         </div>
@@ -323,7 +323,7 @@ export function NotesPanel({ t, c }) {
 /* ---------- Görev şablonu formu ---------- */
 export function PresetForm({ initial, c, onSaved, onCancel }) {
   const i = initial || {};
-  const [f, setF] = useState({ name: i.name || '', title: i.title || '', description: i.description || '', category_id: i.category_id ?? (c.catList[0]?.id || ''),
+  const [f, setF] = useState({ name: i.name || '', title: i.title || '', description: i.description || '', category_id: i.category_id ?? (taskCats(c.catList)[0]?.id || ''),
     shift: i.shift || 'A', assignee: i.assignee || '', allowed: i.allowed_groups?.length ? i.allowed_groups : [], due_n: i.due_n || '', due_unit: i.due_unit || 'saat' });
   const [msg, setMsg] = useState(''); const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   const [busy, setBusy] = useState(false);
@@ -342,7 +342,7 @@ export function PresetForm({ initial, c, onSaved, onCancel }) {
       <Field label="Görev başlığı" required><input value={f.title} onChange={e => set('title', e.target.value)} /></Field>
       <Field label="Açıklama" optional><textarea value={f.description} onChange={e => set('description', e.target.value)} /></Field>
       <div className="grid">
-        <Field label="Kategori"><select value={f.category_id} onChange={e => set('category_id', e.target.value)}>{c.catList.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}</select></Field>
+        <Field label="Kategori"><select value={f.category_id} onChange={e => set('category_id', e.target.value)}>{taskCats(c.catList).map(k => <option key={k.id} value={k.id}>{k.name}</option>)}</select></Field>
         <Field label="Vardiya"><select value={f.shift} onChange={e => set('shift', e.target.value)}>{Object.entries(SHIFT_SHORT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
         <Field label="Varsayılan sorumlu" optional><select value={f.assignee} onChange={e => set('assignee', e.target.value)}><option value="">Atanmamış</option>{c.people.filter(p => p.active && canTake(p, f.allowed)).map(p => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}</select></Field>
         <Field label="Varsayılan süre" optional><input type="number" min="1" value={f.due_n} onChange={e => set('due_n', e.target.value)} /></Field>

@@ -2,10 +2,11 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { todayStr, opDayStr, addDays, dateOf, fmtD } from '../lib/util';
-import { HandoverBanner, HomeNotes, nowShift } from './handover';
+import { HandoverBanner, nowShift } from './handover';
+import { TraceSection } from './trace';
 import { TASK_SELECT, itemsOf } from './checklist';
 import { Icon, Segmented, SearchBox, Empty, DateInput } from './ui';
-import { SHIFTS, lower, byDue } from './common';
+import { SHIFTS, lower, byDue, isTrace } from './common';
 import { fetchAll, Loaded, useTaskScreen, PageHead } from './data';
 import { Task, Sections, ShiftGroups } from './task';
 import { DutyCard, DUTY_GROUPS } from './duty';
@@ -76,7 +77,7 @@ export function Mine({ c: base }) {
           )}
         </Loaded>
       </div>
-      <div className="home-notes"><HomeNotes c={base} /></div>
+      <div className="home-notes"><TraceSection c={base} /></div>
       {duty && <div className="home-duty"><DutyCard c={base} /></div>}
       <div className="home-sum"><DaySummary c={base} /></div>
     </div>
@@ -87,12 +88,13 @@ export function ShiftView({ c: base }) {
   const today = opDayStr(); // 08:00'e kadar hâlâ dünün gece (C) vardiyası sürer
   const [date, setDate] = useState(today); const [shift, setShift] = useState('');
   const [find, setFind] = useState(''); const [status, setStatus] = useState(''); // '' hepsi, 'open' açık, 'closed' tamamlanan + iptal
-  const [tasks, c, s] = useTaskScreen(base, async () => {
+  const [all, c, s] = useTaskScreen(base, async () => {
     const q1 = fetchAll(() => { let q = supabase.from('tasks').select(TASK_SELECT).eq('due_date', date); if (shift) q = q.eq('shift', shift); return q; });
     const q2 = date === today ? fetchAll(() => { let q = supabase.from('tasks').select(TASK_SELECT).eq('status', 'open').lt('due_date', today); if (shift) q = q.eq('shift', shift); return q; }) : Promise.resolve([]);
     const [a, b] = await Promise.all([q1, q2]);
     return [...new Map([...a, ...b].map(t => [t.id, t])).values()];
   }, [date, shift, today]);
+  const tasks = all.filter(t => !isTrace(base, t)); // takipler yalnızca Bugün ekranındaki Trace / Takip bölümünde
   const q = lower(find.trim());
   const match = t => (!status || (t.status === 'open') === (status === 'open')) && (!q || [t.title, t.description, c.names[t.assignee], ...itemsOf(t).flatMap(i => [i.label, c.names[i.assignee]])].some(x => lower(x).includes(q)));
   const dayAll = tasks.filter(t => t.due_date === date);
@@ -145,11 +147,12 @@ export function ShiftView({ c: base }) {
 export function Unassigned({ c: base }) {
   const [tasks, c, s] = useTaskScreen(base, async () => (await fetchAll(() => supabase.from('tasks').select(TASK_SELECT).is('assignee', null).eq('status', 'open')))
     .filter(t => !itemsOf(t).length).sort(byDue), []);
+  const list = tasks.filter(t => !isTrace(base, t));
   return (<>
     <PageHead page="un" title="Atanmamış görevler" sub={'"Kişi ata…" listesinden birini seçip "Ata" düğmesine basın.'} />
     <Loaded s={s}>
-      {!tasks.length && <Empty title="Atanmamış açık görev yok">Tüm açık görevlerin bir sorumlusu var.</Empty>}
-      <ShiftGroups list={tasks} c={c} who />
+      {!list.length && <Empty title="Atanmamış açık görev yok">Tüm açık görevlerin bir sorumlusu var.</Empty>}
+      <ShiftGroups list={list} c={c} who />
     </Loaded>
   </>);
 }
