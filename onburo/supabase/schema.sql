@@ -5480,3 +5480,191 @@ create trigger audit_egitim_assignments after insert or update or delete on publ
   for each row execute function public.egitim_atama_audit();
 create trigger audit_egitim_section_progress after insert or update or delete on public.egitim_section_progress
   for each row execute function public.egitim_atama_audit();
+
+-- ===== Atama işlevleri (yalnızca Yönetici ve Manager; aksi halde 42501) =====
+-- Mentor ve yedek denetimi (egitim_ata ve egitim_atama_degistir ortak kullanır). Yalnızca iç kullanım.
+create function public.egitim_mentor_denetle(p_profile uuid, p_mentor uuid, p_backup uuid) returns void
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if p_mentor is not null then
+    if p_mentor = p_profile then
+      raise exception 'Kişi kendi mentoru olamaz.';
+    end if;
+    if not egitim_mentor_olabilir(p_mentor) then
+      raise exception 'Mentor Süpervizör, Shift Leader, Yönetici veya Manager olmalı.';
+    end if;
+  end if;
+  if p_backup is not null then
+    if p_mentor is null then
+      raise exception 'Yedek mentor için önce mentor seçin.';
+    end if;
+    if p_backup = p_profile then
+      raise exception 'Kişi kendi yedek mentoru olamaz.';
+    end if;
+    if p_backup = p_mentor then
+      raise exception 'Yedek mentor asıl mentordan farklı olmalı.';
+    end if;
+    if not egitim_mentor_olabilir(p_backup) then
+      raise exception 'Yedek mentor Süpervizör, Shift Leader, Yönetici veya Manager olmalı.';
+    end if;
+  end if;
+end $$;
+revoke execute on function public.egitim_mentor_denetle(uuid, uuid, uuid) from public, anon, authenticated;
+grant execute on function public.egitim_mentor_denetle(uuid, uuid, uuid) to service_role;
+
+-- Bir kişiye, kendi pozisyonunun programını atar. Program kişinin user_group değerindeki arşivlenmemiş programdır; ilk bölümü
+-- (arşivlenmemiş, en küçük sıra) yayınlanmış olmalı. Başlangıç günü bugünden (Europe/Nicosia) önce olamaz: ilk bölüm başlangıç gününün
+-- gece yarısı (Nicosia) açılır, hedef tarih başlangıç + hedef gündür. Aynı kişi için eşzamanlı çağrılar sıraya girer (danışma kilidi),
+-- ikincisi "zaten açık ataması var" hatası alır.
+create function public.egitim_ata(p_profile uuid, p_start date, p_mentor uuid, p_backup uuid) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare pf profiles%rowtype; pg egitim_programs%rowtype; sec egitim_sections%rowtype; aid uuid;
+begin
+  if not wiki_is_editor() then
+    raise exception 'Bu işlem için yetkiniz yok.' using errcode = '42501';
+  end if;
+  if p_start is null then
+    raise exception 'Başlangıç tarihi seçin.';
+  end if;
+  if p_start < (now() at time zone 'Europe/Nicosia')::date then
+    raise exception 'Başlangıç tarihi bugünden önce olamaz.';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('egitim_ata:' || coalesce(p_profile::text, ''), 0));
+  select * into pf from profiles where id = p_profile;
+  if not found then
+    raise exception 'Kişi bulunamadı.';
+  end if;
+  if not pf.active then
+    raise exception 'Pasif kişiye atama yapılamaz.';
+  end if;
+  select * into pg from egitim_programs where user_group = pf.user_group and archived_at is null;
+  if not found then
+    raise exception 'Bu pozisyon için program yok.';
+  end if;
+  select * into sec from egitim_sections where program_id = pg.id and archived_at is null order by sort_order, id limit 1;
+  if not found or sec.published_at is null then
+    raise exception 'Programın ilk bölümü yayınlanmadan atama yapılamaz.';
+  end if;
+  if exists (select 1 from egitim_assignments where profile_id = p_profile and closed_at is null) then
+    raise exception 'Kişinin zaten açık bir ataması var.';
+  end if;
+  perform egitim_mentor_denetle(p_profile, p_mentor, p_backup);
+  insert into egitim_assignments (profile_id, program_id, mentor_id, backup_mentor_id, start_date)
+    values (p_profile, pg.id, p_mentor, p_backup, p_start) returning id into aid;
+  insert into egitim_section_progress (assignment_id, section_id, opened_at, due_on)
+    values (aid, sec.id, p_start::timestamp at time zone 'Europe/Nicosia', p_start + sec.target_days);
+  return aid;
+end $$;
+revoke execute on function public.egitim_ata(uuid, date, uuid, uuid) from public, anon;
+grant execute on function public.egitim_ata(uuid, date, uuid, uuid) to authenticated, service_role;
+
+-- Bir pozisyonun tüm personeline mentorsuz atar. Pasif kişiler ve açık ataması olanlar atlanır, nedeniyle sonuçta listelenir; işlem tek
+-- parça reddedilmez. Dönüş: {atanan: sayı, atlanan: [{id, ad, neden}]}. Pozisyonun programı yoksa veya ilk bölümü yayında değilse baştan hata.
+create function public.egitim_toplu_ata(p_group text, p_start date) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r record; n int := 0; skipped jsonb := '[]'::jsonb; pg egitim_programs%rowtype; sec egitim_sections%rowtype;
+begin
+  if not wiki_is_editor() then
+    raise exception 'Bu işlem için yetkiniz yok.' using errcode = '42501';
+  end if;
+  if p_start is null then
+    raise exception 'Başlangıç tarihi seçin.';
+  end if;
+  if p_start < (now() at time zone 'Europe/Nicosia')::date then
+    raise exception 'Başlangıç tarihi bugünden önce olamaz.';
+  end if;
+  select * into pg from egitim_programs where user_group = p_group and archived_at is null;
+  if not found then
+    raise exception 'Bu pozisyon için program yok.';
+  end if;
+  select * into sec from egitim_sections where program_id = pg.id and archived_at is null order by sort_order, id limit 1;
+  if not found or sec.published_at is null then
+    raise exception 'Programın ilk bölümü yayınlanmadan atama yapılamaz.';
+  end if;
+  for r in select id, full_name, active from profiles where user_group = p_group order by full_name, id loop
+    if not r.active then
+      skipped := skipped || jsonb_build_object('id', r.id, 'ad', r.full_name, 'neden', 'Pasif kişi');
+    elsif exists (select 1 from egitim_assignments where profile_id = r.id and closed_at is null) then
+      skipped := skipped || jsonb_build_object('id', r.id, 'ad', r.full_name, 'neden', 'Açık ataması var');
+    else
+      begin
+        perform egitim_ata(r.id, p_start, null, null);
+        n := n + 1;
+      exception when others then
+        skipped := skipped || jsonb_build_object('id', r.id, 'ad', r.full_name, 'neden', sqlerrm);
+      end;
+    end if;
+  end loop;
+  return jsonb_build_object('atanan', n, 'atlanan', skipped);
+end $$;
+revoke execute on function public.egitim_toplu_ata(text, date) from public, anon;
+grant execute on function public.egitim_toplu_ata(text, date) to authenticated, service_role;
+
+-- Açık atamanın mentorunu ve yedeğini değiştirir (ikisi birlikte yazılır; boş bırakmak mentoru kaldırır, o zaman onayı Yönetici ve Manager verir).
+create function public.egitim_atama_degistir(p_assignment uuid, p_mentor uuid, p_backup uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare a egitim_assignments%rowtype;
+begin
+  if not wiki_is_editor() then
+    raise exception 'Bu işlem için yetkiniz yok.' using errcode = '42501';
+  end if;
+  select * into a from egitim_assignments where id = p_assignment for update;
+  if not found then
+    raise exception 'Atama bulunamadı.';
+  end if;
+  if a.closed_at is not null then
+    raise exception 'Kapalı atama değiştirilemez.';
+  end if;
+  perform egitim_mentor_denetle(a.profile_id, p_mentor, p_backup);
+  update egitim_assignments set mentor_id = p_mentor, backup_mentor_id = p_backup where id = p_assignment;
+end $$;
+revoke execute on function public.egitim_atama_degistir(uuid, uuid, uuid) from public, anon;
+grant execute on function public.egitim_atama_degistir(uuid, uuid, uuid) to authenticated, service_role;
+
+-- Açık atamayı kapatır (iptal). Kayıtlar silinmez; kişi yeniden atanabilir.
+create function public.egitim_atama_kapat(p_assignment uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare a egitim_assignments%rowtype;
+begin
+  if not wiki_is_editor() then
+    raise exception 'Bu işlem için yetkiniz yok.' using errcode = '42501';
+  end if;
+  select * into a from egitim_assignments where id = p_assignment for update;
+  if not found then
+    raise exception 'Atama bulunamadı.';
+  end if;
+  if a.closed_at is not null then
+    raise exception 'Atama zaten kapalı.';
+  end if;
+  update egitim_assignments set closed_at = now(), closed_reason = 'iptal' where id = p_assignment;
+end $$;
+revoke execute on function public.egitim_atama_kapat(uuid) from public, anon;
+grant execute on function public.egitim_atama_kapat(uuid) to authenticated, service_role;
+
+-- ===== Arşiv kancaları (v70'teki boş kancaların yerine geçer; imzalar aynı, tarayıcı rollerine KAPALI) =====
+-- Bölümde şu an çalışan veya mentor onayı bekleyen açık atama varsa bölüm arşivlenmez. Program: açık ataması olan program arşivlenmez.
+create or replace function public.egitim_bolum_arsiv_engeli(p_section uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  select count(*) into n from egitim_section_progress sp join egitim_assignments a on a.id = sp.assignment_id
+    where sp.section_id = p_section and sp.mentor_ok_at is null and a.closed_at is null;
+  if n > 0 then
+    return n || ' kişi bu bölümde; önce atamaları kapatın veya bitmelerini bekleyin.';
+  end if;
+  return null;
+end $$;
+revoke execute on function public.egitim_bolum_arsiv_engeli(uuid) from public, anon, authenticated;
+grant execute on function public.egitim_bolum_arsiv_engeli(uuid) to service_role;
+create or replace function public.egitim_program_arsiv_engeli(p_program uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  select count(*) into n from egitim_assignments where program_id = p_program and closed_at is null;
+  if n > 0 then
+    return n || ' kişinin açık ataması var; önce atamaları kapatın veya bitmelerini bekleyin.';
+  end if;
+  return null;
+end $$;
+revoke execute on function public.egitim_program_arsiv_engeli(uuid) from public, anon, authenticated;
+grant execute on function public.egitim_program_arsiv_engeli(uuid) to service_role;
