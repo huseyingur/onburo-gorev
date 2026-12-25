@@ -39,7 +39,7 @@ function StatRows({ days, stats, style }) {
   </>);
 }
 
-export function ShiftGen({ ws: shown, onClose, onPublished }) {
+export function ShiftGen({ ws: shown, onClose, onPublished, onDirty }) {
   const thisWeek = monday(todayStr());
   const next = addDays(thisWeek, 7);
   const [ws, setWs] = useState(shown >= thisWeek ? shown : next);
@@ -52,6 +52,7 @@ export function ShiftGen({ ws: shown, onClose, onPublished }) {
   const [grid, setGrid] = useState(null);
   const [busy, setBusy] = useState(false);
   const days = [...Array(7)].map((_, i) => addDays(ws, i));
+  useEffect(() => { onDirty?.(dirty); }, [dirty]);
 
   useEffect(() => {
     let live = true;
