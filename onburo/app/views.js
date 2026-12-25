@@ -76,8 +76,8 @@ export function Mine({ c: base }) {
           )}
         </Loaded>
       </div>
-      {duty && <div className="home-duty"><DutyCard c={base} /></div>}
       <div className="home-notes"><HomeNotes c={base} /></div>
+      {duty && <div className="home-duty"><DutyCard c={base} /></div>}
       <div className="home-sum"><DaySummary c={base} /></div>
     </div>
     {adding && <QuickTask c={base} onClose={() => setAdding(false)} />}
