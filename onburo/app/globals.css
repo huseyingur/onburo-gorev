@@ -658,3 +658,26 @@ a.wk-arow-ana:hover b{text-decoration:underline}
 .wk-bildirim-alt{display:flex;gap:var(--s2);flex-wrap:wrap}
 .pageactions .btn .count{margin-left:var(--s2)}
 .pagehead + .seg{margin-bottom:var(--s4)}
+/* Eğitim (eg-): bölüm düzenleyicisi. Bilgi Merkezi sınıfları (wk-) olduğu gibi yeniden kullanılır. */
+.eg-ed .err{white-space:pre-line}
+.eg-h{font-size:var(--fs-lg);margin:var(--s5) 0 var(--s2)}
+.eg-alt-govde .eg-h{font-size:var(--fs-md, 1.05rem);margin:var(--s4) 0 var(--s1)}
+.eg-altlar,.eg-sorular{list-style:none;margin:0 0 var(--s3);padding:0;display:grid;gap:var(--s3)}
+.eg-alt{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:var(--s2) var(--s3)}
+.eg-alt-ust{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);flex-wrap:wrap}
+.eg-alt-baslik{flex:1;min-width:0;display:grid;grid-template-columns:1.25em minmax(0,1fr);column-gap:var(--s1);align-content:center;min-height:48px;padding:var(--s1) 0;background:none;border:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.eg-alt-baslik b{grid-column:2;overflow-wrap:anywhere}
+.eg-alt-baslik .meta{grid-column:2}
+.eg-alt-baslik::before{content:"▸";grid-row:1 / span 2;color:var(--mute)}
+.eg-alt-baslik[aria-expanded="true"]::before{content:"▾"}
+.eg-alt-govde{display:grid;gap:var(--s2);padding:var(--s2) 0 var(--s3);border-top:1px solid var(--line)}
+.eg-alt-govde .hint{margin:0}
+.eg-soru{background:var(--surface2);border:1px solid var(--line);border-radius:var(--r-sm);padding:var(--s3);display:grid;gap:var(--s2)}
+.eg-secenekler{border:0;margin:0;padding:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2)}
+.eg-secenek{display:flex;align-items:center;gap:var(--s2);min-width:0}
+.eg-secenek input[type=text]{flex:1;min-width:0}
+.eg-secenek input[type=radio]{width:24px;height:24px;flex:none}
+.eg-soru-alt{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);flex-wrap:wrap}
+.eg-onay{display:inline-flex;align-items:center;gap:var(--s2);min-height:44px;cursor:pointer}
+.eg-eksik{margin:var(--s1) 0 0;padding-left:var(--s5)}
+.eg-eksik li{margin-bottom:var(--s1)}

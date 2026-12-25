@@ -15,7 +15,7 @@ test('fonksiyon sonucu: izin ve ret', async () => {
   assert.deepEqual(await takeAttempt(admin({ data: null }), ['u:a'], [5]), { blocked: true });
 });
 
-test('v70 yoksa eski sayaç çalışır', async () => {
+test('v71 yoksa eski sayaç çalışır', async () => {
   const missing = { error: { code: 'PGRST202' } };
   assert.deepEqual(await takeAttempt(admin(missing, 5), ['u:a'], [5]), { blocked: true });
   assert.deepEqual(await takeAttempt(admin(missing, 4), ['u:a'], [5]), { ids: [1] });

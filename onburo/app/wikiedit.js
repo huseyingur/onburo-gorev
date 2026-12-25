@@ -14,13 +14,13 @@ import { Empty, Field, Msg, ask, errText, toast } from './ui';
 import { useSignedUrls } from './wikiblocks';
 
 const CAKISMA = 'Bu taslak başka biri tarafından değiştirilmiş. Sayfayı yenileyip tekrar deneyin; yazdıklarınızı önce bir yere kopyalayın.';
-const BLOK_ADI = { text: 'Metin', heading: 'Başlık', steps: 'Adımlar', warning: 'Uyarı', image: 'Fotoğraf', video: 'Video' };
-const EKLE = ['text', 'heading', 'steps', 'warning', 'image', 'video'];
+export const BLOK_ADI = { text: 'Metin', heading: 'Başlık', steps: 'Adımlar', warning: 'Uyarı', image: 'Fotoğraf', video: 'Video' };
+export const EKLE = ['text', 'heading', 'steps', 'warning', 'image', 'video'];
 
 /* Düzenleyicideki bloklar, sıra değişince metin kutuları karışmasın diye geçici bir anahtar (_k) taşır; kaydederken atılır. */
 let sayac = 0;
-const anahtarli = (b) => ({ ...b, _k: `b${++sayac}` });
-const sade = (blocks) => blocks.map(({ _k, ...b }) => b);
+export const anahtarli = (b) => ({ ...b, _k: `b${++sayac}` });
+export const sade = (blocks) => blocks.map(({ _k, ...b }) => b);
 const goruntu = (f) => JSON.stringify({ category: f.category, title: f.title, blocks: sade(f.blocks) });
 
 /* Kaydedilmemiş düzenleme, başka sayfaya gidilirken ekran kapandığı için burada tutulur; "ayrılma" iptal edilirse geri yüklenir. */
@@ -30,7 +30,19 @@ let bekleyen = null;
 let sonYayin = { id: null, at: 0 };
 export const yeniYayinlandi = (id) => sonYayin.id === id && Date.now() - sonYayin.at < 15000;
 
-const dolu = (b) => (b.type === 'image' ? !!b.path : b.type === 'video' ? !!String(b.url || '').trim() : !!blockText(b).trim());
+export const dolu = (b) => (b.type === 'image' ? !!b.path : b.type === 'video' ? !!String(b.url || '').trim() : !!blockText(b).trim());
+
+/* Fotoğrafı küçültüp özel depoya yükler; yeni dosya yolunu döner (hata fırlatır). Bilgi Merkezi ve Eğitim ortak kullanır. */
+export async function fotoYukle(file, bucket = 'wiki-foto') {
+  let blob;
+  try { blob = await compressJpeg(file, 1600); } catch (e) {
+    throw new Error(e && e.message === 'Fotoğraf çok büyük.' ? e.message : 'Fotoğraf okunamadı. JPEG veya PNG biçiminde bir fotoğraf seçin.');
+  }
+  const yol = `${crypto.randomUUID()}.jpg`;
+  const { error } = await supabase.storage.from(bucket).upload(yol, blob, { contentType: 'image/jpeg' });
+  if (error) throw error;
+  return yol;
+}
 
 async function yukle(id) {
   const { data: taslak, error } = await supabase.from('wiki_drafts').select('id, page_id, category, title, blocks, updated_at').eq('id', id).maybeSingle();
@@ -45,14 +57,14 @@ async function yukle(id) {
   return { taslak, yayin };
 }
 
-function Onizleme({ url }) {
+export function Onizleme({ url }) {
   const [bozuk, setBozuk] = useState(false);
   if (url === null || bozuk) return <p className="wk-yok" role="status">Önizleme yüklenemedi</p>;
   if (!url) return <div className="skeleton wk-foto-bekle" role="status"><span className="sr">Fotoğraf yükleniyor…</span></div>;
   return <img className="wk-ed-foto" src={url} alt="" onError={() => setBozuk(true)} />;
 }
 
-function BlokKarti({ blok, i, son, urls, degistir, tasi, sil }) {
+export function BlokKarti({ blok, i, son, urls, degistir, tasi, sil }) {
   const ad = BLOK_ADI[blok.type];
   const etiket = `${i + 1}. blok, ${ad}`;
   const videoHata = blok.type === 'video' && blok.url.trim() && !safeVideoUrl(blok.url.trim());
@@ -158,14 +170,7 @@ function Duzenleyici({ c, taslak, yayin }) {
     setHata('');
     setFoto(true);
     try {
-      let blob;
-      try { blob = await compressJpeg(file, 1600); } catch (e) {
-        throw new Error(e && e.message === 'Fotoğraf çok büyük.' ? e.message : 'Fotoğraf okunamadı. JPEG veya PNG biçiminde bir fotoğraf seçin.');
-      }
-      const yol = `${crypto.randomUUID()}.jpg`;
-      const { error } = await supabase.storage.from('wiki-foto').upload(yol, blob, { contentType: 'image/jpeg' });
-      if (error) throw error;
-      ekle({ type: 'image', path: yol, caption: '' });
+      ekle({ type: 'image', path: await fotoYukle(file), caption: '' });
     } catch (e) { setHata(errText(e)); } finally { setFoto(false); }
   }
 

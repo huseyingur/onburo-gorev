@@ -1,4 +1,4 @@
-/* Kanal sorumluluğunun veri erişimi. Dağıtımı asıl veritabanı tazeler (v71); ekran açılışı en çok 10 dakikada bir yedekler. */
+/* Kanal sorumluluğunun veri erişimi. Dağıtımı asıl veritabanı tazeler (v72); ekran açılışı en çok 10 dakikada bir yedekler. */
 import { supabase } from '../supabase';
 import { opDayStr, addDays } from '../util';
 import { createThrottle } from './throttle.js';

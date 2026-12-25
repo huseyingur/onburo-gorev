@@ -6,7 +6,7 @@ Kaynak: arayüz analizi ve denetim raporu (taban `65861af`). Dal: `feature/duzel
 
 ## Kurallar
 - Kod ve SQL bu dalda; canlı veritabanında hiçbir şey çalıştırılmaz. SQL'i Supabase SQL Editor'de siz çalıştırırsınız.
-- Migration'lar `onburo/supabase/migration_v70.sql`'den başlar, aynısı `schema.sql`'e eklenir.
+- Migration'lar `onburo/supabase/migration_v71.sql`'den başlar (v70 main'de Eğitim'e ait), aynısı `schema.sql`'e eklenir.
 - Yeni bağımlılık yok. UI metni Türkçe. Doğrulama: `node --test`, `bash test/sql/run.sh`, derleme.
 
 ## Aşama 1: Güvenlik

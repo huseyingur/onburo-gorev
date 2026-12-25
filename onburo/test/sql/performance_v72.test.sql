@@ -1,4 +1,4 @@
--- v71: RLS sarmalama davranışı değiştirmez, tekrar çalıştırılabilir; kanal ataması tetikleyicisi planı bozmaz
+-- v72: RLS sarmalama davranışı değiştirmez, tekrar çalıştırılabilir; kanal ataması tetikleyicisi planı bozmaz
 select tests.reset();
 create table task_notes (id serial, task_id uuid, created_at timestamptz default now());
 create table tasks (id serial, due_date date, shift text, status text, completed_at timestamptz);
@@ -13,8 +13,8 @@ grant select, insert on notes to authenticated;
 create table duty_calls (d1 date, d2 date);
 create function apply_channel_assignments(p_from date, p_to date) returns jsonb language sql as
   $$ insert into duty_calls values (p_from, p_to); select '{}'::jsonb $$;
-\i supabase/migration_v71.sql
-\i supabase/migration_v71.sql
+\i supabase/migration_v72.sql
+\i supabase/migration_v72.sql
 
 select tests.check('çağrılar (select …) içine alındı', (select count(*) from pg_policies where tablename = 'notes' and coalesce(qual, with_check) like '%( SELECT auth.uid() AS uid)%'), 2);
 select tests.check('iç içe sarma oluşmaz', (select count(*) from pg_policies where coalesce(qual, '') || coalesce(with_check, '') like '%SELECT ( SELECT%'), 0);

@@ -19,9 +19,9 @@ const CSS = 'body{font:16px/1.5 system-ui,sans-serif;max-width:46rem;margin:0 au
   + '.uyari{border:1px solid #f7c99b;border-left:6px solid #9a4207;background:#fff6ed;padding:.5rem 1rem;margin:1rem 0}'
   + 'a{color:#17408b}li{margin-bottom:.4rem}';
 
-const belge = (baslik, icerik) => `<!doctype html>\n<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(baslik)}</title><style>${CSS}</style></head><body>\n${icerik}\n</body></html>\n`;
+export const belge = (baslik, icerik) => `<!doctype html>\n<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(baslik)}</title><style>${CSS}</style></head><body>\n${icerik}\n</body></html>\n`;
 
-function blokHtml(b, photoHref) {
+export function blokHtml(b, photoHref) {
   if (!b || typeof b !== 'object') return '';
   switch (b.type) {
     case 'heading': return `<h2>${escapeHtml(b.text)}</h2>`;
