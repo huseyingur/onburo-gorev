@@ -213,8 +213,8 @@ function Results({ c, res, setRes }) {
     <h2>Eşleşmeyenler</h2>
     <p className="meta">PMS'te bulunamayan voucherlar ve voucher'ı yüklenmeyen PMS satırları.</p>
     {!unm.length ? <p className="meta">Eşleşmeyen kayıt yok.</p> : (
-      <table className="rtable"><thead><tr><th>Durum</th><th>Oda No</th><th>Voucher No / Dosya</th><th>Misafirler</th><th>Açıklama</th><th>Takip</th></tr></thead><tbody>
-        {unm.map(r => (<tr key={r.id}><td data-label="Durum">{ICON[r.status]} {STATUS[r.status]}</td><td data-label="Oda No">{r.room_no}</td><td data-label="Voucher">{r.voucher_no}</td><td data-label="Misafirler">{r.guests}</td><td data-label="Açıklama">{r.diffs.map(d => d.text).join(' | ')}{r.text && <details><summary>Voucher metni (sorun giderme)</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: '.85em' }}>{r.text}</pre></details>}</td><td className="act"><Track t={tr(r)} locked={locked} onTrack={p => setTrack(r, p)} persist={n => persist(r, n)} /></td></tr>))}
+      <table className="rtable"><thead><tr><th>Durum</th><th>Oda No</th><th>Acenta</th><th>Voucher No / Dosya</th><th>Misafirler</th><th>Açıklama</th><th>Takip</th></tr></thead><tbody>
+        {unm.map(r => (<tr key={r.id}><td data-label="Durum">{ICON[r.status]} {STATUS[r.status]}</td><td data-label="Oda No">{r.room_no}</td><td data-label="Acenta">{r.agency || r.template || '—'}</td><td data-label="Voucher">{r.voucher_no}</td><td data-label="Misafirler">{r.guests}</td><td data-label="Açıklama">{r.diffs.map(d => d.text).join(' | ')}{r.text && <details><summary>Voucher metni (sorun giderme)</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: '.85em' }}>{r.text}</pre></details>}</td><td className="act"><Track t={tr(r)} locked={locked} onTrack={p => setTrack(r, p)} persist={n => persist(r, n)} /></td></tr>))}
       </tbody></table>)}
   </>);
 }
