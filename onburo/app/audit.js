@@ -110,7 +110,7 @@ function ChangeLog({ c }) {
     if (error) { setErr(error); return; }
     setRows(r => (before ? [...(r || []), ...data] : data)); setMore(data.length === PAGE);
   };
-  useEffect(() => { load(); }, [table, c.ver]); // filtre değişince baştan yükle
+  useEffect(() => { load(); }, [table, c.ver]); // eslint-disable-line react-hooks/exhaustive-deps -- load her çizimde yeniden oluşur; filtre değişince baştan yükle
   const pick = v => { setRows(null); setTable(v); };
 
   const val = v => {
