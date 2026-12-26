@@ -1,7 +1,7 @@
 'use client';
 /* Kayıt Belgesi Kontrol: resepsiyonistin kayıt belgesindeki oda no + isim, PMS giriş listesiyle doğrulanır.
    Yeşil: onaylanır. Sarı: bilinçli onay. Kırmızı: onaylanamaz. Listede yok: istisna kaydı (açık kalır, ikinci kişi kapatır). */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { readWorkbook } from '../lib/shiftplan';
 import { fmtDT } from '../lib/util';
@@ -207,7 +207,7 @@ function Check({ c, sess, onSaved }) {
   </>);
 }
 
-function Reconcile({ c, sess, rec, closed, twoPerson, onChanged }) {
+function Reconcile({ c, rec, closed, twoPerson, onChanged }) {
   const [how, setHow] = useState({}); const [notes, setNotes] = useState({});
   const resolve = async e => {
     const { data, error } = await supabase.from('kb_entries').update({ durum: 'kapandi', closed_by: c.me.id, closed_at: new Date().toISOString(), kapatma_notu: `${how[e.id]}${notes[e.id] ? ': ' + notes[e.id] : ''}` }).eq('id', e.id).select('id');

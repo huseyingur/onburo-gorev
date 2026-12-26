@@ -111,7 +111,7 @@ function ChangeLog({ c }) {
     setRows(r => (before ? [...(r || []), ...data] : data)); setMore(data.length === PAGE);
   };
   useEffect(() => { load(); }, [table, c.ver]); // filtre değişince baştan yükle
-  const pick = v => { setRows(null); setTable(v); }; // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = v => { setRows(null); setTable(v); };
 
   const val = v => {
     if (v === null || v === undefined || v === '') return '—';

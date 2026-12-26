@@ -6,7 +6,6 @@ import { supabase } from '../lib/supabase';
 import { todayStr, opDayStr, addDays, monday, fmtD, zonedIso } from '../lib/util';
 import { readWorkbook, parseWorkbook, rangeText, fmtClock, slotOf } from '../lib/shiftplan';
 import { useLeaves, LeaveTab, covers } from './leave';
-import { ShiftGen } from './shiftgen';
 import { autoText, reassign } from './assign';
 import { dayStats } from '../lib/hotelstats';
 import { fetchAll } from './data';
@@ -421,6 +420,8 @@ function StaffCard({ s, c, onClose, onSaved }) {
     </Modal>
   );
 }
+const Row = ({ l, children }) => <div className="sc-row"><span className="hint">{l}</span><span>{children || '—'}</span></div>;
+
 function CardBody({ s, c, onSaved }) {
   const clean = useModalClean();
   const today = todayStr();
@@ -449,7 +450,6 @@ function CardBody({ s, c, onSaved }) {
   const left = daysToBirthday(row.birth_date, today), sen = seniority(hired, today), yrs = age(row.birth_date, today);
   const by = c.people.find(p => p.id === row.updated_by);
   const initials = (s.full_name || '').split(' ').slice(0, 2).map(w => w[0]).join('');
-  const Row = ({ l, children }) => <div className="sc-row"><span className="hint">{l}</span><span>{children || '—'}</span></div>;
   const fld = (l, k, p) => <label className="sc-fld">{l}<input value={f[k]} onChange={set(k)} {...p} /></label>;
   return (<>
     <div className="sc-top"><div className="sc-av">{initials}</div><div><b>{s.full_name}</b><div className="hint">{s.title}{s.department ? ` · ${s.department}` : ''}</div></div></div>

@@ -1,7 +1,7 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { todayStr, opDayStr, addDays, dateOf, fmtD } from '../lib/util';
+import { todayStr, opDayStr, addDays, fmtD } from '../lib/util';
 import { HandoverBanner, HomeNotes, nowShift } from './handover';
 import { TraceSection } from './trace';
 import { TASK_SELECT, itemsOf } from './checklist';

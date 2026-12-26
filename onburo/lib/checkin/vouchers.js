@@ -7,7 +7,7 @@ const OCC = new Set(['SINGLE', 'DOUBLE', 'TWIN', 'TRIPLE', 'QUAD', 'QUADRUPLE'])
 const TITLE = /^(Mrs|Mr|Ms|Miss|Chd|Child|Mstr|Inf|Infant)\.?\s+(.+)$/i;
 
 function find(re, text) { const m = re.exec(text); return m ? m[1].trim() : null; }
-function isoDate(s, order) { // order: 'dmy'; ayraç herhangi biri
+function isoDate(s) { // gün-ay-yıl; ayraç herhangi biri
   const m = s && /^(\d{2})\D(\d{2})\D(\d{4})$/.exec(s);
   if (!m) return null;
   const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];

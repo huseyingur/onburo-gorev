@@ -1,6 +1,6 @@
 /* Voucher odası ile PMS satırını karşılaştırır ve tüm voucher setini PMS ile eşler. Python referansıyla aynı kurallar.
    Durumlar: 'err' (❌ hata), 'warn' (⚠️ kontrol et), 'ok' (✅). Son karar insandadır. */
-import { key, norm, nameKey, nameTokens, ratio } from './text.js';
+import { key, nameKey, nameTokens, ratio } from './text.js';
 import { codeKey, roomCode, boardKey, findRoomMap } from './rooms.js';
 
 const PLACEHOLDER = new Set(['NONAME', 'NN', 'TBA', 'TBC', 'UNKNOWN', 'NAMELIST', 'GUEST', 'ISIMYOK']);

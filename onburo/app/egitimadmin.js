@@ -68,7 +68,7 @@ function KopyaForm({ kaynak, hedefler, onKopyala, onClose, busy }) {
   );
 }
 
-export function EgitimAdmin({ c, programId }) {
+export function EgitimAdmin({ programId }) {
   const [sayac, setSayac] = useState(0);
   const s = useLoad(yukle, sayac, [], BOS); // sürüm yerel: başka ekranların canlı güncellemeleri listeyi gereksiz yenilemesin
   const [busy, setBusy] = useState(false);

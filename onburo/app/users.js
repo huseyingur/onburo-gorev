@@ -76,7 +76,7 @@ export function Users({ c }) {
     )}
   </>);
 }
-const GroupFields = ({ v, set, self }) => {
+const GroupFields = ({ v, set }) => {
   return (<>
     <Field label="Kullanıcı grubu"><select value={v.user_group} onChange={e => set({ ...v, user_group: e.target.value })}>{Object.entries(GROUPS).map(([k, g]) => <option key={k} value={k}>{g.label}</option>)}</select></Field>
   </>);
