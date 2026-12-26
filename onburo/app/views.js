@@ -36,13 +36,19 @@ export function Mine({ c: base }) {
       const ids = extra.slice(i, i + 100);
       more = more.concat(await fetchAll(() => win(supabase.from('tasks').select(TASK_SELECT).in('id', ids))));
     }
-    return [...own, ...more];
+    // Geciken görevler herkesin ekranına düşer (görünürlük kuralları Vardiya Görevleri ile aynı);
+    // başkasının geciken görevini tamamlayan geri alabilsin diye bugün benim tamamladıklarım da gelir
+    const late = await fetchAll(() => supabase.from('tasks').select(TASK_SELECT).eq('status', 'open').lt('due_at', new Date().toISOString()));
+    const byMe = await fetchAll(() => supabase.from('tasks').select(TASK_SELECT).eq('status', 'done').eq('completed_by', me.id).gte('completed_at', since));
+    return [...new Map([...own, ...more, ...late, ...byMe].map(t => [t.id, t])).values()];
   }, [me.id, today]);
+  const mine = t => t.assignee === me.id || itemsOf(t).some(i => i.assignee === me.id);
   const now = new Date(); const open = tasks.filter(t => t.status === 'open' && t.due_at);
   const late = open.filter(t => new Date(t.due_at) < now).length;
   const soon = open.filter(t => new Date(t.due_at) >= now && new Date(t.due_at) < new Date(now.getTime() + 2 * 3600e3)).length;
-  const groups = splitToday(tasks, now);
-  const openCount = groups.late.length + groups.open.length;
+  // başkasının görevi yalnızca geciktiyse ya da ben tamamladıysam listede kalır (geri alınınca süresi geçmemişse düşer)
+  const groups = splitToday(tasks.filter(t => mine(t) || isLate(t, now) || t.status === 'done'), now);
+  const openCount = groups.open.length + groups.late.filter(mine).length;
   const [adding, setAdding] = useState(false);
   const duty = DUTY_GROUPS.includes(me.user_group) || base.isMgr;
   return (<>
@@ -61,11 +67,11 @@ export function Mine({ c: base }) {
       <div className="home-tasks">
         <CarriedBanner c={base} />
         <Loaded s={s}>
-          {!openCount && <Empty title="Size atanmış açık görev yok" action={base.can('vardiya', 'view') && <a className="btn ghost" href="#shift">Vardiyanın tüm görevlerine bak</a>} />}
+          {!openCount && !groups.late.length && <Empty title="Size atanmış açık görev yok" action={base.can('vardiya', 'view') && <a className="btn ghost" href="#shift">Vardiyanın tüm görevlerine bak</a>} />}
           {groups.late.length > 0 && (
             <div className="grp">
               <h3 className="grph">Geciken <span className="count-quiet">{groups.late.length}</span></h3>
-              {groups.late.map(t => <Task key={t.id} t={t} c={c} showCat />)}
+              {groups.late.map(t => <Task key={t.id} t={t} c={c} showCat who={!mine(t)} />)}
             </div>
           )}
           <Sections list={groups.open} c={c} />
