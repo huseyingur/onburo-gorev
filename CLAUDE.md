@@ -85,7 +85,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v75**. `schema.sql` holds everything through v74 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v76**. `schema.sql` holds everything through v75 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
 
 ## Domain gotchas
 
@@ -96,7 +96,7 @@ Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migratio
 - `tasks.audience` / `templates.audience` (v43) limit visibility to teams via `seesTask` in `lib/util.js`; UI filter only, not RLS.
 - `templates.due_after_min` (v44) = deadline N minutes after shift start.
 - `handover_notes.department` (v45) is enforced by RLS via `my_team()`; keep it in step with `TEAMS` in `lib/util.js`.
-- Court page access is `KORT_GROUPS` in `shell.js`. Its `court_*` tables, `court_can()` and `court_admin()` have **no SQL in the repo** except `migration_v54.sql` (`court_can()` only; not in `schema.sql`).
+- Court page access is `KORT_GROUPS` in `shell.js`. Its `court_*` tables and functions are in `migration_v75.sql` / `schema.sql`; the apartment list (data) is not in the repo.
 - `auto_assigned` is written only by `apply_plan_assignments()`; a manual assignment clears it. Do not set it from the client.
 - Assignment rules (v67): `apply_plan_assignments` gives a task only to someone whose real plan start is before the task's `due_at` (a D person starting 12:00 never gets a task due 09:00; nobody eligible = stays unassigned, shown in Atanmamış) and skips people with approved `leave_requests` for that day (matched like leave above; no `staff_plan` row is written). Tasks without `due_at` have no start rule. Since v68, İletişim-category tasks and items (matched by name, as in v56) are never auto-assigned to `user_group` supervisor / manager / admin (shift_leader is allowed); manual assignment is not blocked.
 - Contact tasks (v67): `close_contact_tasks()` sets open `normal` tasks of the İletişim category (matched by name, as in v56) to `done` once their shift has ended (A 16:00, B 24:00, C 08:00 next day, Europe/Nicosia); `completed_by` stays empty. Run hourly by pg_cron (`iletisim-kapat`), with `/api/cron` as backup.
