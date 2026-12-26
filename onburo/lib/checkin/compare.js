@@ -1,11 +1,14 @@
 /* Voucher odası ile PMS satırını karşılaştırır ve tüm voucher setini PMS ile eşler. Python referansıyla aynı kurallar.
    Durumlar: 'err' (❌ hata), 'warn' (⚠️ kontrol et), 'ok' (✅). Son karar insandadır. */
-import { key, norm, nameKey, ratio } from './text.js';
+import { key, norm, nameKey, nameTokens, ratio } from './text.js';
 import { codeKey, roomCode, boardKey, findRoomMap } from './rooms.js';
 
 const PLACEHOLDER = new Set(['NONAME', 'NN', 'TBA', 'TBC', 'UNKNOWN', 'NAMELIST', 'GUEST', 'ISIMYOK']);
 const isPlaceholder = n => PLACEHOLDER.has(key(n));
 const guestsOf = rm => [...rm.guests.ADT, ...rm.guests.CHD, ...rm.guests.INF];
+// Kısa isim, uzun ismin tam kelimelerinin alt kümesi mi? (yalnız eksik orta ad: "GULEL"~"GULELEL" gibi
+// gerçek yazım farklarını "benzer" uyarısından kaçırmamak için önek/kısmi eşleşme KABUL EDİLMEZ, kelime tam aynı olmalı)
+const isSubset = (small, big) => small.length > 0 && small.every(t => big.includes(t));
 
 /* Dönen: { errs: [{field, voucher, pms, text}], warns: [...], fields: [{label, voucher, pms, level}] }
    fields, ayrıntı panelinde Voucher | PMS yan yana gösterilir. */
@@ -60,6 +63,16 @@ export function compare(v, r, maps = [], agency = '') {
   for (const n of real) {
     const k = nameKey(n);
     if (pmsNames.has(k)) { nameRows.push({ voucher: n, pms: pmsNames.get(k), level: null }); pmsNames.delete(k); continue; }
+
+    // Eksik orta ad / kesik soyad: bir taraf diğerinin alt kümesiyse tam eşleşme say (uyarı üretme)
+    const vt = nameTokens(n);
+    let subset = null;
+    for (const [pk, pn] of pmsNames) {
+      const pt = pk.split(' ');
+      if (isSubset(vt, pt) || isSubset(pt, vt)) { subset = [pk, pn]; break; }
+    }
+    if (subset) { pmsNames.delete(subset[0]); nameRows.push({ voucher: n, pms: subset[1], level: null }); continue; }
+
     let best = null, bestR = -1;
     for (const p of pmsNames.keys()) { const q = ratio(k, p); if (q > bestR) { best = p; bestR = q; } }
     if (best !== null && bestR >= 0.8) {
