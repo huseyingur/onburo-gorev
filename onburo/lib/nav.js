@@ -14,7 +14,7 @@ export function navBlocks(keys, pages, group) {
 // Birbirine yakın sayfalar menüde tek öğedir; sayfanın üstünde sekmeyle geçilir (adresler ve yetkiler değişmez)
 export const FAMILIES = [
   { label: 'Bugün', short: 'Bugün', tabs: { mine: 'Benim', shift: 'Tüm ekip' } },
-  { label: 'Devir', short: 'Devir', tabs: { handover: 'Notlar', kapat: 'Vardiyayı kapat' } },
+  { label: 'Devir', short: 'Devir', tabs: { handover: 'Notlar', kapat: 'Vardiyayı kapat', ozet: 'Özet' } },
   { label: 'Operasyon', short: 'Operasyon', tabs: { ops: 'Haftalık', groups: 'Gruplar' } },
   { label: 'Bilgi', short: 'Bilgi', tabs: { bilgi: 'Duyurular', wiki: 'Bilgi Merkezi' } },
 ];

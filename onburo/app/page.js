@@ -10,6 +10,7 @@ import { usePermissions, canFor } from './perms';
 import { GroupsScreen } from './groups';
 import { HandoverScreen } from './handover';
 import { CloseScreen, DevirlerScreen } from './devir';
+import { OzetScreen } from './ozet';
 import { UsageScreen, usePresence } from './usage';
 import { sira } from '../lib/onay';
 import { OpsScreen } from './ops';
@@ -157,8 +158,9 @@ function Main() {
         {page === 'egitim' && <EgitimScreen c={c} />}
         {page === 'shift' && <ShiftView c={c} />}
         {page === 'plan' && <PlanScreen c={c} Head={PageHead} />}
-        {page === 'handover' && <><PageHead page="handover" sub="Bir sonraki vardiyaya bırakılan notlar" /><HandoverScreen c={c} /></>}
+        {page === 'handover' && <><PageHead page="handover" sub="Vardiya boyunca yazılan notlar" /><HandoverScreen c={c} /></>}
         {page === 'kapat' && <><PageHead page="kapat" sub="Checklist, kasa devri, devredilen işler ve notlar" /><CloseScreen c={c} /></>}
+        {page === 'ozet' && <><PageHead page="ozet" sub="Kapatılan vardiyada kim ne yaptı" /><OzetScreen c={c} /></>}
         {page === 'devirler' && <><PageHead page="devirler" sub="Kim, kime, neyi devretti" /><DevirlerScreen c={c} /></>}
         {page === 'groups' && <GroupsScreen c={c} Tasks={GroupTasks} Head={PageHead} />}
         {page === 'kort' && <Court readOnly={!!pv} />}

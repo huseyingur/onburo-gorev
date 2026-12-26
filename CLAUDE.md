@@ -66,7 +66,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `TASK_GROUPS`, `canTake` |
 | `lib/presence.js`, `shiftplan.js`, `hotelimport.js`, `hotelstats.js`, `beo.js` | pure parsers / calculators (testable in Node) |
 | `lib/prefs.js`, `supabase.js`, `nostore.js`, `image.js` | prefs, client, server fetch, JPEG compression |
-| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v73; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
+| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v74; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
 
 ## Code conventions
 
@@ -85,7 +85,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v74**. `schema.sql` holds everything through v73 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v75**. `schema.sql` holds everything through v74 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
 
 ## Domain gotchas
 
@@ -116,7 +116,8 @@ Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migratio
 - Eğitim (v70, stage 1 of onboarding: content writing only; Yönetici and Manager, page `#egitim`): `egitim_programs/sections/subsections/questions` are read-only for the browser (select + `update(body)` on `egitim_drafts` only). Programs, sections, order, archive, publish and copy go through `egitim_*` functions that check `wiki_is_editor()`. Lessons and questions are written in a draft body (`egitim_drafts.body`, same optimistic `updated_at` lock as Bilgi Merkezi); `egitim_yayinla()` validates it and writes the live rows. Draft rules exist twice, in `egitim_valid_taslak()` (SQL) and `lib/egitim/taslak.js`, and are tested against `test/fixtures/egitim-taslak.json`; the position list exists three times in `migration_v70.sql` plus `EGITIM_GRUPLARI` (keep in step with `GROUPS` in `lib/util.js`). Correct answers are never sent to staff screens (there are none yet; stage 2 must keep it that way). Sample content `supabase/ornek/` is **not** a migration and must never run on the live database. Stages 2 and 3 are planned as v71 and v72.
 
 - Trace / Takip (v73, `app/trace.js`, category looked up by name `Trace`): tasks with no assignee and no `due_at`, optional `start_at`, exactly one team in `audience`; receptionist-role users see and write only their own team (RLS `trace_read`, trigger `guard_trace`), admin / supervisor roles see all. Excluded from Vardiya Görevleri, Atanmamış, task-form category lists and `devir_durum`.
-- Handover notes are written only on Vardiyayı Kapat (Resepsiyon); Rezidans and Bell & Buggy use Trace.
+- "Vardiya notu" (`handover_notes`): every department writes its own at any time (bottom of Bugün, Vardiya Notları page, Vardiyayı Kapat).
+- Vardiya Özeti (v74, `#ozet`, `app/ozet.js` + `lib/ozet/report.js`): read-only RPCs `vardiya_ozetleri` / `vardiya_ozeti` for the Resepsiyon team and supervisor+; window = shift start to giver signature; approval status is live, `snapshot` is frozen.
 - `apply_plan_assignments` never assigns to `user_group = 'admin'` (v73).
 
 ## Open items and upcoming features

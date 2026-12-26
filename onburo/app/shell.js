@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Icon, Modal } from './ui';
 import { pageVisible } from './perms';
 import { nowShift } from './handover';
+import { teamOf } from '../lib/util';
 import { SHIFT_NAME } from './common';
 import { splitHash } from '../lib/hash';
 import { navBlocks, familyOf, membersOf, menuKeys } from '../lib/nav';
@@ -13,8 +14,9 @@ export const PAGES = {
   // Sıra menü sırasıdır; yakın sayfalar menüde tek öğe olur (lib/nav.js FAMILIES)
   mine: { label: 'Bugün', short: 'Bugün', group: 'Günlük' },
   shift: { label: 'Vardiya Görevleri', short: 'Vardiya', group: 'Günlük' },
-  handover: { label: 'Vardiya Devir Notları', short: 'Devir', group: 'Günlük' },
+  handover: { label: 'Vardiya Notları', short: 'Notlar', group: 'Günlük' },
   kapat: { label: 'Vardiyayı Kapat', short: 'Devir', group: 'Günlük' },
+  ozet: { label: 'Vardiya Özeti', short: 'Özet', group: 'Günlük', need: 'resepsiyon' },
   checkin: { label: 'Vardiya Kontrolleri', short: 'Kontroller', group: 'Günlük' },
   plan: { label: 'Çalışma Planım', short: 'Planım', group: 'Günlük' },
   ops: { label: 'Haftalık Operasyon', short: 'Operasyon', group: 'Günlük' },
@@ -41,7 +43,7 @@ export const PAGES = {
   roles: { label: 'Rol yetkileri', group: 'Sistem', need: 'admin' },
   settings: { label: 'Ayarlarım', group: 'Sistem' },
 };
-const ICONS = { kapat: 'handover', devirler: 'audit', kort: 'plan', presets: 'manage', rec: 'manage', duty: 'users', auto: 'settings', leave: 'plan', gen: 'plan' };
+const ICONS = { kapat: 'handover', ozet: 'audit', devirler: 'audit', kort: 'plan', presets: 'manage', rec: 'manage', duty: 'users', auto: 'settings', leave: 'plan', gen: 'plan' };
 const BOTTOM = ['mine', 'handover', 'plan', 'bilgi'];
 // Kort Rezervasyon yalnızca bu gruplara açıktır (asıl güvenlik veritabanındaki court_can() / court_admin() fonksiyonlarındadır)
 export const KORT_GROUPS = ['rezidans', 'santralist', 'supervisor', 'shift_leader', 'manager', 'admin', 'kort'];
@@ -52,6 +54,7 @@ export const allowed = (key, isMgr, isAdmin, can, group) => {
   if (!p) return false;
   if (kortOnly(group)) return key === 'kort' || key === 'settings';
   if (p.need === 'kort') { if (!KORT_GROUPS.includes(group)) return false; }
+  else if (p.need === 'resepsiyon') { if (!isMgr && ['rezidans', 'bellboy_buggy'].includes(teamOf(group))) return false; }
   else if (p.need && !(p.need === 'mgr' ? isMgr : isAdmin)) return false;
   return pageVisible(key, can);
 };
