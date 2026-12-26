@@ -38,7 +38,7 @@ Core areas:
 | Hosting | Vercel; daily job in `vercel.json` |
 | Email | Resend (optional morning reminder) |
 | External data | Open-Meteo (weather, called from the browser), TCMB `today.xml` (via `/api/kur`) |
-| Tooling | Six Node test files, 49 tests (`node --test test/*.test.mjs`, needs `npm install` first; all passed on 2026-12-18); no linter, TypeScript config or CI. 7 runtime dependencies |
+| Tooling | Six Node test files, 49 tests (`node --test test/*.test.mjs`, needs `npm install` first; all passed on 2026-12-18); ESLint (`npm run lint`), GitHub Actions CI; no TypeScript. 7 runtime dependencies |
 
 ## 3. Repository layout
 
@@ -418,7 +418,7 @@ Deleted as unused: applied patch files (`page.js.diff`, `shell.js.diff`), the st
 
 **Reliability:** tests for `lib/util.js`, `lib/shiftplan.js`, `lib/hotelstats.js`; consolidate migrations into ordered, idempotent files (`schema.sql` is at v57 as of 2026-12-18 and must stay in step with every new migration); verify the cron schedule.
 
-**Maintainability:** move shared task-generation logic to one place, ESLint and CI, a few end-to-end tests.
+**Maintainability:** move shared task-generation logic to one place, clear the ESLint warnings, a few end-to-end tests.
 
 ## 15. Questions to settle
 
