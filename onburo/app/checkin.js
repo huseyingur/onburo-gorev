@@ -259,7 +259,7 @@ function ReportsTab({ c, onOpen, openId }) {
   const [list, setList] = useState(null); const [err, setErr] = useState('');
   const load = () => supabase.from('checkin_reports').select('*').order('created_at', { ascending: false }).limit(100)
     .then(({ data, error }) => { if (error) setErr(errText(error)); else setList(data); });
-  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, []);
   const open = async rep => {
     const { data, error } = await supabase.from('checkin_report_rows').select('*').eq('report_id', rep.id).order('sira');
     if (error) { toast(errText(error), { error: true }); return; }

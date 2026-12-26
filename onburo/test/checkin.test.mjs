@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { norm, key, nameKey, num, ratio } from '../lib/checkin/text.js';
 import { parseVoucher } from '../lib/checkin/vouchers.js';
 import { compare, runCheck } from '../lib/checkin/compare.js';
-import { defaultSettings, DEFAULT_CONCEPTS, DEFAULT_ALIASES } from '../lib/checkin/defaults.js';
+import { defaultSettings, DEFAULT_CONCEPTS } from '../lib/checkin/defaults.js';
 
 const S = defaultSettings();
 const parse = text => parseVoucher(text, S.concepts);

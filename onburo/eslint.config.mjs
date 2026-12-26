@@ -20,7 +20,8 @@ const config = [
       'no-control-regex': 'off',
       'no-empty': ['error', { allowEmptyCatch: true }],
       // Mevcut kodda bulunanlar: temizlendikçe 'error' yapılabilir
-      'no-unused-vars': 'warn',
+      // { a, ...geri } ile alan ayıklamak bilinçli kullanım
+      'no-unused-vars': ['warn', { ignoreRestSiblings: true }],
       'react/jsx-key': 'warn',
       'react-hooks/set-state-in-effect': 'warn',
       'react-hooks/refs': 'warn',
