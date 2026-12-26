@@ -1,7 +1,7 @@
 /* Voucher odası ile PMS satırını karşılaştırır ve tüm voucher setini PMS ile eşler. Python referansıyla aynı kurallar.
    Durumlar: 'err' (❌ hata), 'warn' (⚠️ kontrol et), 'ok' (✅). Son karar insandadır. */
 import { key, norm, nameKey, ratio } from './text.js';
-import { codeKey, boardKey, findRoomMap } from './rooms.js';
+import { codeKey, roomCode, boardKey, findRoomMap } from './rooms.js';
 
 const PLACEHOLDER = new Set(['NONAME', 'NN', 'TBA', 'TBC', 'UNKNOWN', 'NAMELIST', 'GUEST', 'ISIMYOK']);
 const isPlaceholder = n => PLACEHOLDER.has(key(n));
@@ -24,10 +24,10 @@ export function compare(v, r, maps = [], agency = '') {
   chk('Çıkış', v.cikis, r.departure);
   chk('Gece', v.gece, r.nights);
   let unknownRoom = null;
-  const pmsRoom = codeKey(r.room_type);
+  const pmsRoom = codeKey(r.room_type), pmsKeys = [pmsRoom, roomCode(r.room_type)]; // ad veya kod
   const m = v.oda ? findRoomMap(maps, agency, v.oda) : null;
-  if (m && pmsRoom) add('Oda tipi', v.oda, r.room_type, !m.pms_codes.some(x => codeKey(x) === pmsRoom));
-  else if (v.oda && pmsRoom && codeKey(v.oda) === pmsRoom) add('Oda tipi', v.oda, r.room_type, false);
+  if (m && pmsRoom) add('Oda tipi', v.oda, r.room_type, !m.pms_codes.some(x => pmsKeys.includes(codeKey(x))));
+  else if (v.oda && pmsRoom && pmsKeys.includes(codeKey(v.oda))) add('Oda tipi', v.oda, r.room_type, false);
   else {
     if (v.oda && !m) unknownRoom = v.oda;
     fields.push({ label: 'Oda tipi', voucher: v.oda ?? '—', pms: r.room_type || '—', level: 'warn' });

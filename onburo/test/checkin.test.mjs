@@ -264,3 +264,14 @@ test('oda tipi eşleştirme: bir ifade birden fazla PMS kodu', () => {
   v.konsept = 'HB';
   assert.equal(run('SFR', 'HB+').errs.filter(e => e.field === 'Konsept').length, 1);
 });
+
+test('PMS oda tipi tam ad olarak gelirse koda çevrilip eşleştirilir', () => {
+  const map = [{ acente: 'MTS Tur', voucher_key: 'SUPERIORROOM', pms_codes: ['SFR', 'SFRS', 'STW', 'STRP'] }];
+  const v = { oda: 'SUPERIOR ROOM', konsept: 'UHD', giris: null, cikis: null, gece: null, toplam: null, guests: { ADT: [], CHD: [], INF: [] } };
+  const run = room_type => compare(v, { room_type, board: 'UHD', guests: 'A B', adults: 0, chd1: 0, chd2: 0, infants: 0 }, map, 'MTS Tur');
+  const hata = c => c.errs.filter(e => e.field === 'Oda tipi').length;
+  assert.equal(hata(run('SUPERIOR TWIN ROOM')), 0);
+  assert.equal(hata(run('SUPERIOR FRENCH + SINGLE ROOM')), 0);
+  assert.equal(hata(run('CORNER DELUXE ROOM')), 1);
+  assert.equal(hata(run('JUNIOR SUITE')), 1);
+});
