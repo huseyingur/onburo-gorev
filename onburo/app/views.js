@@ -12,7 +12,7 @@ import { Task, Sections, ShiftGroups } from './task';
 import { DutyCard, DUTY_GROUPS } from './duty';
 import { CarriedBanner } from './devir';
 import { DaySummary, QuickTask } from './home';
-import { splitToday, opDayStartIso } from '../lib/today';
+import { splitToday, opDayStartIso, isLate } from '../lib/today';
 import { closingSoon } from '../lib/closing';
 
 /* ---------- Ekranlar ---------- */
