@@ -52,7 +52,7 @@ export function ShiftGen({ ws: shown, onClose, onPublished, onDirty }) {
   const [grid, setGrid] = useState(null);
   const [busy, setBusy] = useState(false);
   const days = [...Array(7)].map((_, i) => addDays(ws, i));
-  useEffect(() => { onDirty?.(dirty); }, [dirty]);
+  useEffect(() => { onDirty?.(dirty); }, [dirty]); // eslint-disable-line react-hooks/exhaustive-deps -- yalnızca dirty değişince bildirilir
 
   useEffect(() => {
     let live = true;
@@ -92,7 +92,7 @@ export function ShiftGen({ ws: shown, onClose, onPublished, onDirty }) {
       setD({ staff: st, history, leave, pending, stats, hasPlan: !!wk?.length });
     })();
     return () => { live = false; };
-  }, [ws]);
+  }, [ws]); // eslint-disable-line react-hooks/exhaustive-deps -- yalnızca hafta değişince yeniden yüklenir
 
   if (!d) return <Loading />;
   const person = (id, k, v) => setCfg(c => ({ ...c, people: { ...c.people, [id]: { ...c.people[id], [k]: v } } }));

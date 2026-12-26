@@ -356,7 +356,7 @@ function LogView({ onClose }) {
     const { data, error } = await qy;
     if (error) { setErr(errText(error)); setRows([]); } else setRows(data);
   }, [f]);
-  useEffect(() => { list(); }, []);
+  useEffect(() => { list(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- yalnızca açılışta; sonrası "Listele" düğmesiyle
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
     <div className="mask show" onClick={(e) => e.target === e.currentTarget && onClose()}>

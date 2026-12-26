@@ -5,7 +5,7 @@ import { todayStr, addDays, SHIFT_END, NIGHT_END, shiftDateOf, timeOf, fmtDT, to
 import { taskFromTemplate } from '../lib/recurrence';
 import { nowShift } from './handover';
 import { ItemsEditor } from './checklist';
-import { Field, Msg, toast, ask, errText, useModalClean, DateInput, TimeInput } from './ui';
+import { Field, Msg, toast, ask, errText, Loading, LoadError, useModalClean, DateInput, TimeInput } from './ui';
 import { SHIFTS, SHIFT_NAME, SHIFT_SHORT, NIGHT_HINT, autoDue, nameOf, DAYS, REPEATS, KINDS, taskCats } from './common';
 import { useLoad, Loaded } from './data';
 
@@ -51,6 +51,8 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false); const saving = useRef(false); // çift tıklamada iki görev oluşmasın
   const [items, setItems] = useState([]); // şablonun alt maddeleri: { label, by: { vardiya: kişiId } }
+  // Alt maddeler yüklenmeden kaydedilirse mevcut maddeler silinir; bu yüzden durum takip edilir
+  const [itemsLoad, setItemsLoad] = useState({ ok: !isTpl, error: null }); const [itemsTry, setItemsTry] = useState(0);
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   const recurring = isTpl || (isNew && f.repeat !== 'none');
   const multi = recurring; // birden çok vardiya seçilebilir; her vardiya için ayrı şablon saklanır, düzenleme hepsini birlikte günceller
@@ -61,15 +63,17 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
     if (!isTpl) return;
     const S = i.series?.length ? i.series : [i];
     supabase.from('template_items').select('template_id,label,assignee,sort').in('template_id', S.map(t => t.id)).order('sort')
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (error) { setItemsLoad({ ok: false, error }); return; }
         const shiftOf = Object.fromEntries(S.map(t => [t.id, t.shift])); const byLabel = new Map();
         for (const x of data || []) { // aynı maddeler vardiyalar arasında birleştirilir; her vardiyanın kişisi ayrı tutulur
           const it = byLabel.get(x.label) || { label: x.label, by: {} };
           it.by[shiftOf[x.template_id]] = x.assignee || ''; byLabel.set(x.label, it);
         }
         setItems([...byLabel.values()]);
+        setItemsLoad({ ok: true, error: null });
       });
-  }, [isTpl, i.id, i.series]);
+  }, [isTpl, i.id, i.series, itemsTry]); // eslint-disable-line react-hooks/exhaustive-deps -- i yalnızca id ve series için kullanılıyor
   const toggleShift = s => setF(x => {
     const on = x.shifts.includes(s);
     return { ...x, shifts: Object.keys(SHIFTS).filter(k => (k === s ? !on : x.shifts.includes(k))) };
@@ -84,6 +88,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
   const save = async e => {
     e.preventDefault(); setMsg('');
     if (saving.current) return;
+    if (f.kind === 'normal' && !itemsLoad.ok) { setMsg('Alt maddeler henüz yüklenmedi. Yüklendikten sonra tekrar kaydedin.'); return; }
     saving.current = true; setBusy(true);
     try { await persist(); } catch (x) { setMsg('Kaydedilemedi: ' + errText(x)); }
     saving.current = false; setBusy(false);
@@ -217,7 +222,9 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
             ? f.shifts.map(s => <Field key={s} label={f.shifts.length > 1 ? `Sorumlu (${SHIFT_NAME(s)})` : 'Sorumlu'}><select value={f.by[s] || ''} onChange={e => set('by', { ...f.by, [s]: e.target.value })}><option value="">Atanmamış</option>{staffOptions()}</select></Field>)
             : <Field label="Sorumlu"><select value={f.assignee} onChange={e => set('assignee', e.target.value)}><option value="">Atanmamış</option>{staffOptions()}</select></Field>}
         </div>
-        {recurring && f.kind === 'normal' && <ItemsEditor items={items} setItems={setItems} people={c.people} mgrOnly={mgrOnly} shifts={shiftList} allowed={f.allowed} />}
+        {recurring && f.kind === 'normal' && (itemsLoad.ok
+          ? <ItemsEditor items={items} setItems={setItems} people={c.people} mgrOnly={mgrOnly} shifts={shiftList} allowed={f.allowed} />
+          : itemsLoad.error ? <LoadError error={itemsLoad.error} onRetry={() => { setItemsLoad({ ok: false, error: null }); setItemsTry(n => n + 1); }} /> : <Loading rows={2} />)}
       </fieldset>
 
       <fieldset>
