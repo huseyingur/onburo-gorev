@@ -7,6 +7,7 @@ import { readWorkbook } from '../lib/shiftplan';
 import { fmtDT } from '../lib/util';
 import { parsePms } from '../lib/checkin/pms';
 import { readPdfText } from '../lib/checkin/read';
+import { createOcr } from '../lib/checkin/ocr';
 import { parseVoucher } from '../lib/checkin/vouchers';
 import { runCheck, summarize } from '../lib/checkin/compare';
 import { voucherReport } from '../lib/checkin/report';
@@ -84,11 +85,13 @@ function CheckTab({ c, settings, res, setRes }) {
     setBusy('Dosyalar okunuyor…'); setErr('');
     try {
       const { rows: pms } = parsePms(await readWorkbook(await xl.arrayBuffer()));
-      const vouchers = [];
-      for (const [i, f] of pdfs.entries()) {
-        setBusy(`PDF okunuyor ${i + 1}/${pdfs.length}…`);
-        try { vouchers.push({ name: f.name, text: await readPdfText(f) }); } catch (e) { vouchers.push({ name: f.name, error: e.message || String(e) }); }
-      }
+      const vouchers = [], ocr = createOcr();
+      try {
+        for (const [i, f] of pdfs.entries()) {
+          setBusy(`PDF okunuyor ${i + 1}/${pdfs.length}… (taranmış formlar OCR ile okunur, biraz sürebilir)`);
+          try { vouchers.push({ name: f.name, text: await readPdfText(f, ocr) }); } catch (e) { vouchers.push({ name: f.name, error: e.message || String(e) }); }
+        }
+      } finally { await ocr.close(); }
       const out = runCheck({ pms, vouchers, settings, parse: t => parseVoucher(t, settings.concepts) });
       setRes({ ...out, date: modeDate(pms), track: {}, saved: null, meta: { status: 'taslak', created_by: c.me.id } });
     } catch (e) { setErr(e.message || errText(e)); } finally { setBusy(''); }

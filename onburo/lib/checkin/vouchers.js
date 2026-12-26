@@ -1,6 +1,7 @@
 /* Acenta voucher metninden oda / tarih / misafir ayıklar. Tanınan şablonlar: Cyprus Royal, MTS Tur (ETS), TourPlus, Peninsula, CB Travel.
    Girdi, PDF'ten satır satır çıkarılmış düz metindir (bkz. read.js). Python referansıyla birebir aynı kurallar. */
 import { key, num } from './text.js';
+import { parseComp } from './comp.js';
 
 const OCC = new Set(['SINGLE', 'DOUBLE', 'TWIN', 'TRIPLE', 'QUAD', 'QUADRUPLE']);
 const TITLE = /^(Mrs|Mr|Ms|Miss|Chd|Child|Mstr|Inf|Infant)\.?\s+(.+)$/i;
@@ -32,6 +33,8 @@ const newRoom = (text, concepts) => ({
 /* Dönen değer: { template, keys: [aday voucher no'lar], rooms: [...] } ya da tanınmazsa null */
 export function parseVoucher(text, concepts = []) {
   const kt = key(text);
+  const comp = parseComp(text);
+  if (comp) return comp; // taranmış Comp / House Use formu
 
   if (kt.includes('OTELVOUCHER')) { // Cyprus Royal Tourism
     const rm = newRoom(text, concepts);

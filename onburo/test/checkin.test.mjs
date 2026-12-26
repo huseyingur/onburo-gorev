@@ -292,3 +292,31 @@ test('Booking.com (otel voucher) ve DE-BASE Tour biçimleri okunur', async () =>
   assert.deepEqual([d.rooms[0].oda, d.rooms[0].giris, d.rooms[0].cikis, d.rooms[0].konsept], ['RESIDENCE DELUXE (1+1)', '2026-12-26', '2026-12-29', 'UHD']);
   assert.deepEqual(d.rooms[0].guests.ADT, ['AKGUEN BESIM', 'AKGUEN SILVE']);
 });
+
+const compText = (name, room, pax, org, d2 = '27.12.2026') => ['[[OCR]]', 'COMPLIMENTARY / HOUSE USE FORM', 'RESERVATION DETAILS', `Name & Surname      ${name}`, 'Arrival Date             26.12.2026', `Departure Date          ${d2}`,
+  `Room Type               ${room}`, `Pax                          ${pax}`, 'Comp / House Use Type     COMP', 'Company        COMPLIMENTARY', `Organization         ${org}`, 'Purpose of Stay', 'VIP'].join('\n');
+const P = (room_no, guests, voucher, room_type = 'JUNIOR SUITE', dep = '2026-12-27', ad = 2) => ({ room_no, guests, voucher, room_type, agency: 'COMPLIMENTARY', board: 'UHD', arrival: '2026-12-26', departure: dep, nights: 1, adults: ad, chd1: 0, chd2: 0, infants: 0, total: 0, currency: 'EUR' });
+
+test('comp formu: OCR metni okunur (oda sayısı toplanır, Pax Z -> 2)', async () => {
+  const { parseVoucher } = await import('../lib/checkin/vouchers.js');
+  const g = parseVoucher(compText('SELIM KARA VE EKiBI', '1 ODA JSUITE - 2 ODA RS 1+1 - 6 ODA RS 2+1', '15', 'FOGOLIVE'), []);
+  assert.equal(g.template, 'Comp Formu'); assert.deepEqual(g.keys, ['FOGOLIVE']); assert.equal(g.comp.rooms, 9); assert.equal(g.comp.pax, 15);
+  const i = parseVoucher(compText('JONAS PETRAITIS', 'RS1+1', 'Z', 'E1-0-3KIRA GARANTILI'), []).rooms[0];
+  assert.deepEqual([i.oda, i.pax, i.giris, i.cikis, i.gece], ['RS1+1', 2, '2026-12-26', '2026-12-27', 1]);
+  assert.equal(parseVoucher(compText('X Y', 'RESIDENCE FAMILY 2+1', '5', 'ABC', '10.1.2027'), []).rooms[0].cikis, '2027-01-10');
+});
+
+test('comp formu: Organization = PMS voucher; oda sayısı ve tarih kontrol edilir, bireysel form ad + tarihle bulunur', async () => {
+  const { parseVoucher } = await import('../lib/checkin/vouchers.js');
+  const pms = [P('1', 'A B', 'FOGOLIVE'), P('2', 'C D', 'FOGOLIVE', 'RESIDENCE DELUXE (1+1)'), P('3', 'E F', 'SKYLINE'), P('4', 'G H', 'SKYLINE'), P('5', 'I J', 'SKYLINE'),
+    P('6', 'JONAS PETRAITIS', '', 'RESIDENCE DELUXE (1+1)', '2026-12-27')];
+  const run = vouchers => runCheck({ pms, vouchers: vouchers.map((text, n) => ({ name: `f${n}`, text })), parse: t => parseVoucher(t, []), settings: { excludedAgencies: [] } }).rows.filter(r => r.template === 'Comp Formu');
+  const ok = run([compText('X', '1 ODA JSUITE - 1 ODA RS 1+1', '4', 'FOGOLIVE')]);
+  assert.deepEqual(ok.map(r => r.status), ['ok', 'ok']);
+  const sky = run([compText('X', '2 ODA JSUITE', '2', 'SKYLINE')]);
+  assert.ok(sky.some(r => r.diffs.some(d => d.field === 'Oda sayısı' && /form 2 \/ PMS 3/.test(d.text))));
+  assert.equal(run([compText('X', '3 ODA JSUITE', '6', 'SKYLINE')]).filter(r => r.status !== 'ok').length, 0);
+  assert.equal(run([compText('X', '1 ODA JSUITE', '2', 'FOGOLIVE', '28.12.2026')]).filter(r => r.status === 'err').length, 3); // 2 oda tarihi + oda sayısı
+  const one = run([compText('JONAS PETRAITIS', 'RS1+1', '2', 'E1-0-3KIRA')]);
+  assert.equal(one.length, 1); assert.equal(one[0].room_no, '6'); assert.equal(one[0].status, 'ok'); // tarih, oda tipi (RS1+1) ve kişi sayısı uyumlu
+});
