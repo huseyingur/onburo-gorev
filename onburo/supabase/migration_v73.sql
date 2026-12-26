@@ -472,4 +472,307 @@ end $$;
 revoke execute on function public.egitim_program_arsiv_engeli(uuid) from public, anon, authenticated;
 grant execute on function public.egitim_program_arsiv_engeli(uuid) to service_role;
 
+-- ===== Öğrenme işlevleri (personel; kendi atamasında) =====
+-- Hepsi önce atama sahipliğini denetler (başkasının veya olmayan atama için aynı ileti: varlığı sızdırmaz), sonra egitim_alt_bolum_erisimi'ne
+-- bakar; hata özel koddur değil P0001 + Türkçe iletidir. Doğru cevap tarayıcıya yalnızca YANLIŞ bir cevaptan sonra, o sorunun doğru seçeneği
+-- olarak gider; egitim_questions.correct_option başka hiçbir yolla dönmez.
+
+-- İç: çağıranın kendi atamasını döner (kilitleyerek isteğe bağlı); yoksa 'Atama bulunamadı.'
+create function public.egitim_atama_al(p_assignment uuid, p_lock boolean default false) returns egitim_assignments
+language plpgsql security definer set search_path = public as $$
+declare a egitim_assignments%rowtype;
+begin
+  if my_role() is null or p_assignment is null then
+    raise exception 'Atama bulunamadı.';
+  end if;
+  if p_lock then
+    select * into a from egitim_assignments where id = p_assignment and profile_id = auth.uid() for update;
+  else
+    select * into a from egitim_assignments where id = p_assignment and profile_id = auth.uid();
+  end if;
+  if not found then
+    raise exception 'Atama bulunamadı.';
+  end if;
+  return a;
+end $$;
+revoke execute on function public.egitim_atama_al(uuid, boolean) from public, anon, authenticated;
+grant execute on function public.egitim_atama_al(uuid, boolean) to service_role;
+
+-- İç: egitim_alt_bolum_erisimi kodunun Türkçe karşılığı (p_nesne: 'Ders' veya 'Soru', yalnızca 'atama_yok' için)
+create function public.egitim_erisim_hatasi(p_kod text, p_nesne text default 'Ders') returns text
+language sql immutable as $$
+  select case p_kod
+    when 'atama_yok' then p_nesne || ' bulunamadı.'
+    when 'atama_kapali' then 'Bu atama kapatıldı.'
+    when 'kilitli_bolum' then 'Bu bölüm henüz açılmadı.'
+    when 'sirada_degil' then 'Önce önceki alt bölümü tamamlayın.'
+    when 'excluded' then 'Bu alt bölüm size atanmadı.'
+    else 'Bu içeriğe erişemezsiniz.'
+  end $$;
+revoke execute on function public.egitim_erisim_hatasi(text, text) from public, anon, authenticated;
+grant execute on function public.egitim_erisim_hatasi(text, text) to service_role;
+
+-- İç: bölümün bu atamadaki durumu: 'tamamlandi' | 'mentor_bekliyor' | 'devam' | 'kilitli' | 'hazirlaniyor'
+-- (durum saklanmaz, türetilir). hazirlaniyor: yayınlanmamış, satırı olmayan, satırı olmayanların ilki ve açılmış tüm bölümler onaylı.
+create function public.egitim_bolum_durumu(p_assignment uuid, p_section uuid) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare sp egitim_section_progress%rowtype; sec egitim_sections%rowtype;
+begin
+  select * into sp from egitim_section_progress where assignment_id = p_assignment and section_id = p_section;
+  if found then
+    if sp.mentor_ok_at is not null then return 'tamamlandi'; end if;
+    if sp.opened_at > now() then return 'kilitli'; end if;
+    if sp.test_passed_at is not null then return 'mentor_bekliyor'; end if;
+    return 'devam';
+  end if;
+  select * into sec from egitim_sections where id = p_section;
+  if found and sec.published_at is null and sec.archived_at is null
+     and not exists (select 1 from egitim_section_progress x where x.assignment_id = p_assignment and x.mentor_ok_at is null)
+     and not exists (select 1 from egitim_sections s2
+                     where s2.program_id = sec.program_id and s2.archived_at is null and (s2.sort_order, s2.id) < (sec.sort_order, sec.id)
+                       and not exists (select 1 from egitim_section_progress y where y.assignment_id = p_assignment and y.section_id = s2.id)) then
+    return 'hazirlaniyor';
+  end if;
+  return 'kilitli';
+end $$;
+revoke execute on function public.egitim_bolum_durumu(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.egitim_bolum_durumu(uuid, uuid) to service_role;
+
+-- İç: alt bölümü tamamlanmış yazar (satır yoksa açar; excluded satıra dokunmaz; tamamlanmış damga korunur)
+create function public.egitim_alt_bolum_bitir(p_assignment uuid, p_subsection uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into egitim_subsection_progress (assignment_id, subsection_id, completed_at) values (p_assignment, p_subsection, now())
+    on conflict (assignment_id, subsection_id) do update
+      set completed_at = coalesce(egitim_subsection_progress.completed_at, excluded.completed_at)
+      where not egitim_subsection_progress.excluded;
+end $$;
+revoke execute on function public.egitim_alt_bolum_bitir(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.egitim_alt_bolum_bitir(uuid, uuid) to service_role;
+
+-- Kişinin en son atamasının özeti (açık atama önce, yoksa en son kapanan). Atama yoksa veya kişi pasifse null.
+-- bolumler: yayınlanmış bölümler (+ sıradaki "hazırlanıyor" bölüm, başlıksız); iptal edilen atamada boş; tamamlanmış atamada yalnızca açılmış bölümler.
+create function public.egitim_benim() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare a egitim_assignments%rowtype; pg egitim_programs%rowtype; s record; sp egitim_section_progress%rowtype;
+  bugun date := (now() at time zone 'Europe/Nicosia')::date;
+  v_durum text; secs jsonb := '[]'::jsonb; n int; done int; v_mentor jsonb; v_yedek jsonb; v_row boolean; item jsonb;
+begin
+  if my_role() is null then
+    return null;
+  end if;
+  select * into a from egitim_assignments where profile_id = auth.uid()
+    order by (closed_at is null) desc, coalesce(closed_at, created_at) desc, id limit 1;
+  if not found then
+    return null;
+  end if;
+  select * into pg from egitim_programs where id = a.program_id;
+  select jsonb_build_object('id', p.id, 'ad', p.full_name) into v_mentor from profiles p where p.id = a.mentor_id;
+  select jsonb_build_object('id', p.id, 'ad', p.full_name) into v_yedek from profiles p where p.id = a.backup_mentor_id;
+  if a.closed_reason is distinct from 'iptal' then
+    for s in select * from egitim_sections where program_id = a.program_id and archived_at is null order by sort_order, id loop
+      v_durum := egitim_bolum_durumu(a.id, s.id);
+      select * into sp from egitim_section_progress where assignment_id = a.id and section_id = s.id;
+      v_row := found;
+      if a.closed_at is not null and not v_row then
+        continue;
+      end if;
+      if s.published_at is null and v_durum <> 'hazirlaniyor' then
+        continue;
+      end if;
+      if v_durum = 'hazirlaniyor' then
+        secs := secs || jsonb_build_object('id', s.id, 'baslik', null, 'durum', v_durum, 'due_on', null, 'kalan_gun', null,
+          'geciken', false, 'acilis', null, 'alt_bolum_sayisi', 0, 'tamamlanan', 0);
+        continue;
+      end if;
+      select count(*), count(*) filter (where x.completed_at is not null) into n, done
+        from egitim_subsections ss
+        left join egitim_subsection_progress x on x.assignment_id = a.id and x.subsection_id = ss.id
+        where ss.section_id = s.id and ss.archived_at is null and not coalesce(x.excluded, false);
+      item := jsonb_build_object('id', s.id, 'baslik', s.title, 'durum', v_durum,
+        'due_on', case when v_row then sp.due_on end,
+        'kalan_gun', case when v_durum = 'devam' then sp.due_on - bugun end,
+        'geciken', (v_durum = 'devam' and sp.due_on < bugun),
+        'acilis', case when v_row and sp.opened_at > now() then (sp.opened_at at time zone 'Europe/Nicosia')::date end,
+        'alt_bolum_sayisi', n, 'tamamlanan', done);
+      secs := secs || item;
+    end loop;
+  end if;
+  return jsonb_build_object('assignment_id', a.id, 'program_id', pg.id, 'program', pg.name,
+    'durum', case when a.closed_reason is null then 'devam' else a.closed_reason end,
+    'mentor', v_mentor, 'yedek', v_yedek, 'baslangic', a.start_date, 'bolumler', secs);
+end $$;
+revoke execute on function public.egitim_benim() from public, anon;
+grant execute on function public.egitim_benim() to authenticated, service_role;
+
+-- Bir bölümün alt bölümleri ve testi: {bolum: {id, baslik, durum}, alt_bolumler: [{id, baslik, durum tamamlandi|acik|kilitli, soru, dogru}],
+-- test: {durum kilitli|hazir|acik_deneme|gecti, son_puan, tekrar: [{id, baslik}]}}. Yalnızca zorunlu (excluded ve arşivli olmayan) alt bölümler.
+-- soru: alt bölümün zorunlu (yalnızca testte olmayan) soru sayısı; dogru: bu turda doğru yanıtlananların sayısı.
+create function public.egitim_alt_bolumler(p_assignment uuid, p_section uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare a egitim_assignments%rowtype; sec egitim_sections%rowtype; sp egitim_section_progress%rowtype;
+  ss record; subs jsonb := '[]'::jsonb; v_durum text; kodu text; tum int := 0; bitti int := 0;
+  v_test text; v_puan int; v_tekrar jsonb := '[]'::jsonb; lt egitim_tests%rowtype;
+begin
+  a := egitim_atama_al(p_assignment);
+  if a.closed_reason = 'iptal' then
+    raise exception 'Bu atama kapatıldı.';
+  end if;
+  select * into sec from egitim_sections where id = p_section and program_id = a.program_id and archived_at is null;
+  if not found then
+    raise exception 'Bölüm bulunamadı.';
+  end if;
+  select * into sp from egitim_section_progress where assignment_id = a.id and section_id = sec.id;
+  if not found or sp.opened_at > now() then
+    raise exception '%', case when a.closed_at is not null then 'Bu atama kapatıldı.' else 'Bu bölüm henüz açılmadı.' end;
+  end if;
+  if a.closed_at is not null and sp.mentor_ok_at is null then
+    raise exception 'Bu atama kapatıldı.';
+  end if;
+  for ss in
+    select s.id, s.title, x.completed_at, coalesce(x.round, 1) as round
+    from egitim_subsections s
+    left join egitim_subsection_progress x on x.assignment_id = a.id and x.subsection_id = s.id
+    where s.section_id = sec.id and s.archived_at is null and not coalesce(x.excluded, false)
+    order by s.sort_order, s.id
+  loop
+    tum := tum + 1;
+    if ss.completed_at is not null then
+      v_durum := 'tamamlandi';
+      bitti := bitti + 1;
+    else
+      kodu := egitim_alt_bolum_erisimi(a.id, ss.id);
+      v_durum := case when kodu = 'ok' then 'acik' else 'kilitli' end;
+    end if;
+    subs := subs || jsonb_build_object('id', ss.id, 'baslik', ss.title, 'durum', v_durum,
+      'soru', (select count(*) from egitim_questions q where q.subsection_id = ss.id and q.archived_at is null and not q.test_only),
+      'dogru', (select count(distinct q.id) from egitim_questions q
+                join egitim_answers w on w.question_id = q.id and w.assignment_id = a.id and w.round = ss.round and w.correct
+                where q.subsection_id = ss.id and q.archived_at is null and not q.test_only));
+  end loop;
+  select * into lt from egitim_tests where assignment_id = a.id and section_id = sec.id and submitted_at is not null
+    order by attempt_no desc limit 1;
+  v_puan := case when found then lt.score end;
+  if sp.test_passed_at is not null then
+    v_test := 'gecti';
+  elsif exists (select 1 from egitim_tests where assignment_id = a.id and section_id = sec.id and submitted_at is null) then
+    v_test := 'acik_deneme';
+  elsif bitti = tum then
+    v_test := 'hazir';
+  else
+    v_test := 'kilitli';
+  end if;
+  if lt.id is not null and lt.passed is false then
+    select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'baslik', s.title) order by s.sort_order, s.id), '[]'::jsonb) into v_tekrar
+      from egitim_subsections s
+      left join egitim_subsection_progress x on x.assignment_id = a.id and x.subsection_id = s.id
+      where s.id = any (lt.repeat_subsections) and s.archived_at is null and x.completed_at is null and not coalesce(x.excluded, false);
+  end if;
+  return jsonb_build_object(
+    'bolum', jsonb_build_object('id', sec.id, 'baslik', sec.title, 'durum', egitim_bolum_durumu(a.id, sec.id)),
+    'alt_bolumler', subs,
+    'test', jsonb_build_object('durum', v_test, 'son_puan', v_puan, 'tekrar', v_tekrar));
+end $$;
+revoke execute on function public.egitim_alt_bolumler(uuid, uuid) from public, anon;
+grant execute on function public.egitim_alt_bolumler(uuid, uuid) to authenticated, service_role;
+
+-- Ders: {id, baslik, bolum_id, bloklar}. Tamamlanmış atamada onaylı bölümlerin dersleri salt okunur açılır.
+create function public.egitim_ders(p_assignment uuid, p_subsection uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare a egitim_assignments%rowtype; ss egitim_subsections%rowtype; kodu text;
+begin
+  a := egitim_atama_al(p_assignment);
+  kodu := egitim_alt_bolum_erisimi(a.id, p_subsection);
+  if kodu <> 'ok' then
+    raise exception '%', egitim_erisim_hatasi(kodu, 'Ders');
+  end if;
+  select * into ss from egitim_subsections where id = p_subsection;
+  return jsonb_build_object('id', ss.id, 'baslik', ss.title, 'bolum_id', ss.section_id, 'bloklar', ss.blocks);
+end $$;
+revoke execute on function public.egitim_ders(uuid, uuid) from public, anon;
+grant execute on function public.egitim_ders(uuid, uuid) to authenticated, service_role;
+
+-- Alt bölümün sıradaki sorusu: {bitti: true} veya {soru: {id, metin, secenekler: [{id, metin}]}, kalan, toplam}. Doğru seçenek ASLA dönmez.
+-- Sıra: bu turda henüz hiç cevaplanmamış sorular (sıra numarasıyla), sonra yanlış cevaplananlar (en eskiden başlayarak). Yalnızca testte
+-- olan ve arşivli sorular gelmez. Seçenek sırası her çağrıda karışır. Zorunlu soru kalmamışsa (ör. kalan soru arşivlendi) alt bölüm biter.
+create function public.egitim_soru_sonraki(p_assignment uuid, p_subsection uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare a egitim_assignments%rowtype; kodu text; pr egitim_subsection_progress%rowtype; r int; toplam int; kalan int; q egitim_questions%rowtype; opts jsonb;
+begin
+  a := egitim_atama_al(p_assignment);
+  if a.closed_at is not null then
+    raise exception 'Bu atama kapatıldı.';
+  end if;
+  kodu := egitim_alt_bolum_erisimi(a.id, p_subsection);
+  if kodu <> 'ok' then
+    raise exception '%', egitim_erisim_hatasi(kodu, 'Ders');
+  end if;
+  select * into pr from egitim_subsection_progress where assignment_id = a.id and subsection_id = p_subsection;
+  r := coalesce(pr.round, 1);
+  select count(*) into toplam from egitim_questions where subsection_id = p_subsection and archived_at is null and not test_only;
+  select count(*) into kalan from egitim_questions z
+    where z.subsection_id = p_subsection and z.archived_at is null and not z.test_only
+      and not exists (select 1 from egitim_answers w where w.assignment_id = a.id and w.question_id = z.id and w.round = r and w.correct);
+  if kalan = 0 then
+    perform egitim_alt_bolum_bitir(a.id, p_subsection);
+    return jsonb_build_object('bitti', true);
+  end if;
+  select z.* into q from egitim_questions z
+    where z.subsection_id = p_subsection and z.archived_at is null and not z.test_only
+      and not exists (select 1 from egitim_answers w where w.assignment_id = a.id and w.question_id = z.id and w.round = r and w.correct)
+    order by (select max(w.id) from egitim_answers w where w.assignment_id = a.id and w.question_id = z.id and w.round = r) asc nulls first,
+             z.sort_order, z.id
+    limit 1;
+  select jsonb_agg(jsonb_build_object('id', o ->> 'id', 'metin', o ->> 'text') order by random()) into opts
+    from jsonb_array_elements(q.options) o;
+  return jsonb_build_object('soru', jsonb_build_object('id', q.id, 'metin', q.body, 'secenekler', opts), 'kalan', kalan, 'toplam', toplam);
+end $$;
+revoke execute on function public.egitim_soru_sonraki(uuid, uuid) from public, anon;
+grant execute on function public.egitim_soru_sonraki(uuid, uuid) to authenticated, service_role;
+
+-- Cevabı kaydeder: {dogru, dogru_secenek (yalnızca yanlışta dolu), alt_bolum_bitti}. Bu turda bu sorunun zaten doğru cevabı varsa ikinci cevap
+-- kaydedilmez (çift tıklama), yine de değerlendirilir. Atama satırı kilitlenir: iki sekme aynı anda cevap verse de tek tutarlı sonuç kalır.
+-- Bu turdaki tüm zorunlu sorular doğru yanıtlanınca alt bölüm tamamlanır. Yalnızca testte olan soru cevaplanamaz.
+create function public.egitim_soru_cevapla(p_assignment uuid, p_question uuid, p_option text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare a egitim_assignments%rowtype; q egitim_questions%rowtype; kodu text; pr egitim_subsection_progress%rowtype; r int; ok boolean; kalan int; bitti boolean;
+begin
+  a := egitim_atama_al(p_assignment, true);
+  if a.closed_at is not null then
+    raise exception 'Bu atama kapatıldı.';
+  end if;
+  select * into q from egitim_questions where id = p_question and archived_at is null;
+  if not found then
+    raise exception 'Soru bulunamadı.';
+  end if;
+  if q.test_only then
+    raise exception 'Bu soru yalnızca testte sorulur.';
+  end if;
+  kodu := egitim_alt_bolum_erisimi(a.id, q.subsection_id);
+  if kodu <> 'ok' then
+    raise exception '%', egitim_erisim_hatasi(kodu, 'Soru');
+  end if;
+  if p_option is null or not exists (select 1 from jsonb_array_elements(q.options) o where o ->> 'id' = p_option) then
+    raise exception 'Geçersiz seçenek.';
+  end if;
+  insert into egitim_subsection_progress (assignment_id, subsection_id) values (a.id, q.subsection_id)
+    on conflict (assignment_id, subsection_id) do nothing;
+  select * into pr from egitim_subsection_progress where assignment_id = a.id and subsection_id = q.subsection_id;
+  r := pr.round;
+  ok := (p_option = q.correct_option);
+  if not exists (select 1 from egitim_answers w where w.assignment_id = a.id and w.question_id = q.id and w.round = r and w.correct) then
+    insert into egitim_answers (assignment_id, question_id, round, option_id, correct) values (a.id, q.id, r, p_option, ok);
+  end if;
+  select count(*) into kalan from egitim_questions z
+    where z.subsection_id = q.subsection_id and z.archived_at is null and not z.test_only
+      and not exists (select 1 from egitim_answers w where w.assignment_id = a.id and w.question_id = z.id and w.round = r and w.correct);
+  if kalan = 0 then
+    perform egitim_alt_bolum_bitir(a.id, q.subsection_id);
+  end if;
+  select completed_at is not null into bitti from egitim_subsection_progress where assignment_id = a.id and subsection_id = q.subsection_id;
+  return jsonb_build_object('dogru', ok, 'dogru_secenek', case when ok then null else q.correct_option end, 'alt_bolum_bitti', bitti);
+end $$;
+revoke execute on function public.egitim_soru_cevapla(uuid, uuid, text) from public, anon;
+grant execute on function public.egitim_soru_cevapla(uuid, uuid, text) to authenticated, service_role;
+
 commit;
