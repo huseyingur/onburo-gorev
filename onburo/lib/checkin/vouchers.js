@@ -59,9 +59,31 @@ export function parseVoucher(text, concepts = []) {
     return { template: 'MTS Tur', keys, rooms: [rm] };
   }
 
+  if (kt.includes('FOLYOTOPLAMI') && kt.includes('REZERVASYONNUMARASI')) { // otelin kendi vouchera: Booking.com vb.
+    const rm = newRoom(text, concepts);
+    const no = find(/Rezervasyon numarası\s*:\s*(\S+)/, text);
+    const keys = no ? [no.split('.')[0], no, no.split('.')[1]].filter(Boolean) : [null];
+    const MO = { OCA: 1, SUB: 2, MAR: 3, NIS: 4, MAY: 5, HAZ: 6, TEM: 7, AGU: 8, EYL: 9, EKI: 10, KAS: 11, ARA: 12 };
+    const dt = lbl => { const m = new RegExp(`${lbl}\\s*:\\s*(\\d{1,2})\\s+(\\S{3})\\S*\\s+(\\d{4})`).exec(text); const mo = m && MO[key(m[2])]; return mo ? isoDate(`${m[1].padStart(2, '0')}.${String(mo).padStart(2, '0')}.${m[3]}`) : null; };
+    rm.giris = dt('Giriş Tarihi'); rm.cikis = dt('Çıkış Tarihi');
+    const days = [...text.matchAll(/^(\d{2}\/\d{2}\/\d{4})\s+.+?\s+(\d+)\s+(\d+)\s+[\d.,]+\s*\S$/gm)];
+    rm.gece = days.length || null;
+    rm.oda = find(/^İsim\s:\s*(.+?)\s+-\s+/m, text);
+    for (const m of text.matchAll(/^Ad\s*:\s*(.+?)\s+Soyad\s*:\s*(.+)$/gm)) rm.guests.ADT.push(`${m[1]} ${m[2]}`);
+    if (!rm.guests.ADT.length) { const n = find(/^Misafir\s*:\s*(.+)$/m, text); if (n) rm.guests.ADT.push(n); }
+    if (days[0]) { // isimde yalnız ana misafir varsa kalan kişiler yer tutucu sayılır
+      while (rm.guests.ADT.length < Number(days[0][2])) rm.guests.ADT.push('NO NAME');
+      while (rm.guests.CHD.length < Number(days[0][3])) rm.guests.CHD.push('NO NAME');
+    }
+    const t = /Genel Toplam\s*:\s*([\d.,]+)\s*(€|EUR|\$|USD|£|GBP|TL)/.exec(text);
+    if (t) { rm.toplam = num(t[1]); rm.para = { '€': 'EUR', '$': 'USD', '£': 'GBP' }[t[2]] || t[2]; }
+    return { template: find(/^Acente\s*:\s*(.+)$/m, text) || 'Booking.com', keys, rooms: [rm] };
+  }
+
   if (kt.includes('HOTELRESERVATIONFORM') || kt.includes('OTELREZERVASYONFISI')) { // TourPlus, Peninsula, CB Travel
-    const template = kt.includes('HOTELRESERVATIONFORM') ? 'TourPlus' : 'Peninsula / CB Travel';
-    const keys = [find(/Voucher N[or]\s*:\s*(\d+)/, text)];
+    const template = kt.includes('HOTELRESERVATIONFORM') ? 'TourPlus' : kt.includes('DEBASETOUR') ? 'DE-BASE Tour' : 'Peninsula / CB Travel';
+    const vno = find(/Voucher N[or]\s*:\s*([A-Za-z0-9][A-Za-z0-9-]*)/, text); // C2IJM-DEBASE gibi harfli numaralar
+    const keys = [...new Set([vno, vno && vno.split('-')[0]].filter(Boolean))];
     const rooms = [];
     for (const ch of text.split(/^(?=Toplam Pax\s*:)/m)) { // bir voucherda birden fazla oda olabilir
       const rm = newRoom(ch, concepts), body = [];
@@ -71,15 +93,15 @@ export function parseVoucher(text, concepts = []) {
         if (m) { // misafir satırı: tarih hesabına girmez (doğum tarihleri karışmasın)
           const t = m[1].toLowerCase();
           const typ = t.startsWith('inf') ? 'INF' : ['chd', 'child', 'mstr'].includes(t) ? 'CHD' : 'ADT';
-          rm.guests[typ].push(m[2].split(/\s+/).filter(x => x && !/\d/.test(x) && x !== 'Y').join(' '));
+          rm.guests[typ].push(m[2].split(/\s+/).filter(x => x && !/\d/.test(x) && x !== 'Y' && !/^X+$/i.test(x)).join(' '));
         } else if (!/^(Tarih|Date)\s*:|Selling Date|Satış Tarihi/.test(l)) body.push(l);
       }
       if (!Object.values(rm.guests).some(g => g.length)) continue;
       const b = body.join('\n');
       const ds = [...new Set([...b.matchAll(/\b\d{2}\/\d{2}\/\d{4}\b/g)].map(x => isoDate(x[0])).filter(Boolean))].sort();
       if (ds.length >= 2) { rm.giris = ds[0]; rm.cikis = ds[ds.length - 1]; }
-      rm.oda = [...b.matchAll(/\(([^)]+)\)/g)].map(x => x[1].trim())
-        .find(p => /[A-Za-z]/.test(p) && !OCC.has(key(p)) && !p.toUpperCase().includes('INCLUSIVE')) ?? null;
+      rm.oda = (find(/Oda Tipi\s*:\s*[A-Z0-9]+\s*\((.+\))\*{0,3}\)\s*$/m, b)?.replace(/\*+$/, '').trim() || ([...b.matchAll(/\(([^)]+)\)/g)].map(x => x[1].trim())
+        .find(p => /[A-Za-z]/.test(p) && !OCC.has(key(p)) && !p.toUpperCase().includes('INCLUSIVE')))) ?? null;
       rooms.push(rm);
     }
     return rooms.length ? { template, keys, rooms } : null;

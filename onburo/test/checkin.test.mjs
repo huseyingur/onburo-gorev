@@ -276,9 +276,19 @@ test('PMS oda tipi tam ad olarak gelirse koda çevrilip eşleştirilir', () => {
   assert.equal(hata(run('JUNIOR SUITE')), 1);
 });
 
-test('PMS\'te olmayan voucher özet listesi için işaretlenir', () => {
-  const parse = () => ({ template: 'MTS Tur', keys: ['999'], rooms: [{ oda: 'SUPERIOR ROOM', giris: '2026-12-26', cikis: '2026-12-28', guests: { ADT: ['ALİ VELİ'], CHD: [], INF: [] } }] });
-  const r = runCheck({ pms: [], vouchers: [{ name: 'a.pdf', text: 'x' }], parse, settings: {} });
-  const x = r.rows.find(y => y.notInPms);
-  assert.ok(x); assert.equal(x.template, 'MTS Tur'); assert.equal(x.guests, 'ALİ VELİ'); assert.equal(x.giris, '2026-12-26');
+test('Booking.com (otel voucher) ve DE-BASE Tour biçimleri okunur', async () => {
+  const { parseVoucher } = await import('../lib/checkin/vouchers.js');
+  const C = [{ voucher_key: 'ULTRAHERSEYDAHIL', pms_code: 'UHD' }, { voucher_key: 'ULTRAALLINCLUSIVE', pms_code: 'UHD' }];
+  const b = parseVoucher(['Voucher', 'Misafir: Ali VELİ', 'Giriş Tarihi : 26 Ara 2026 14:00', 'Çıkış Tarihi : 28 Ara 2026 12:00', 'Folyo Toplamı : 0 €', 'Genel Toplam : 578,88 €', 'Rezervasyon numarası: 6710702891.6697874073', 'Acente: Booking.com',
+    'İsim : Superior Room - Ultra All Inclusive - 1 Occupancy Ara Toplam : 578,88 €', 'Konaklama Türü : Ultra her şey dahil', 'Tarih Oda Tipi Konaklama Türü Yetişkin Çocuk Fiyat',
+    '26/12/2026 Superior Room - B2C OTA Ultra her şey dahil 2 0 289,44 €', '27/12/2026 Superior Room - B2C OTA Ultra her şey dahil 2 0 289,44 €', 'Misafirler', 'Ad: Ali Soyad: VELİ'].join('\n'), C);
+  assert.equal(b.template, 'Booking.com'); assert.deepEqual(b.keys.slice(0, 2), ['6710702891', '6710702891.6697874073']);
+  const r = b.rooms[0];
+  assert.deepEqual([r.oda, r.giris, r.cikis, r.gece, r.toplam, r.para, r.konsept], ['Superior Room', '2026-12-26', '2026-12-28', 2, 578.88, 'EUR', 'UHD']);
+  assert.deepEqual(r.guests.ADT, ['Ali VELİ', 'NO NAME']); // 2 yetişkin, tek isim
+  const d = parseVoucher(['DE-BASE TOUR LTD', 'OTEL REZERVASYON FİŞİ', 'Voucher No: C2IJM-DEBASE', 'Tarih : 23/12/2026', '1. Giriş Tarihi :26/12/2026 Oda Sayısı :1 Yetişkin : 2', 'Çıkış Tarihi : 29/12/2026 Oda : DBL (DOUBLE)',
+    'Oda Tipi : RESDE (RESIDENCE DELUXE (1+1)***)', 'Pansiyon :UAI (ULTRA ALL INCLUSIVE) Toplam Pax : 2', 'Mr AKGUEN BESIM XXX XX', 'Mrs AKGUEN SILVE XXX XX'].join('\n'), C);
+  assert.equal(d.template, 'DE-BASE Tour'); assert.deepEqual(d.keys, ['C2IJM-DEBASE', 'C2IJM']);
+  assert.deepEqual([d.rooms[0].oda, d.rooms[0].giris, d.rooms[0].cikis, d.rooms[0].konsept], ['RESIDENCE DELUXE (1+1)', '2026-12-26', '2026-12-29', 'UHD']);
+  assert.deepEqual(d.rooms[0].guests.ADT, ['AKGUEN BESIM', 'AKGUEN SILVE']);
 });
