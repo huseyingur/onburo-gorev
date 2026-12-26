@@ -5,7 +5,7 @@ import { fmtD, fmtDT, timeOf, dateOf, opDayStr, addDays } from '../lib/util';
 import { WIKI_CATEGORIES } from '../lib/wiki/categories';
 import { Loading, LoadError, Empty, Field, Segmented, SearchBox, errText, DateInput } from './ui';
 
-const TABLES = { tasks: 'Görev', templates: 'Şablon', profiles: 'Kullanıcı', beo_groups: 'Grup', group_rules: 'Grup kuralı', task_items: 'Alt madde', cash_handovers: 'Kasa devri', announcements: 'Duyuru', announcement_files: 'Duyuru eki', assign_settings: 'Görev atama sistemi ayarı', duty_channels: 'Kanal', wiki_pages: 'Bilgi sayfası', egitim_programs: 'Eğitim programı', egitim_sections: 'Eğitim bölümü', egitim_subsections: 'Eğitim alt bölümü' };
+const TABLES = { tasks: 'Görev', templates: 'Şablon', profiles: 'Kullanıcı', beo_groups: 'Grup', group_rules: 'Grup kuralı', task_items: 'Alt madde', cash_handovers: 'Kasa devri', announcements: 'Duyuru', announcement_files: 'Duyuru eki', assign_settings: 'Görev atama sistemi ayarı', duty_channels: 'Kanal', wiki_pages: 'Bilgi sayfası', egitim_programs: 'Eğitim programı', egitim_sections: 'Eğitim bölümü', egitim_subsections: 'Eğitim alt bölümü', egitim_assignments: 'Eğitim ataması', egitim_section_progress: 'Eğitim bölüm ilerlemesi' };
 const ACTIONS = { INSERT: 'Eklendi', UPDATE: 'Değiştirildi', DELETE: 'Silindi' };
 const FIELDS = { status: 'Durum', assignee: 'Sorumlu', title: 'Başlık', due_at: 'Son saat', due_date: 'Tarih', shift: 'Vardiya', description: 'Açıklama', cancel_reason: 'İptal sebebi',
   done: 'Yapıldı', label: 'Madde', role: 'Rol', active: 'Aktif', full_name: 'Ad', username: 'Kullanıcı adı', name: 'Ad', arrival: 'Giriş', departure: 'Çıkış', wristband: 'Bileklik',
@@ -14,8 +14,10 @@ const FIELDS = { status: 'Durum', assignee: 'Sorumlu', title: 'Başlık', due_at
   meal_payer: 'Yemek', events: 'Etkinlikler', due_time: 'Saat', due_after_min: 'Vardiya başlangıcından süre (dk)', sort: 'Sıra', level: 'Derece', allowed_groups: 'Yapabilen gruplar', priority: 'Önem', body: 'Metin', version: 'Sürüm (yeniden onay)', archived_at: 'Arşiv', power: 'Rol gücü', user_group: 'Grup',
   auto_assigned: 'Plana göre atama', enabled: 'Açık', departments: 'Bölümler',
   category: 'Kategori', blocks: 'İçerik', sort_order: 'Sıra', published_at: 'Yayın tarihi', published_by: 'Yayınlayan',
-  target_days: 'Hedef süre (gün)', test_size: 'Test soru sayısı', program_id: 'Program', section_id: 'Bölüm' };
-const VALUES = { ...Object.fromEntries(WIKI_CATEGORIES.map(k => [k.key, k.one])), open: 'Açık', done: 'Tamamlandı', cancelled: 'İptal', admin: 'Yönetici', supervisor: 'Süpervizör', shift_leader: 'Shift Leader', receptionist: 'Resepsiyonist', santralist: 'Santralist', trainee: 'Trainee', manager: 'Manager', rezidans: 'Rezidans', bellboy: 'Bellboy', buggy: 'Buggy Driver', agency: 'Acente', guest: 'Misafir', normal: 'Normal', acil: 'Acil' };
+  target_days: 'Hedef süre (gün)', test_size: 'Test soru sayısı', program_id: 'Program', section_id: 'Bölüm',
+  profile_id: 'Kişi', mentor_id: 'Mentor', backup_mentor_id: 'Yedek mentor', start_date: 'Başlangıç', closed_at: 'Kapanış', closed_reason: 'Kapanış nedeni',
+  assignment_id: 'Atama', opened_at: 'Açılış', due_on: 'Hedef tarih', test_passed_at: 'Test geçildi', mentor_ok_at: 'Mentor onayı', mentor_ok_by: 'Onaylayan' };
+const VALUES = { ...Object.fromEntries(WIKI_CATEGORIES.map(k => [k.key, k.one])), open: 'Açık', done: 'Tamamlandı', cancelled: 'İptal', admin: 'Yönetici', supervisor: 'Süpervizör', shift_leader: 'Shift Leader', receptionist: 'Resepsiyonist', santralist: 'Santralist', trainee: 'Trainee', manager: 'Manager', rezidans: 'Rezidans', bellboy: 'Bellboy', buggy: 'Buggy Driver', agency: 'Acente', guest: 'Misafir', normal: 'Normal', acil: 'Acil', tamamlandi: 'Tamamlandı', iptal: 'İptal' };
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 export function AuditScreen({ c }) {

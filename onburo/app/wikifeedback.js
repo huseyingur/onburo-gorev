@@ -1,9 +1,10 @@
 'use client';
-/* Bilgi Merkezi bildirimleri: personelin "Bu bilgi yanlış / anlamadım" formu ve yöneticinin listesi.
+/* "Bu bilgi yanlış / anlamadım" bildirimleri: personelin formu (Bilgi Merkezi sayfası veya Eğitim dersi) ve yöneticinin listesi.
    Asıl yetki veritabanındadır (RLS): herkes kendi adına ekler, yalnızca yazarlar okur ve çözer. */
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { FEEDBACK_KINDS, validateFeedback } from '../lib/wiki/feedback';
+import { FEEDBACK_KINDS, feedbackRow } from '../lib/wiki/feedback';
+import { egitimHref } from '../lib/egitim/route';
 import { startEditDraft } from '../lib/wiki/draft';
 import { tarihSaat } from '../lib/wiki/date';
 import { wikiHref } from '../lib/wiki/route';
@@ -16,8 +17,8 @@ const KIND_ACIKLAMA = {
   anlamadim: ['Anlamadım', 'Daha açık anlatılmalı'],
 };
 
-/* Sayfadan açılan bildirim penceresi */
-export function FeedbackSheet({ page, onClose }) {
+/* Sayfadan (page) ya da dersten (ders: { id, title }) açılan bildirim penceresi */
+export function FeedbackSheet({ page, ders, onClose }) {
   const [kind, setKind] = useState('yanlis');
   const [note, setNote] = useState('');
   const [hata, setHata] = useState('');
@@ -26,12 +27,12 @@ export function FeedbackSheet({ page, onClose }) {
   async function gonder(e) {
     e.preventDefault();
     if (busy) return;
-    const k = validateFeedback({ kind, note });
+    const k = feedbackRow(page ? { pageId: page.id } : { subsectionId: ders && ders.id }, { kind, note });
     if (!k.ok) { setHata(k.error); return; }
     setHata('');
     setBusy(true);
     // .select() yok: personelin okuma yetkisi yoktur, eklenen satırı geri okumaya çalışmak hata verir
-    const { error } = await supabase.from('wiki_feedback').insert({ page_id: page.id, kind: k.value.kind, note: k.value.note });
+    const { error } = await supabase.from('wiki_feedback').insert(k.value);
     setBusy(false);
     if (error) { setHata(errText(error)); return; }
     toast('Bildiriminiz yöneticiye iletildi.');
@@ -39,7 +40,7 @@ export function FeedbackSheet({ page, onClose }) {
   }
 
   return (
-    <Modal title="Bu sayfada sorun ne?" subtitle={page.title} onClose={onClose} size="sm">
+    <Modal title={page ? 'Bu sayfada sorun ne?' : 'Bu derste sorun ne?'} subtitle={page ? page.title : ders.title} onClose={onClose} size="sm">
       <form onSubmit={gonder}>
         <fieldset className="wk-kind">
           <legend className="sr">Bildirim türü</legend>
@@ -65,7 +66,8 @@ export function FeedbackSheet({ page, onClose }) {
 }
 
 const BOS = [];
-const SELECT = 'id, page_id, kind, note, created_by, created_at, resolved_at, resolved_by, page:wiki_pages(title, archived_at)';
+const SELECT = 'id, page_id, subsection_id, kind, note, created_by, created_at, resolved_at, resolved_by, page:wiki_pages(title, archived_at), '
+  + 'ders:egitim_subsections(title, section_id, archived_at, bolum:egitim_sections(title))';
 const yukle = (cozulen) => async () => {
   const q = supabase.from('wiki_feedback').select(SELECT);
   const { data, error } = await (cozulen
@@ -99,14 +101,19 @@ export function FeedbackList({ c, resolved }) {
       {s.data.length === 0 && <Empty title={resolved ? 'Çözülmüş bildirim yok.' : 'Açık bildirim yok.'} />}
       {s.data.map((f) => {
         const k = kisi(f.created_by);
-        const arsivde = !!(f.page && f.page.archived_at);
+        const dersMi = !!f.subsection_id;
+        const hedef = dersMi ? f.ders : f.page;
+        const arsivde = !!(hedef && hedef.archived_at);
+        const baslik = !hedef ? (dersMi ? 'Silinmiş ders' : 'Silinmiş sayfa')
+          : dersMi ? `${hedef.bolum ? `${hedef.bolum.title} › ` : ''}${hedef.title}` : hedef.title;
         return (
           <article key={f.id} className="wk-bildirim">
             <div className="wk-bildirim-ust">
               <span className={`badge ${f.kind === 'yanlis' ? 'is-urgent' : 'is-info'}`}>{FEEDBACK_KINDS[f.kind] || f.kind}</span>
-              {f.page && !arsivde
-                ? <a href={wikiHref.page(f.page_id)}><b>{f.page.title}</b></a>
-                : <b>{f.page ? f.page.title : 'Silinmiş sayfa'}</b>}
+              <span className="meta">{dersMi ? 'Ders:' : 'Sayfa:'}</span>
+              {hedef && !arsivde && !dersMi
+                ? <a href={wikiHref.page(f.page_id)}><b>{baslik}</b></a>
+                : <b>{baslik}</b>}
               {arsivde && <span className="badge">Arşivde</span>}
             </div>
             <p className={f.note ? 'wk-bildirim-not' : 'meta'}>{f.note ? `“${f.note}”` : 'Not yazılmamış.'}</p>
@@ -115,7 +122,8 @@ export function FeedbackList({ c, resolved }) {
               {resolved && f.resolved_at && ` · Çözüldü: ${c.names[f.resolved_by] || '—'} · ${tarihSaat(f.resolved_at)}`}
             </p>
             <div className="wk-bildirim-alt">
-              {f.page && !arsivde && <button type="button" className="btn ghost sm" disabled={busy} onClick={() => duzenle(f)}>Sayfayı düzenle</button>}
+              {hedef && !arsivde && !dersMi && <button type="button" className="btn ghost sm" disabled={busy} onClick={() => duzenle(f)}>Sayfayı düzenle</button>}
+              {hedef && !arsivde && dersMi && <a className="btn ghost sm" href={egitimHref.duzenle(hedef.section_id)}>Bölümü düzenle</a>}
               {!resolved && <button type="button" className="btn sm" disabled={busy} onClick={() => cozuldu(f)}>Çözüldü</button>}
             </div>
           </article>
