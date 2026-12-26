@@ -6270,3 +6270,36 @@ begin
     end loop;
   end if;
 end $$;
+
+-- ===== Ders bildirimi ("Bu bilgi yanlış / anlamadım") =====
+-- Aynı tablo, aynı yönetici listesi: bir bildirim ya bir Bilgi Merkezi sayfasına (page_id) ya da bir derse (subsection_id) aittir.
+-- Personel ekler ama okuyamaz (wiki_feedback_read yalnızca Yönetici + Manager). Ders bildirimini yalnızca o dersi şu an görebilen kişi
+-- ekler (kendi atamasında açık, sırası gelmiş alt bölüm); kilitli, sırası gelmemiş, arşivli ve başkasının atamasındaki ders reddedilir.
+alter table public.wiki_feedback alter column page_id drop not null;
+alter table public.wiki_feedback add column subsection_id uuid references public.egitim_subsections(id) on delete cascade;
+alter table public.wiki_feedback add constraint wiki_feedback_hedef check ((page_id is not null) <> (subsection_id is not null));
+create index wiki_feedback_subsection_idx on public.wiki_feedback (subsection_id) where subsection_id is not null;
+grant insert (page_id, subsection_id, kind, note) on public.wiki_feedback to authenticated;
+drop policy wiki_feedback_add on public.wiki_feedback;
+create policy wiki_feedback_add on public.wiki_feedback for insert to authenticated
+  with check ((select my_role()) is not null and created_by = (select auth.uid())
+    and ((page_id is not null and exists (select 1 from public.wiki_pages p where p.id = page_id and p.archived_at is null))
+      or (subsection_id is not null and (select egitim_ders_gorebilir(subsection_id)))));
+
+-- ===== Ders fotoğrafları =====
+-- Personel, görebildiği bir dersin (kendi atamasında açık, sırası gelmiş, arşivsiz alt bölüm) YAYINLANMIŞ içeriğinde geçen fotoğrafı okur.
+-- Yalnızca taslakta olan fotoğraf, kilitli bölüm ve başkasının dersi okunmaz. egitim_subsections'a personelin doğrudan okuması yoktur;
+-- bu yüzden bakışı güvenli (security definer) bir işlev yapar ve yalnızca çağıranın görebildiği bir fotoğraf için true döner.
+create function public.egitim_foto_okunabilir(p_name text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select my_role() is not null and exists (
+    select 1 from egitim_subsections s
+    where s.archived_at is null
+      and s.blocks @> jsonb_build_array(jsonb_build_object('type', 'image', 'path', p_name))
+      and egitim_ders_gorebilir(s.id)) $$;
+revoke execute on function public.egitim_foto_okunabilir(text) from public, anon;
+grant execute on function public.egitim_foto_okunabilir(text) to authenticated, service_role;
+
+drop policy "egitim_foto_okuma" on storage.objects;
+create policy "egitim_foto_okuma" on storage.objects for select to authenticated
+  using (bucket_id = 'egitim-foto' and ((select public.wiki_is_editor()) or (select public.egitim_foto_okunabilir(objects.name))));
