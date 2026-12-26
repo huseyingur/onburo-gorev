@@ -145,7 +145,7 @@ onburo-gorev/
 | Check-in Kontrol (v46, v47, v57, v69) | `kb_sessions`, `kb_entries` (registration forms), `eb_sessions`, `eb_entries` (missing ID / phone control, v69), `checkin_reports`, `checkin_report_rows`, `checkin_settings`, `concept_map`, `room_alias`, `checkin_room_map` |
 | Bilgi Merkezi (v66) | `wiki_pages` (published pages), `wiki_drafts` (one draft per page, optimistic lock), `wiki_page_versions` (replaced versions), `wiki_feedback` ("info wrong / did not understand") |
 | Eğitim (v70) | `egitim_programs` (one active program per position), `egitim_sections` (main sections, `target_days`, `test_size`), `egitim_subsections` (lessons: blocks), `egitim_questions` (options, `correct_option`, `test_only`), `egitim_drafts` (one draft per section, optimistic lock) |
-| Court (tables not in repo) | `court_apartments`, `court_reservations`, `court_log`; `court_can()` is in `migration_v54.sql` only |
+| Court | `court_apartments`, `court_reservations`, `court_log` (v75) |
 | Other | `app_presence`, `handover_notes`, `announcements`, `announcement_reads`, `announcement_files`, `audit_log`, `login_attempts` (service role only) |
 | Storage | `kasa-raporlari` (JPEG, 2 MB), `bilgilendirme-ekleri` (JPG / PNG / PDF, 5 MB), `wiki-foto` (JPEG, 2 MB); all private |
 
@@ -243,7 +243,7 @@ The old `request` page (Misafir Talep ve Takip) is gone; guest requests are crea
 | `CRON_SECRET` | ✔ | Bearer token the cron endpoint checks |
 | `RESEND_API_KEY`, `MAIL_FROM`, `APP_URL` | optional | Morning reminder emails |
 
-**New install:** create a Supabase project → run `supabase/schema.sql` (it now contains everything through v68 and the shift generator / staff card; do not run v33–v39 and do not run old migration files on top) → create the court tables from the live project or skip the court page (no script in the repo; `migration_v54.sql` only replaces `court_can()` and needs them) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
+**New install:** create a Supabase project → run `supabase/schema.sql` (it now contains everything through v75 and the shift generator / staff card; do not run v33–v39 and do not run old migration files on top) → load the apartment list into `court_apartments` (from a backup or CSV; without it no court reservation can be saved) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
 
 **Schedule (`onburo/vercel.json`):** daily 07:00 Europe/Nicosia, `GET /api/cron`, checks `CRON_SECRET`. Generates today's tasks (with catch-up), runs auto-assignment and channel duty distribution, sends reminder emails, deletes old audit / login-attempt / presence rows and expired check-in reports.
 
@@ -279,7 +279,7 @@ Severity is my judgement from the code. Items marked *verify* depend on settings
 | 10 | Low | `next.config.js` is empty: no security headers (CSP, frame, referrer) | Add headers |
 | 11 | Low | `leave_requests`: the owner's cancel policy does not restrict `decision_note`, so an employee can write that column while withdrawing | Add the column to the `with check` or drop the grant for non-admins |
 | 12 | Info | Management-only (`mgr_only`) assignment is enforced in UI and auto-assign only; no DB check | Optional trigger |
-| 13 | Medium (partly fixed 2026-12-24) | The court tables (`court_apartments`, `court_reservations`, `court_log`) exist in live Supabase with no SQL in the repo; `court.js` refers to a `migration_v41_court.sql` that is not there. `shell.js` mentions `court_admin()`, which is in no file. `task_categories` is now recorded in `schema.sql` (unused by the app) | Save the live court structure into the repo |
+| 13 | Fixed (v75) | Court tables and functions are now recorded in `migration_v75.sql` / `schema.sql` | The apartment list is data: keep it in backups |
 | 14 | High (*verify*) | Supabase free plan has no automatic backups. Signed shift closings and approved check-in reports (kept 1 year) now live only in the database | Paid plan or scheduled export |
 | 15 | Medium (new, 2026-12-18) | Unnumbered migrations (`migration_shift_generator.sql`, `migration_staff_card.sql`, `migration_staff_hired_on.sql`) and v49 / v50 (no file) break the "one file per version" rule; the live apply order is not recorded | Fold them into numbered files or note the live state in `schema.sql` |
 | 16 | Low (new, 2026-12-18) | `onburo/CLAUDE.md` and `onburo/PLAN.md` are stale copies of the root files and say "next migration v51" while the root says v58; tools that load every `CLAUDE.md` see conflicting rules | Delete the copies or make them one-line pointers |
@@ -328,7 +328,7 @@ Related existing pieces: `handover.js` (shift handover notes), cash handover in 
 
 ### 11.3 Shift closing (built, v55)
 
-Page `#kapat`: open checklist tasks block closing; cash form photo plus PIN signatures of the outgoing and incoming person; a reason for every carried-over task; open handover notes carry forward. Page `#devirler` (module `devir_takip`) lists closings and unclosed shifts. v56 leaves İletişim category tasks out of the closing. The v55 file adds `shift_leader` to the user groups; `court_can()` in the live database is not in the repo (§10 finding 13).
+Page `#kapat`: open checklist tasks block closing; cash form photo plus PIN signatures of the outgoing and incoming person; a reason for every carried-over task; open handover notes carry forward. Page `#devirler` (module `devir_takip`) lists closings and unclosed shifts. v56 leaves İletişim category tasks out of the closing. The v55 file adds `shift_leader` to the user groups.
 
 ### 11.4 Bilgi Merkezi (built, v66)
 
