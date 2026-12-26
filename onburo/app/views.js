@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { todayStr, opDayStr, addDays, dateOf, fmtD } from '../lib/util';
-import { HandoverBanner, nowShift } from './handover';
+import { HandoverBanner, HomeNotes, nowShift } from './handover';
 import { TraceSection } from './trace';
 import { TASK_SELECT, itemsOf } from './checklist';
 import { Icon, Segmented, SearchBox, Empty, DateInput } from './ui';
@@ -81,6 +81,7 @@ export function Mine({ c: base }) {
       {duty && <div className="home-duty"><DutyCard c={base} /></div>}
       <div className="home-sum"><DaySummary c={base} /></div>
     </div>
+    <div className="home-shiftnotes"><HomeNotes c={base} /></div>
     {adding && <QuickTask c={base} onClose={() => setAdding(false)} />}
   </>);
 }
