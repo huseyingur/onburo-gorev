@@ -101,7 +101,9 @@ export function parseVoucher(text, concepts = []) {
       }
       if (!Object.values(rm.guests).some(g => g.length)) continue;
       const b = body.join('\n');
-      const ds = [...new Set([...b.matchAll(/\b\d{2}\/\d{2}\/\d{4}\b/g)].map(x => isoDate(x[0])).filter(Boolean))].sort();
+      // \b değil (?<!\d)/(?!\d) kullanılır: PDF'ten çıkan metinde tarih bir sonraki kelimeye boşluksuz
+      // bitişebiliyor (ör. "25/12/2026Room") ve rakam-harf geçişi \b için sınır sayılmadığından tarih kaçırılıyordu.
+      const ds = [...new Set([...b.matchAll(/(?<!\d)\d{2}\/\d{2}\/\d{4}(?!\d)/g)].map(x => isoDate(x[0])).filter(Boolean))].sort();
       if (ds.length >= 2) { rm.giris = ds[0]; rm.cikis = ds[ds.length - 1]; }
       rm.oda = (find(/Oda Tipi\s*:\s*[A-Z0-9]+\s*\((.+\))\*{0,3}\)\s*$/m, b)?.replace(/\*+$/, '').trim() || ([...b.matchAll(/\(([^)]+)\)/g)].map(x => x[1].trim())
         .find(p => /[A-Za-z]/.test(p) && !OCC.has(key(p)) && !p.toUpperCase().includes('INCLUSIVE')))) ?? null;
