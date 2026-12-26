@@ -5971,3 +5971,154 @@ begin
 end $$;
 revoke execute on function public.egitim_soru_cevapla(uuid, uuid, text) from public, anon;
 grant execute on function public.egitim_soru_cevapla(uuid, uuid, text) to authenticated, service_role;
+
+-- ===== Bölüm testi =====
+-- İç: açık testin soru listesi (konum sırasıyla; seçenekler teste yazılan karışık sırayla; doğru seçenek YOK)
+create function public.egitim_test_soru_listesi(p_test uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'metin', q.body, 'secenekler', (
+      select coalesce(jsonb_agg(jsonb_build_object('id', t.oid, 'metin', t.txt) order by t.n), '[]'::jsonb)
+      from (select o ->> 'id' as oid, o ->> 'text' as txt,
+                   coalesce((select ord.n from jsonb_array_elements_text(i.option_order) with ordinality as ord(v, n) where ord.v = o ->> 'id'), 1000) as n
+            from jsonb_array_elements(q.options) o) t)) order by i.position), '[]'::jsonb)
+  from egitim_test_items i join egitim_questions q on q.id = i.question_id
+  where i.test_id = p_test $$;
+revoke execute on function public.egitim_test_soru_listesi(uuid) from public, anon, authenticated;
+grant execute on function public.egitim_test_soru_listesi(uuid) to service_role;
+
+-- Bölüm testini başlatır: {test_id, sorular: [{id, metin, secenekler: [{id, metin}]}]}. Tüm zorunlu alt bölümler tamamlanmış olmalı.
+-- Açık deneme varsa onu döner (iki sekme aynı testi alır). Yoksa zorunlu alt bölümlerin arşivlenmemiş sorularından (yalnızca testte
+-- olanlar dahil) min(test_size, havuz) soru rastgele çekilir; çekimi veritabanı yapar, tarayıcı seçemez. Doğru cevap dönmez.
+-- Test geçilmişse veya mentor onayı verilmişse yeni test başlatılamaz. Atama satırı kilitlenir.
+create function public.egitim_test_baslat(p_assignment uuid, p_section uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare a egitim_assignments%rowtype; sec egitim_sections%rowtype; sp egitim_section_progress%rowtype; t egitim_tests%rowtype; havuz int; tid uuid;
+begin
+  a := egitim_atama_al(p_assignment, true);
+  if a.closed_at is not null then
+    raise exception 'Bu atama kapatıldı.';
+  end if;
+  select * into sec from egitim_sections where id = p_section and program_id = a.program_id and archived_at is null;
+  if not found then
+    raise exception 'Bölüm bulunamadı.';
+  end if;
+  select * into sp from egitim_section_progress where assignment_id = a.id and section_id = sec.id;
+  if not found or sp.opened_at > now() then
+    raise exception 'Bu bölüm henüz açılmadı.';
+  end if;
+  if sp.mentor_ok_at is not null then
+    raise exception 'Bu bölüm tamamlandı.';
+  end if;
+  if sp.test_passed_at is not null then
+    raise exception 'Bu bölümün testi zaten geçildi.';
+  end if;
+  if exists (select 1 from egitim_subsections s
+             left join egitim_subsection_progress x on x.assignment_id = a.id and x.subsection_id = s.id
+             where s.section_id = sec.id and s.archived_at is null and not coalesce(x.excluded, false) and x.completed_at is null) then
+    raise exception 'Önce tüm alt bölümleri tamamlayın.';
+  end if;
+  select * into t from egitim_tests where assignment_id = a.id and section_id = sec.id and submitted_at is null;
+  if found then
+    return jsonb_build_object('test_id', t.id, 'sorular', egitim_test_soru_listesi(t.id));
+  end if;
+  select count(*) into havuz from egitim_questions q
+    join egitim_subsections s on s.id = q.subsection_id
+    left join egitim_subsection_progress x on x.assignment_id = a.id and x.subsection_id = s.id
+    where s.section_id = sec.id and s.archived_at is null and q.archived_at is null and not coalesce(x.excluded, false);
+  if havuz = 0 then
+    raise exception 'Bu bölümde test sorusu yok.';
+  end if;
+  insert into egitim_tests (assignment_id, section_id, attempt_no)
+    values (a.id, sec.id, coalesce((select max(attempt_no) from egitim_tests where assignment_id = a.id and section_id = sec.id), 0) + 1)
+    returning id into tid;
+  insert into egitim_test_items (test_id, question_id, position, option_order)
+    select tid, z.id, z.pos, (select jsonb_agg(o ->> 'id' order by random()) from jsonb_array_elements(z.options) o)
+    from (select q.id, q.options, row_number() over (order by random()) as pos
+          from egitim_questions q
+          join egitim_subsections s on s.id = q.subsection_id
+          left join egitim_subsection_progress x on x.assignment_id = a.id and x.subsection_id = s.id
+          where s.section_id = sec.id and s.archived_at is null and q.archived_at is null and not coalesce(x.excluded, false)) z
+    where z.pos <= sec.test_size;
+  return jsonb_build_object('test_id', tid, 'sorular', egitim_test_soru_listesi(tid));
+end $$;
+revoke execute on function public.egitim_test_baslat(uuid, uuid) from public, anon;
+grant execute on function public.egitim_test_baslat(uuid, uuid) to authenticated, service_role;
+
+-- Testi gönderir. p_cevaplar = [{soru_id, secenek_id}]. Testin sahibi çağıran olmalı; atama ve test satırı kilitlenir, zaten gönderilmişse hata
+-- (iki sekme: tek sonuç). Yalnızca teste çekilen sorular için cevap kabul edilir; eksik veya boş cevap yanlış sayılır. Notlama o anki doğru
+-- seçeneğe göre yapılır; soru sonradan arşivlenmiş veya taşınmış olsa da teste çekilmiş olduğu için notlanır. puan = round(100 * doğru / toplam),
+-- geçti = puan >= 80. Geçtiyse bölümün test_passed_at'ı yazılır. Kaldıysa yanlış soruların (hâlâ zorunlu olan) alt bölümleri tekrara alınır:
+-- tur +1, tamamlanma boşalır. Dönüş: {puan, gecti, tekrar: [{id, baslik}]}; doğru cevap yok.
+create function public.egitim_test_gonder(p_test uuid, p_cevaplar jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare aid uuid; a egitim_assignments%rowtype; t egitim_tests%rowtype; n int; c int; puan int; gecti boolean; tekrar uuid[] := '{}'; tk jsonb := '[]'::jsonb; e jsonb;
+begin
+  if my_role() is null or p_test is null then
+    raise exception 'Test bulunamadı.';
+  end if;
+  select tt.assignment_id into aid from egitim_tests tt join egitim_assignments x on x.id = tt.assignment_id
+    where tt.id = p_test and x.profile_id = auth.uid();
+  if not found then
+    raise exception 'Test bulunamadı.';
+  end if;
+  a := egitim_atama_al(aid, true);
+  select * into t from egitim_tests where id = p_test for update;
+  if a.closed_at is not null then
+    raise exception 'Bu atama kapatıldı.';
+  end if;
+  if t.submitted_at is not null then
+    raise exception 'Bu test zaten gönderildi.';
+  end if;
+  if p_cevaplar is null or jsonb_typeof(p_cevaplar) <> 'array' then
+    raise exception 'Cevaplar geçersiz.';
+  end if;
+  for e in select * from jsonb_array_elements(p_cevaplar) loop
+    if jsonb_typeof(e) <> 'object' or jsonb_typeof(e -> 'soru_id') is distinct from 'string'
+       or (e ->> 'soru_id') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       or coalesce(jsonb_typeof(e -> 'secenek_id'), 'null') not in ('string', 'null') then
+      raise exception 'Cevaplar geçersiz.';
+    end if;
+  end loop;
+  if (select count(distinct e2 ->> 'soru_id') from jsonb_array_elements(p_cevaplar) e2) <> jsonb_array_length(p_cevaplar) then
+    raise exception 'Cevaplar geçersiz.';
+  end if;
+  if exists (select 1 from jsonb_array_elements(p_cevaplar) e2
+             where not exists (select 1 from egitim_test_items i where i.test_id = t.id and i.question_id = (e2 ->> 'soru_id')::uuid)) then
+    raise exception 'Cevaplar bu teste ait değil.';
+  end if;
+  if exists (select 1 from jsonb_array_elements(p_cevaplar) e2
+             join egitim_questions q on q.id = (e2 ->> 'soru_id')::uuid
+             where nullif(e2 ->> 'secenek_id', '') is not null
+               and not exists (select 1 from jsonb_array_elements(q.options) o where o ->> 'id' = e2 ->> 'secenek_id')) then
+    raise exception 'Geçersiz seçenek.';
+  end if;
+  update egitim_test_items i set
+      chosen_option = nullif(cv.sec, ''),
+      correct = coalesce(nullif(cv.sec, '') = q.correct_option, false)
+    from egitim_questions q
+    left join (select (e2 ->> 'soru_id')::uuid as qid, e2 ->> 'secenek_id' as sec from jsonb_array_elements(p_cevaplar) e2) cv on true
+    where i.test_id = t.id and q.id = i.question_id and cv.qid is not distinct from i.question_id;
+  update egitim_test_items i set chosen_option = null, correct = false
+    where i.test_id = t.id and i.correct is null;
+  select count(*), count(*) filter (where correct) into n, c from egitim_test_items where test_id = t.id;
+  puan := round(100.0 * c / n)::int;
+  gecti := puan >= 80;
+  if not gecti then
+    select coalesce(array_agg(distinct q.subsection_id), '{}') into tekrar
+      from egitim_test_items i join egitim_questions q on q.id = i.question_id
+      join egitim_subsections s on s.id = q.subsection_id
+      left join egitim_subsection_progress x on x.assignment_id = a.id and x.subsection_id = s.id
+      where i.test_id = t.id and not i.correct and s.archived_at is null and not coalesce(x.excluded, false);
+    update egitim_subsection_progress set round = round + 1, completed_at = null
+      where assignment_id = a.id and subsection_id = any (tekrar) and not excluded;
+    select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'baslik', s.title) order by s.sort_order, s.id), '[]'::jsonb) into tk
+      from egitim_subsections s where s.id = any (tekrar);
+  else
+    update egitim_section_progress set test_passed_at = now()
+      where assignment_id = a.id and section_id = t.section_id and test_passed_at is null;
+  end if;
+  update egitim_tests set submitted_at = now(), score = puan, passed = gecti, repeat_subsections = tekrar where id = t.id;
+  return jsonb_build_object('puan', puan, 'gecti', gecti, 'tekrar', tk);
+end $$;
+revoke execute on function public.egitim_test_gonder(uuid, jsonb) from public, anon;
+grant execute on function public.egitim_test_gonder(uuid, jsonb) to authenticated, service_role;
