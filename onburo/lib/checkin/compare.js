@@ -102,10 +102,10 @@ export function runCheck({ pms, vouchers, parse, settings }) {
     const vid = v.keys.find(Boolean) || f.name;
     const cand = v.keys.map(k => (k ? byNo.get(k) : null)).find(Boolean) || null;
     const allGuests = rm => [...rm.guests.ADT, ...rm.guests.CHD, ...rm.guests.INF].join(', ');
-    if (!cand) { push({ kind: 'unmatched', status: 'err', voucher_no: vid, room_no: '', agency: '', guests: v.rooms.map(allGuests).join(' | '), template: v.template, diffs: [{ field: 'Voucher no', text: 'PMS raporunda bu voucher no yok', level: 'err' }] }); continue; }
+    if (!cand) { push({ kind: 'unmatched', status: 'err', voucher_no: vid, room_no: '', agency: '', guests: v.rooms.map(allGuests).join(' | '), template: v.template, notInPms: true, giris: v.rooms[0]?.giris, cikis: v.rooms[0]?.cikis, oda: v.rooms.map(x => x.oda).filter(Boolean).join(' | '), diffs: [{ field: 'Voucher no', text: 'PMS raporunda bu voucher no yok', level: 'err' }] }); continue; }
     let free = [...cand];
     for (const rm of v.rooms) {
-      if (!free.length) { push({ kind: 'match', status: 'err', voucher_no: vid, room_no: '', agency: cand[0].agency, guests: allGuests(rm), template: v.template, diffs: [{ field: 'Oda', text: `PMS'te karşılığı yok: ${allGuests(rm)}`, level: 'err' }] }); continue; }
+      if (!free.length) { push({ kind: 'match', status: 'err', voucher_no: vid, room_no: '', agency: cand[0].agency, guests: allGuests(rm), template: v.template, notInPms: true, giris: rm.giris, cikis: rm.cikis, oda: rm.oda, diffs: [{ field: 'Oda', text: `PMS'te karşılığı yok: ${allGuests(rm)}`, level: 'err' }] }); continue; }
       let r = free[0], best = -1;
       for (const x of free) { const s = similarity(rm, x); if (s > best) { r = x; best = s; } }
       free = free.filter(x => x !== r); seen.add(r);

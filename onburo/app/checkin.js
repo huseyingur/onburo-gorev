@@ -122,6 +122,7 @@ function Results({ c, res, setRes }) {
   const shown = useMemo(() => res.rows.filter(r => r.kind === 'match' && (all || r.status !== 'ok') && (f === 'all' || r.status === f) && match(r))
     .sort((a, b) => ['err', 'warn', 'ok'].indexOf(a.status) - ['err', 'warn', 'ok'].indexOf(b.status)), [res, all, q, f]); // eslint-disable-line react-hooks/exhaustive-deps
   const unm = res.rows.filter(r => r.kind === 'unmatched' && (all || r.status !== 'ok') && match(r));
+  const noPms = res.rows.filter(r => r.notInPms && match(r)); // voucher var, PMS'te yok
   const tr = r => res.track[r.id] || {};
   const setTrack = (r, patch) => {
     const next = { ...tr(r), ...patch };
@@ -196,6 +197,15 @@ function Results({ c, res, setRes }) {
       <table className="rtable"><thead><tr><th>Durum</th><th>Oda No</th><th>Acenta</th><th>Voucher No</th><th>Misafirler</th><th>Farklar</th><th>Takip</th></tr></thead><tbody>
         {shown.map(r => (<RowView key={r.id} locked={locked} r={r} open={open === r.id} toggle={() => setOpen(open === r.id ? null : r.id)} t={tr(r)} onTrack={p => setTrack(r, p)} persist={n => persist(r, n)} />))}
       </tbody></table>)}
+
+    {noPms.length > 0 && (<>
+      <h2>PMS'te olmayan voucherlar ({noPms.length})</h2>
+      <p className="meta">Voucher'ı gelen ama PMS giriş listesinde karşılığı bulunamayan odalar. Acente, voucher formatındaki acentedir.</p>
+      <table className="rtable"><thead><tr><th>Acente</th><th>Misafirler</th><th>Voucher No</th><th>Giriş – Çıkış</th><th>Oda tipi</th></tr></thead><tbody>
+        {noPms.map(r => (<tr key={r.id}><td data-label="Acente">{r.template || r.agency || '—'}</td><td data-label="Misafirler">{r.guests || '—'}</td><td data-label="Voucher No">{r.voucher_no}</td>
+          <td data-label="Giriş – Çıkış">{[r.giris, r.cikis].map(d => (d ? d.split('-').reverse().join('.') : '—')).join(' – ')}</td><td data-label="Oda tipi">{r.oda || '—'}</td></tr>))}
+      </tbody></table>
+    </>)}
 
     <h2>Eşleşmeyenler</h2>
     <p className="meta">PMS'te bulunamayan voucherlar ve voucher'ı yüklenmeyen PMS satırları.</p>

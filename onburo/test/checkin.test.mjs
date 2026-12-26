@@ -275,3 +275,10 @@ test('PMS oda tipi tam ad olarak gelirse koda çevrilip eşleştirilir', () => {
   assert.equal(hata(run('CORNER DELUXE ROOM')), 1);
   assert.equal(hata(run('JUNIOR SUITE')), 1);
 });
+
+test('PMS\'te olmayan voucher özet listesi için işaretlenir', () => {
+  const parse = () => ({ template: 'MTS Tur', keys: ['999'], rooms: [{ oda: 'SUPERIOR ROOM', giris: '2026-12-26', cikis: '2026-12-28', guests: { ADT: ['ALİ VELİ'], CHD: [], INF: [] } }] });
+  const r = runCheck({ pms: [], vouchers: [{ name: 'a.pdf', text: 'x' }], parse, settings: {} });
+  const x = r.rows.find(y => y.notInPms);
+  assert.ok(x); assert.equal(x.template, 'MTS Tur'); assert.equal(x.guests, 'ALİ VELİ'); assert.equal(x.giris, '2026-12-26');
+});
