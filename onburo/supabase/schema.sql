@@ -6122,3 +6122,151 @@ begin
 end $$;
 revoke execute on function public.egitim_test_gonder(uuid, jsonb) from public, anon;
 grant execute on function public.egitim_test_gonder(uuid, jsonb) to authenticated, service_role;
+
+-- ===== Mentor onayı ve yayın sonrası kuralları =====
+-- İç: atamanın sıradaki bölümü = programın arşivlenmemiş bölümlerinden bu atamada satırı olmayan, en küçük (sort_order, id) olan.
+-- Bölüm sırası sonradan değişse de bitmiş bölümler (satırı olanlar) etkilenmez. Yoksa null. Yalnızca iç kullanım.
+create function public.egitim_sonraki_bolum(p_assignment uuid) returns uuid
+language sql stable security definer set search_path = public as $$
+  select s.id from egitim_sections s
+  join egitim_assignments a on a.id = p_assignment and a.program_id = s.program_id
+  where s.archived_at is null
+    and not exists (select 1 from egitim_section_progress sp where sp.assignment_id = a.id and sp.section_id = s.id)
+  order by s.sort_order, s.id limit 1 $$;
+revoke execute on function public.egitim_sonraki_bolum(uuid) from public, anon, authenticated;
+grant execute on function public.egitim_sonraki_bolum(uuid) to service_role;
+
+-- İç: bölümü atama için şimdi açar (hedef gün sayısı bugünden başlar). Satır varsa dokunmaz. Yalnızca iç kullanım.
+create function public.egitim_bolum_ac(p_assignment uuid, p_section uuid) returns void
+language sql security definer set search_path = public as $$
+  insert into egitim_section_progress (assignment_id, section_id, opened_at, due_on)
+  select p_assignment, s.id, now(), (now() at time zone 'Europe/Nicosia')::date + s.target_days
+  from egitim_sections s where s.id = p_section
+  on conflict (assignment_id, section_id) do nothing $$;
+revoke execute on function public.egitim_bolum_ac(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.egitim_bolum_ac(uuid, uuid) to service_role;
+
+-- Mentor onayı ("Tamam"): çağıran atamadaki mentor, yedek mentor (ikisi de hâlâ mentor grubunda) veya Yönetici / Manager olmalı ve
+-- atamadaki kişi olmamalı (aksi halde 42501; olmayan atama için de aynı hata). Atama satırı kilitlenir; bölümün testi geçilmiş ve onay
+-- verilmemiş olmalı. Onaydan sonra sıradaki bölüm: yayında ise hemen açılır ('acildi'), yayında değilse 'hazirlaniyor'
+-- (yayınlanınca egitim_yayin_sonrasi açar), hiç yoksa atama 'tamamlandi' diye kapanır. İkinci çağrı hata verir.
+create function public.egitim_mentor_tamam(p_assignment uuid, p_section uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare a egitim_assignments%rowtype; sp egitim_section_progress%rowtype; nxt egitim_sections%rowtype;
+begin
+  if my_role() is null or not egitim_mentor_gorebilir(p_assignment) then
+    raise exception 'Bu işlem için yetkiniz yok.' using errcode = '42501';
+  end if;
+  select * into a from egitim_assignments where id = p_assignment for update;
+  if not found or a.profile_id = auth.uid() then
+    raise exception 'Bu işlem için yetkiniz yok.' using errcode = '42501';
+  end if;
+  if a.closed_reason = 'iptal' then
+    raise exception 'Bu atama kapatıldı.';
+  end if;
+  if not exists (select 1 from profiles where id = a.profile_id and active) then
+    raise exception 'Pasif kişi için onay verilemez.';
+  end if;
+  select * into sp from egitim_section_progress where assignment_id = a.id and section_id = p_section;
+  if not found or sp.opened_at > now() then
+    raise exception 'Bu bölüm henüz açılmadı.';
+  end if;
+  if sp.mentor_ok_at is not null then
+    raise exception 'Bu bölüm zaten onaylandı.';
+  end if;
+  if sp.test_passed_at is null then
+    raise exception 'Bölüm testi geçilmeden onay verilemez.';
+  end if;
+  update egitim_section_progress set mentor_ok_at = now(), mentor_ok_by = auth.uid() where id = sp.id;
+  select * into nxt from egitim_sections where id = egitim_sonraki_bolum(a.id);
+  if not found then
+    update egitim_assignments set closed_at = now(), closed_reason = 'tamamlandi' where id = a.id;
+    return 'tamamlandi';
+  end if;
+  if nxt.published_at is null then
+    return 'hazirlaniyor';
+  end if;
+  perform egitim_bolum_ac(a.id, nxt.id);
+  return 'acildi';
+end $$;
+revoke execute on function public.egitim_mentor_tamam(uuid, uuid) from public, anon;
+grant execute on function public.egitim_mentor_tamam(uuid, uuid) to authenticated, service_role;
+
+-- Mentorun listesi: çağıranın mentor veya yedek mentor olduğu AÇIK atamalar (Yönetici / Manager hepsini görür); pasif kişiler ve kendi ataması yok.
+-- [{assignment_id, kisi: {id, ad, grup}, bolum: {id, baslik} | null, durum, puan, due_on, geciken, mentor_yok}]. bolum, atamanın onay bekleyen/devam eden
+-- bölümüdür; sıradaki bölüm hazırlanıyorsa null ve durum 'hazirlaniyor' (yayında olmayan bölümün başlığı sızmaz). puan: o bölümün son gönderilen testi.
+-- mentor_yok: ne mentor ne yedek mentor hâlâ aktif mentor grubunda (yalnızca Yönetici / Manager onaylayabilir). Sıra: onay bekleyen, geciken, ad.
+create function public.egitim_mentor_listesi() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare bugun date := (now() at time zone 'Europe/Nicosia')::date; res jsonb;
+begin
+  if my_role() is null then
+    return '[]'::jsonb;
+  end if;
+  select coalesce(jsonb_agg(r.item order by r.sira, r.ad, r.aid), '[]'::jsonb) into res from (
+    select a.id as aid, p.full_name as ad,
+      case when d.durum = 'mentor_bekliyor' then 0 when d.durum = 'devam' and cur.due_on < bugun then 1 else 2 end as sira,
+      jsonb_build_object(
+        'assignment_id', a.id,
+        'kisi', jsonb_build_object('id', p.id, 'ad', p.full_name, 'grup', p.user_group),
+        'bolum', case when cur.section_id is not null then jsonb_build_object('id', s.id, 'baslik', s.title) end,
+        'durum', d.durum,
+        'puan', (select t.score from egitim_tests t
+                 where t.assignment_id = a.id and t.section_id = cur.section_id and t.submitted_at is not null
+                 order by t.attempt_no desc limit 1),
+        'due_on', cur.due_on,
+        'geciken', (d.durum = 'devam' and cur.due_on < bugun),
+        'mentor_yok', not (egitim_mentor_olabilir(a.mentor_id) or egitim_mentor_olabilir(a.backup_mentor_id))) as item
+    from egitim_assignments a
+    join profiles p on p.id = a.profile_id and p.active
+    left join lateral (select x.* from egitim_section_progress x
+                       where x.assignment_id = a.id and x.mentor_ok_at is null order by x.opened_at desc limit 1) cur on true
+    left join egitim_sections s on s.id = cur.section_id
+    cross join lateral (select case when cur.section_id is null then 'hazirlaniyor'
+                               else egitim_bolum_durumu(a.id, cur.section_id) end as durum) d
+    where a.closed_at is null and a.profile_id <> auth.uid()
+      and (wiki_is_editor() or ((a.mentor_id = auth.uid() or a.backup_mentor_id = auth.uid()) and egitim_mentor_olabilir(auth.uid())))
+  ) r;
+  return res;
+end $$;
+revoke execute on function public.egitim_mentor_listesi() from public, anon;
+grant execute on function public.egitim_mentor_listesi() to authenticated, service_role;
+
+-- Yayın sonrası kancası (v70'teki boş gövdenin yerine geçer; imza aynı, tarayıcı rollerine KAPALI). p_new_subsections: bu yayınla canlıya giren
+-- alt bölümler. (a) Her yeni alt bölüm için, bu bölümde kendisinden SONRAKİ bir alt bölümü tamamlamış, testi geçmiş (bölümü bitirmiş
+-- olanlar dahil: onay testi geçmeyi gerektirir) veya bir test başlatmış her AÇIK atamaya excluded satırı yazılır: ilerisini görmüş kişiye geriye dönük zorunluluk yüklenmez. Geride kalana satır
+-- yazılmaz: yeni alt bölüm ona zorunludur. Kapalı atamalara dokunulmaz. (b) Bölüm yayındaysa, sıradaki bölümü bu bölüm olan ve açılmamış
+-- bölümü bekleyen (tüm açılmış bölümleri onaylı) açık atamalarda bölüm şimdi açılır. Tekrar çağrılırsa bir şey değişmez.
+create or replace function public.egitim_yayin_sonrasi(p_section uuid, p_new_subsections uuid[]) returns void
+language plpgsql security definer set search_path = public as $$
+declare sec egitim_sections%rowtype; a record;
+begin
+  select * into sec from egitim_sections where id = p_section;
+  if not found or sec.archived_at is not null then
+    return;
+  end if;
+  if coalesce(cardinality(p_new_subsections), 0) > 0 then
+    insert into egitim_subsection_progress (assignment_id, subsection_id, excluded)
+    select sp.assignment_id, n.id, true
+    from egitim_section_progress sp
+    join egitim_assignments x on x.id = sp.assignment_id and x.closed_at is null
+    join egitim_subsections n on n.section_id = sp.section_id and n.id = any (p_new_subsections)
+    where sp.section_id = p_section
+      and (sp.test_passed_at is not null
+           or exists (select 1 from egitim_tests t where t.assignment_id = sp.assignment_id and t.section_id = sp.section_id)
+           or exists (select 1 from egitim_subsections l
+                      join egitim_subsection_progress y on y.subsection_id = l.id and y.assignment_id = sp.assignment_id and y.completed_at is not null
+                      where l.section_id = p_section and l.archived_at is null and (l.sort_order, l.id) > (n.sort_order, n.id)))
+    on conflict (assignment_id, subsection_id) do nothing;
+  end if;
+  if sec.published_at is not null then
+    for a in select x.id from egitim_assignments x
+             where x.closed_at is null and x.program_id = sec.program_id
+               and not exists (select 1 from egitim_section_progress y where y.assignment_id = x.id and y.mentor_ok_at is null)
+               and egitim_sonraki_bolum(x.id) = sec.id
+             for update of x
+    loop
+      perform egitim_bolum_ac(a.id, sec.id);
+    end loop;
+  end if;
+end $$;
