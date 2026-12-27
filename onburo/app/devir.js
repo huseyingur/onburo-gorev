@@ -8,6 +8,8 @@ import { useLoad, Loaded } from './data';
 import { SHIFT_NAME, nameOf } from './common';
 import { Field, Msg, Empty, toast, ask, errText } from './ui';
 import { PendingChecksCard } from './checkin-onay';
+import { ozetReport } from '../lib/ozet/report';
+import { savePdf } from './pdfsave';
 
 const SHIFT_KEYS = ['A', 'B', 'C'];
 const startMs = (d, s) => new Date(zonedIso(s === 'C' ? addDays(d, 1) : d, SHIFT_START[s])).getTime();
@@ -289,8 +291,45 @@ const print = e => {
   window.print();
 };
 
+/* Devir kaydının "Özet" formatındaki raporu: yalnızca açılınca (lazy) yüklenir; yetkisiz kullanıcıda sessizce gizlenir */
+function OzetInline({ id }) {
+  const [state, setState] = useState(null);
+  useEffect(() => {
+    let live = true;
+    setState({ loading: true });
+    supabase.rpc('vardiya_ozeti', { p_id: id }).then(({ data, error }) => {
+      if (!live) return;
+      if (error || !data) { setState({ hidden: true }); return; }
+      setState({ model: ozetReport(data) });
+    });
+    return () => { live = false; };
+  }, [id]);
+  if (!state || state.loading) return <p className="meta">Özet yükleniyor…</p>;
+  if (state.hidden || !state.model) return null;
+  const { model } = state;
+  return (
+    <div className="ozet-inline">
+      <h3>Vardiya Özeti</h3>
+      <div className="toolbar"><button type="button" className="btn ghost sm" onClick={() => savePdf(model)}>Özeti PDF indir</button></div>
+      <p><b>{model.status}</b></p>
+      {model.meta.map(([k, v]) => <p key={k} className="meta">{k}: {v}</p>)}
+      <p className="meta">{model.summary.map(([k, v]) => `${k}: ${v}`).join(' · ')}</p>
+      {model.sections.map(sec => (
+        <div key={sec.title} style={{ marginTop: 12 }}>
+          <h4 style={{ marginBottom: 4 }}>{sec.title}</h4>
+          {!sec.rows.length ? <p className="meta">{sec.empty}</p> : (
+            <table className="rtable"><thead><tr>{sec.head.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>
+              {sec.rows.map((row, i) => <tr key={i}>{row.map((v, n) => <td key={n} data-label={sec.head[n]} className="pre">{v}</td>)}</tr>)}
+            </tbody></table>)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function DevirlerScreen({ c }) {
   const [days, setDays] = useState(14);
+  const [openIds, setOpenIds] = useState(() => new Set());
   const s = useLoad(async () => {
     const from = addDays(opDayStr(), -days);
     const [list, first] = await Promise.all([
@@ -317,7 +356,7 @@ export function DevirlerScreen({ c }) {
       {missing.length > 0 && <div className="notice is-warn" role="alert"><b>{missing.length} vardiya kapatılmadı:</b> <span>{missing.slice(0, 9).map(o => label(o.date, o.shift)).join(', ')}{missing.length > 9 ? '…' : ''}</span></div>}
       {!list.length && <Empty title="Bu dönemde devir kaydı yok">Kayıtlar "Vardiyayı Kapat" ile oluşur.</Empty>}
       {list.map(r => (
-        <details className="card" key={r.id}>
+        <details className="card" key={r.id} onToggle={e => { if (e.target.open) setOpenIds(set => new Set(set).add(r.id)); }}>
           <summary>
             <b>{label(r.duty_date, r.shift)}</b> <span className={`badge ${STATUS[r.status][1]}`}>{STATUS[r.status][0]}</span>
             <div className="meta">{c.names[r.giver] || '—'} → {c.names[r.receiver] || '—'} · {(r.snapshot.tasks || []).length} devredilen görev · {(r.snapshot.notes || []).length} açık not</div>
@@ -327,6 +366,7 @@ export function DevirlerScreen({ c }) {
             <CashPhoto path={r.cash_path} /></p>
           {r.status === 'iade' && <div className="notice is-warn">İade eden: {c.names[r.rejected_by] || '—'} · {fmtDT(r.rejected_at)} · {r.reject_reason}</div>}
           <Snapshot s={r.snapshot} />
+          {openIds.has(r.id) && <OzetInline id={r.id} />}
           <div className="actions"><button type="button" className="btn ghost" onClick={print}>Yazdır / PDF</button></div>
         </details>
       ))}
