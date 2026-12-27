@@ -32,6 +32,7 @@ export async function GET(req) {
   if (genError) console.error('cron: görevler üretilemedi', genError.message);
   await db.from('audit_log').delete().lt('at', new Date(Date.now() - 365 * 24 * 3600e3).toISOString()); // denetim kayıtları bir yıl saklanır
   await db.from('login_attempts').delete().lt('at', new Date(Date.now() - 24 * 3600e3).toISOString()); // eski giriş denemelerini temizle
+  await db.from('app_errors').delete().lt('at', new Date(Date.now() - 90 * 24 * 3600e3).toISOString()); // ekran hatası kayıtları 90 gün saklanır
   await db.rpc('purge_checkin_reports'); // check-in kontrol raporları ve vardiya oturumları saklama süresi (varsayılan 30 gün) sonunda silinir
   await db.from('app_presence').delete().lt('slot', new Date(Date.now() - 30 * 24 * 3600e3).toISOString()); // kullanım kayıtları 30 gün saklanır
 
