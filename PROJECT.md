@@ -145,7 +145,7 @@ onburo-gorev/
 | Shift closing (v55) | `shift_closings`; `handover_notes.closed_at` / `closed_by` |
 | Check-in Kontrol (v46, v47, v57, v69) | `kb_sessions`, `kb_entries` (registration forms), `eb_sessions`, `eb_entries` (missing ID / phone control, v69), `checkin_reports`, `checkin_report_rows`, `checkin_settings`, `concept_map`, `room_alias`, `checkin_room_map` |
 | Bilgi Merkezi (v66) | `wiki_pages` (published pages), `wiki_drafts` (one draft per page, optimistic lock), `wiki_page_versions` (replaced versions), `wiki_feedback` ("info wrong / did not understand") |
-| Eğitim stage 2 (v76) | `egitim_assignments` (one open per person, mentor, backup), `egitim_section_progress` (opened, `due_on`, test passed, mentor OK), `egitim_subsection_progress` (completed / excluded), `egitim_answers`, `egitim_tests` + `egitim_test_items` (drawn questions, score). Browser: select-only; writes only through `egitim_*` functions |
+| Eğitim stage 2 (v77) | `egitim_assignments` (one open per person, mentor, backup), `egitim_section_progress` (opened, `due_on`, test passed, mentor OK), `egitim_subsection_progress` (completed / excluded), `egitim_answers`, `egitim_tests` + `egitim_test_items` (drawn questions, score). Browser: select-only; writes only through `egitim_*` functions |
 | Eğitim (v70) | `egitim_programs` (one active program per position), `egitim_sections` (main sections, `target_days`, `test_size`), `egitim_subsections` (lessons: blocks), `egitim_questions` (options, `correct_option`, `test_only`), `egitim_drafts` (one draft per section, optimistic lock) |
 | Court | `court_apartments`, `court_reservations`, `court_log` (v75) |
 | Other | `app_presence`, `handover_notes`, `announcements`, `announcement_reads`, `announcement_files`, `audit_log`, `login_attempts` (service role only) |
@@ -303,7 +303,7 @@ No code for either until its requirements are approved.
 
 ### 11.1 Onboarding, training and performance evaluation
 
-**Status (2026-12-19):** the first stage, the Knowledge Center (Bilgi Merkezi), is built (v66, §11.4). Stages 1 and 2 of onboarding (**Eğitim**: content writing, v70; assignment, learning, section tests and mentor approval, v76; §11.5) are built. The report and badge (stage 3, planned as v77), regular training and the quarterly performance evaluation are **not built yet**. v71 to v75 are the security, performance and unrelated migrations.
+**Status (2026-12-19):** the first stage, the Knowledge Center (Bilgi Merkezi), is built (v66, §11.4). Stages 1 and 2 of onboarding (**Eğitim**: content writing, v70; assignment, learning, section tests and mentor approval, v77; §11.5) are built. The report and badge (stage 3, planned as v77), regular training and the quarterly performance evaluation are **not built yet**. v71 to v75 are the security, performance and unrelated migrations.
 
 Four parts: Knowledge Center, onboarding, continuous training, quarterly performance reviews with development plans. One hotel first, data model ready for about 100.
 
@@ -377,7 +377,7 @@ The Yönetici owns the backup: admin list → "Dışa aktar (yedek)" downloads a
 
 Metrics: `onburo/supabase/wiki_metrics.sql` (read-only queries, run by hand in the SQL Editor: open feedback and the age of the oldest, median time to resolve, pages not updated for 90 days, pages per category). One manual measure: once a month the Yönetici asks three staff members "Son ay Bilgi Merkezi'nde aradığınızı buldunuz mu?".
 
-### 11.5 Eğitim: content writing and learning (stage 1 v70, stage 2 v76)
+### 11.5 Eğitim: content writing and learning (stage 1 v70, stage 2 v77)
 
 Decided on 2026-12-20 (12 decisions; the design document and mockups are private pages held by the owner). Only the Yönetici and Manager (`role = 'admin'`, `wiki_is_editor()`) can open `#egitim`; staff, supervisors and mentors see nothing in this stage.
 
@@ -398,7 +398,7 @@ Decided on 2026-12-20 (12 decisions; the design document and mockups are private
 - The position list appears three times in `migration_v70.sql` and once in `EGITIM_GRUPLARI`; a new position needs all four (a test compares them with `GROUPS`).
 - Content is Turkish only; no AI draft path yet (a future tool may only add sourced drafts, never publish).
 
-#### Stage 2 (v76): assignment and learning
+#### Stage 2 (v77): assignment and learning
 
 Same 12 decisions. The page `#egitim` now has three views by person: **Yönetici and Manager** see Programlar (stage 1), **Atama** and **Mentor**; **staff with an assignment** see "Eğitimim" (sections with status badge and days left, a section page, lessons, section test); **mentors** (Süpervizör, Shift Leader, Yönetici, Manager with at least one mentee) see the Mentor tab. The menu item shows only to those people (`menuGorunur` in `lib/egitim/durum.js`; the page itself stays closed to everyone else). There is no push or e-mail and no menu badge yet (the badge is stage 3).
 
@@ -412,10 +412,10 @@ Same 12 decisions. The page `#egitim` now has three views by person: **Yönetici
 
 **Lesson feedback.** Each lesson has "Bu bilgi yanlış / anlamadım" (`FeedbackSheet`); it is stored in `wiki_feedback` with `subsection_id` and appears in the Bilgi Merkezi notification list with source "Ders" and a link to the section editor.
 
-**Applying.** `migration_v76.sql` after v75 (live order: … v72 → v73 → v74 → v75 → v76; v70 Eğitim stage 1 must be in). It creates six tables and the functions above, and **replaces** the three stage-1 placeholder hooks, the `wiki_feedback_add` policy (and makes `wiki_feedback.page_id` nullable) and the `egitim_foto_okuma` storage policy (staff read the photos of lessons they can open). Staff and mentor behaviour needs the sample program (`supabase/ornek/`, test branch only) published.
+**Applying.** `migration_v77.sql` after v76 (live order: … v72 → v73 → v74 → v75 → v76 → v77; v70 Eğitim stage 1 must be in). It creates six tables and the functions above, and **replaces** the three stage-1 placeholder hooks, the `wiki_feedback_add` policy (and makes `wiki_feedback.page_id` nullable) and the `egitim_foto_okuma` storage policy (staff read the photos of lessons they can open). Staff and mentor behaviour needs the sample program (`supabase/ornek/`, test branch only) published.
 
 **Known limits (stage 2).**
-- No report, badge, regular re-assignment ("tekrar okunmalı") or performance evaluation yet (v77 and later).
+- No report, badge, regular re-assignment ("tekrar okunmalı") or performance evaluation yet (v78 and later).
 - A mentor cannot leave a note and cannot send a section back (by design: one "Tamam" only).
 - Test answers in progress are kept in the browser (`sessionStorage`) so a refresh does not lose them; the server holds the drawn questions.
 - Archiving an unpublished section that someone is waiting for does not open the next published section until the next publish.

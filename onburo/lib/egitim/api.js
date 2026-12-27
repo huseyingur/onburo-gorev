@@ -1,6 +1,6 @@
 /* Eğitim 2. aşama: veritabanı işlevlerinin (RPC) ince sarmalayıcıları. `db` Supabase istemcisidir; testlerde sahtesi verilir
    (test/helpers/fake-db.mjs). Doğru cevap, bölüm kilidi ve onay veritabanında denetlenir; burada yalnızca çağrı ve hata iletimi vardır.
-   RPC tablosu işlev adlarını ve parametre sırasını tutar; test/egitim-api.test.mjs bunu supabase/migration_v76.sql ile karşılaştırır. */
+   RPC tablosu işlev adlarını ve parametre sırasını tutar; test/egitim-api.test.mjs bunu supabase/migration_v77.sql ile karşılaştırır. */
 import { errText } from '../errtext.js';
 
 export const RPC = {

@@ -1,6 +1,6 @@
--- v76: Eğitim (onboarding) 2. aşama — atama ve öğrenme: atama, ilerleme, cevap, bölüm testi tabloları; atama / öğrenme / test / mentor
+-- v77: Eğitim (onboarding) 2. aşama — atama ve öğrenme: atama, ilerleme, cevap, bölüm testi tabloları; atama / öğrenme / test / mentor
 -- onayı işlevleri; ders için "Bu bilgi yanlış / anlamadım" bildirimi; personelin ders fotoğraflarını okuması.
--- UYGULAMA SIRASI: v75'ten sonra (v70 Eğitim 1. aşama uygulanmış olmalı), Supabase > SQL Editor'de bir kez çalıştırın.
+-- UYGULAMA SIRASI: v76'dan sonra (v70 Eğitim 1. aşama uygulanmış olmalı), Supabase > SQL Editor'de bir kez çalıştırın.
 -- Kodu yayınlamadan ÖNCE çalıştırın (uygulama bu nesnelere dayanır).
 -- BU DOSYA MEVCUT NESNELERİ DEĞİŞTİRİR (yalnızca yeni nesne eklemez):
 --   * public.egitim_bolum_arsiv_engeli(uuid), public.egitim_program_arsiv_engeli(uuid), public.egitim_yayin_sonrasi(uuid, uuid[])

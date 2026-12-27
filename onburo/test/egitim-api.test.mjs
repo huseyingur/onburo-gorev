@@ -1,6 +1,6 @@
 // Çalıştırma: cd onburo && node --test test/egitim-api.test.mjs
 // Eğitim 2. aşama RPC sarmalayıcıları (lib/egitim/api.js): doğru işlev adı ve parametre adlarıyla çağrılır, hata fırlatılır,
-// ve sarmalayıcıların imzaları supabase/migration_v76.sql ile birebir uyumludur.
+// ve sarmalayıcıların imzaları supabase/migration_v77.sql ile birebir uyumludur.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -91,14 +91,14 @@ test('rpcHata: yetki, ağ ve teknik hatalarda genel Türkçe ileti; sunucu iç a
 });
 
 // ----- Sarmalayıcılar ile migration arasındaki sapmayı yakalar -----
-const SQL = readFileSync(new URL('../supabase/migration_v76.sql', import.meta.url), 'utf8');
+const SQL = readFileSync(new URL('../supabase/migration_v77.sql', import.meta.url), 'utf8');
 function sqlParametreleri(ad) {
   const m = new RegExp(`create (?:or replace )?function public\\.${ad}\\(([^)]*)\\)`).exec(SQL);
-  assert.ok(m, `migration_v76.sql içinde ${ad} yok`);
+  assert.ok(m, `migration_v77.sql içinde ${ad} yok`);
   return m[1].split(',').map((x) => x.trim().split(/\s+/)[0]).filter(Boolean);
 }
 
-test('RPC tablosu: her sarmalayıcının işlev adı ve parametre adları migration_v76.sql ile aynı', () => {
+test('RPC tablosu: her sarmalayıcının işlev adı ve parametre adları migration_v77.sql ile aynı', () => {
   const adlar = Object.keys(api.RPC);
   assert.deepEqual(adlar.sort(), ['altBolumler', 'ata', 'atamaDegistir', 'atamaKapat', 'benim', 'ders', 'mentorListesi', 'mentorTamam', 'soruCevapla', 'soruSonraki', 'testBaslat', 'testGonder', 'topluAta']);
   for (const k of adlar) assert.deepEqual(sqlParametreleri(api.RPC[k].ad), api.RPC[k].args, k);

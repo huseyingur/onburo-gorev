@@ -6,7 +6,7 @@ import { EGITIM_GRUPLARI } from './taslak.js';
 import { bolumDurumu, kalanGunMetni } from './durum.js';
 import { programAdi } from './ozet.js';
 
-// migration_v76.sql: egitim_mentor_olabilir ile aynı gruplar (test/egitim-atama.test.mjs karşılaştırır)
+// migration_v77.sql: egitim_mentor_olabilir ile aynı gruplar (test/egitim-atama.test.mjs karşılaştırır)
 export const MENTOR_GRUPLARI = ['supervisor', 'shift_leader', 'admin', 'manager'];
 
 const grupAdi = (g) => GROUPS[g]?.label ?? '';

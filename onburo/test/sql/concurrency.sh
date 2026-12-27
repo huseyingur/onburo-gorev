@@ -31,7 +31,7 @@ psqlq() { "$PGBIN/psql" -X -q -tA -v ON_ERROR_STOP=1 -h "$WORK" -p "$PORT" -U po
 psqln() { "$PGBIN/psql" -X -q -tA -v ON_ERROR_STOP=0 -h "$WORK" -p "$PORT" -U postgres -d postgres "$@"; }
 
 cd "$ROOT"
-for f in test/sql/stub.sql supabase/migration_v66.sql supabase/migration_v70.sql supabase/migration_v76.sql test/sql/egitim_kurulum.inc.sql; do
+for f in test/sql/stub.sql supabase/migration_v66.sql supabase/migration_v70.sql supabase/migration_v77.sql test/sql/egitim_kurulum.inc.sql; do
   psqlq -f "$f" >/dev/null
 done
 # Kurulum işlem dışı çalıştı: veriler kalıcı. Ek kişiler (kişi başına ayrı atama için)

@@ -5818,7 +5818,7 @@ begin
   end if;
 end $$;
 
--- ===== v76: Eğitim (onboarding) 2. aşama — atama, ilerleme, öğrenme, test, mentor onayı, ders bildirimi (migration_v76.sql ile aynı) =====
+-- ===== v77: Eğitim (onboarding) 2. aşama — atama, ilerleme, öğrenme, test, mentor onayı, ders bildirimi (migration_v77.sql ile aynı) =====
 -- ===== Atama ve ilerleme tabloları =====
 -- Bir kişinin programı. Aynı anda en çok bir AÇIK atama (closed_at boş). Mentor boş olabilir (o zaman onayı yalnızca Yönetici ve Manager verir);
 -- yedek mentor ancak mentor varsa olur. Mentor / yedek grubu (Süpervizör, Shift Leader, Yönetici, Manager) tablolar arası kural olduğu için
