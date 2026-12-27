@@ -87,7 +87,13 @@ function CheckTab({ c, settings, res, setRes, open, onBack }) {
   const kaydet = async (out, date) => {
     setBusy('Kaydediliyor…');
     const yenile = res && DUZENLENIR.includes(res.meta.status); // aynı kaydın dosyaları yeniden yüklenir
-    const track = yenile ? tasiTakip(res.rows, res.track, out.rows) : {};
+    let track = {};
+    if (yenile) { // dosyalar okunurken yazılan notlar ekrandaki eski kopyada yoktur: veritabanındaki son hali taşınır
+      const eski = await fetchAll(() => supabase.from('checkin_report_rows').select('*').eq('report_id', res.reportId).order('sira'));
+      if (eski.error) throw eski.error;
+      const son = fromDb(res.meta, eski.data);
+      track = tasiTakip(son.rows, son.track, out.rows);
+    }
     const { data: id, error } = await supabase.rpc('voucher_kaydet', { p_id: yenile ? res.reportId : null, p_tarih: date, p_ozet: out.summary, p_rows: out.rows.map((r, i) => satir(r, i, track[r.id])), p_gun: v.gun, p_vardiya: v.vardiya });
     if (error) throw error;
     const [meta, ids] = await Promise.all([

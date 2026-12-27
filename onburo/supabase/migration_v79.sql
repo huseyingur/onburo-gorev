@@ -65,17 +65,19 @@ grant execute on function public.kontrol_atla(date,text,text,text) to authentica
    "Yapılmadı" yalnızca o vardiyada zorunlu türler için. Atlanan tür listeye girmez. Yalnızca diğer fonksiyonlar çağırır */
 create or replace function public.kontrol_eksikleri(p_date date, p_shift text) returns jsonb
 language sql stable security definer set search_path = public as $$
-  with k as (
+  with g as (  -- geçiş anı
+    select coalesce((select (value #>> '{}')::timestamptz from checkin_settings where key = 'zorunlu_baslangic'), 'infinity') as bas
+  ), k as (
     select 'kayit' as tur, id, status, created_at from kb_sessions where vardiya_gunu = p_date and vardiya = p_shift
     union all select 'voucher', id, status, created_at from checkin_reports where vardiya_gunu = p_date and vardiya = p_shift
     union all select 'eksik', id, status, created_at from eb_sessions where vardiya_gunu = p_date and vardiya = p_shift
   ), d as (
     select t.tur, t.sira,
-      (select id from k where k.tur = t.tur and k.status in ('acik','geri') order by created_at desc limit 1) as acik,
+      (select id from k, g where k.tur = t.tur and k.status in ('acik','geri') and k.created_at >= g.bas order by created_at desc limit 1) as acik,
       exists (select 1 from k where k.tur = t.tur and k.status in ('bekliyor','onaylandi')) as tamam,
       coalesce((select value -> t.tur ? p_shift from checkin_settings where key = 'zorunlu_kontroller'), false)
         and (case p_shift when 'A' then p_date + time '08:00' when 'B' then p_date + time '16:00' else (p_date + 1) + time '00:00' end) at time zone 'Europe/Nicosia'
-            >= coalesce((select (value #>> '{}')::timestamptz from checkin_settings where key = 'zorunlu_baslangic'), 'infinity') as zorunlu
+            >= (select bas from g) as zorunlu
     from (values ('kayit', 1), ('voucher', 2), ('eksik', 3)) as t(tur, sira)
   )
   select coalesce(jsonb_agg(jsonb_build_object('tur', tur, 'neden', case when acik is null then 'yapilmadi' else 'acik' end, 'id', acik) order by sira), '[]'::jsonb)

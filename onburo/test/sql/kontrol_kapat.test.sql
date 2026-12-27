@@ -39,6 +39,12 @@ select tests.check('geri gönderilen kayıt, gönderilmiş başkası olsa da eng
 select tests.check('C: başlatılıp bitirilmemiş kontrol engeller', tests.eksik('2026-12-20', 'C'), 'voucher:acik');
 select tests.check('önceki vardiyanın geri kaydı sonrakini engellemez', tests.eksik('2026-12-21', 'C'), '');
 
+-- Geçişten önce açılmış, bitirilmemiş kayıt devri engellemez
+update checkin_settings set value = '"2026-12-22T00:00:00Z"' where key = 'zorunlu_baslangic';
+insert into kb_sessions (created_by, created_at, status, vardiya_gunu, vardiya) values (tests.uid('staff'), '2026-12-21 09:00+02', 'acik', '2026-12-23', 'C');
+select tests.check('geçişten önce açılmış kayıt engellemez', tests.eksik('2026-12-23', 'C'), '');
+update checkin_settings set value = '"2000-01-01T00:00:00Z"' where key = 'zorunlu_baslangic';
+
 select tests.as_user(tests.uid('staff'));
 select tests.fails('personel kontrol atlayamaz', $$select kontrol_atla('2026-12-20', 'A', 'eksik', 'liste gelmedi')$$, 'P0001');
 select tests.denied('atlama tabloya doğrudan yazılamaz', $$insert into kontrol_atlama (duty_date, shift, tur, sebep) values ('2026-12-20', 'A', 'eksik', 'x')$$);
