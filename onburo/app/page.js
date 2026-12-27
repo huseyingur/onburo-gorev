@@ -3,6 +3,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useLiveRefresh } from './live';
 import { useBadges } from './badges';
+import { useEgitimVar } from './egitimvar';
 import { supabase, setReadOnly } from '../lib/supabase';
 import { RolesScreen, previewProfile } from './roles';
 import { usePermissions, canFor } from './perms';
@@ -90,6 +91,9 @@ function Main() {
 
   useLiveRefresh(session, hashPage, () => setVer(v => v + 1));
   const { unCount, leaveCount, wikiCount, onayCount } = useBadges({ me, isMgr, isAdmin, ver, hashPage, catList });
+  // Eğitim menüsü: ataması veya mentorluğu olanlara; önizlemede ve Yönetici / Manager için sorulmaz. Yenileme yalnızca Eğitim sayfası açıkken.
+  const egitimVarRaw = useEgitimVar({ meId: me?.active ? me.id : null, skip: !!pv || isAdmin, ver: hashPage === 'egitim' ? ver : 0 });
+  const egitimVar = pv ? false : egitimVarRaw;
   const [mineOpenCount, setMineOpenCount] = useState(null); // Bugün/Tüm ekip sekmesinde vurgu için; Mine() yükleyince bildirir
 
   const ann = useAnnouncements(me?.active ? me.id : null, ver);
@@ -138,7 +142,8 @@ function Main() {
     </div></main>
   );
 
-  const ok = allowed(hashPage, isMgr, isAdmin, can, view.user_group);
+  // Eğitim sayfası, menü bilgisi gelene kadar (null) açık kalır: ders sayfasında yenileme başka sayfaya atmasın
+  const ok = allowed(hashPage, isMgr, isAdmin, can, view.user_group, hashPage === 'egitim' ? egitimVar !== false : egitimVar === true);
   const page = ok ? hashPage : kortOnly(view.user_group) ? 'kort' : 'mine';
   const close = () => setEditing(null);
   const saved = () => { setEditing(null); bump(); };
@@ -147,7 +152,7 @@ function Main() {
 
   return (
     <>
-      <Shell page={page} isMgr={isMgr} isAdmin={isAdmin} can={can} group={view.user_group} userName={view.full_name || view.username} roleName={groupName(view)} unCount={unCount} annCount={c.pendingAnn} leaveCount={leaveCount} wikiCount={wikiCount} onayCount={onayCount} mineOpenCount={mineOpenCount} onSignOut={() => signOut()}>
+      <Shell page={page} isMgr={isMgr} isAdmin={isAdmin} can={can} group={view.user_group} egitimVar={egitimVar === true} userName={view.full_name || view.username} roleName={groupName(view)} unCount={unCount} annCount={c.pendingAnn} leaveCount={leaveCount} wikiCount={wikiCount} onayCount={onayCount} mineOpenCount={mineOpenCount} onSignOut={() => signOut()}>
         {!ok && PAGES[hashPage] && !(kortOnly(view.user_group) && hashPage === 'mine') && <div className="notice is-warn" role="alert">"{PAGES[hashPage].label}" sayfasını görme yetkiniz yok.</div>}
         {pv && <div className="notice is-warn previewbar" role="status"><b>Önizleme: {groupName(view)}</b><span>{view.full_name || view.username} · salt okunur</span><button type="button" className="btn sm push" onClick={stopPreview}>Önizlemeden çık</button></div>}
         {!pv && <NotifyPrompt />}

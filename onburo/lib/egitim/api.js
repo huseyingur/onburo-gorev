@@ -1,0 +1,50 @@
+/* Eğitim 2. aşama: veritabanı işlevlerinin (RPC) ince sarmalayıcıları. `db` Supabase istemcisidir; testlerde sahtesi verilir
+   (test/helpers/fake-db.mjs). Doğru cevap, bölüm kilidi ve onay veritabanında denetlenir; burada yalnızca çağrı ve hata iletimi vardır.
+   RPC tablosu işlev adlarını ve parametre sırasını tutar; test/egitim-api.test.mjs bunu supabase/migration_v77.sql ile karşılaştırır. */
+import { errText } from '../errtext.js';
+
+export const RPC = {
+  benim: { ad: 'egitim_benim', args: [] },
+  altBolumler: { ad: 'egitim_alt_bolumler', args: ['p_assignment', 'p_section'] },
+  ders: { ad: 'egitim_ders', args: ['p_assignment', 'p_subsection'] },
+  soruSonraki: { ad: 'egitim_soru_sonraki', args: ['p_assignment', 'p_subsection'] },
+  soruCevapla: { ad: 'egitim_soru_cevapla', args: ['p_assignment', 'p_question', 'p_option'] },
+  testBaslat: { ad: 'egitim_test_baslat', args: ['p_assignment', 'p_section'] },
+  testGonder: { ad: 'egitim_test_gonder', args: ['p_test', 'p_cevaplar'] },
+  mentorListesi: { ad: 'egitim_mentor_listesi', args: [] },
+  mentorTamam: { ad: 'egitim_mentor_tamam', args: ['p_assignment', 'p_section'] },
+  ata: { ad: 'egitim_ata', args: ['p_profile', 'p_start', 'p_mentor', 'p_backup'] },
+  topluAta: { ad: 'egitim_toplu_ata', args: ['p_group', 'p_start'] },
+  atamaDegistir: { ad: 'egitim_atama_degistir', args: ['p_assignment', 'p_mentor', 'p_backup'] },
+  atamaKapat: { ad: 'egitim_atama_kapat', args: ['p_assignment'] },
+};
+
+// Değerler RPC.args sırasıyla verilir; verilmeyen (undefined) null gider. Hata istemcinin nesnesiyle fırlatılır (rpcHata okur).
+async function cagir(db, anahtar, ...degerler) {
+  const { ad, args } = RPC[anahtar];
+  const govde = {};
+  args.forEach((a, i) => { govde[a] = degerler[i] === undefined ? null : degerler[i]; });
+  const { data, error } = await db.rpc(ad, govde);
+  if (error) throw error;
+  return data;
+}
+
+export const benim = ({ db }) => cagir(db, 'benim');
+export const altBolumler = ({ db, assignmentId, sectionId }) => cagir(db, 'altBolumler', assignmentId, sectionId);
+export const ders = ({ db, assignmentId, subsectionId }) => cagir(db, 'ders', assignmentId, subsectionId);
+export const soruSonraki = ({ db, assignmentId, subsectionId }) => cagir(db, 'soruSonraki', assignmentId, subsectionId);
+export const soruCevapla = ({ db, assignmentId, questionId, optionId }) => cagir(db, 'soruCevapla', assignmentId, questionId, optionId);
+export const testBaslat = ({ db, assignmentId, sectionId }) => cagir(db, 'testBaslat', assignmentId, sectionId);
+export const testGonder = ({ db, testId, cevaplar }) => cagir(db, 'testGonder', testId, cevaplar);
+export const mentorListesi = ({ db }) => cagir(db, 'mentorListesi');
+export const mentorTamam = ({ db, assignmentId, sectionId }) => cagir(db, 'mentorTamam', assignmentId, sectionId);
+export const ata = ({ db, profileId, start, mentorId, backupId }) => cagir(db, 'ata', profileId, start, mentorId, backupId);
+export const topluAta = ({ db, group, start }) => cagir(db, 'topluAta', group, start);
+export const atamaDegistir = ({ db, assignmentId, mentorId, backupId }) => cagir(db, 'atamaDegistir', assignmentId, mentorId, backupId);
+export const atamaKapat = ({ db, assignmentId }) => cagir(db, 'atamaKapat', assignmentId);
+
+// Ekrana gösterilecek hata metni. Sunucunun kendi Türkçe iletisi (P0001) aynen verilir; yetki, ağ ve teknik hatalar errText'in genel iletisidir.
+export function rpcHata(e) {
+  if (e && e.code === 'P0001') return typeof e.message === 'string' && e.message.trim() ? e.message : 'Beklenmeyen bir hata oluştu.';
+  return errText(e);
+}
