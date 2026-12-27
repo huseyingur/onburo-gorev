@@ -1,13 +1,13 @@
 'use client';
 /* Kayıt Belgesi Kontrol: resepsiyonistin kayıt belgesindeki oda no + isim, PMS giriş listesiyle doğrulanır.
    Yeşil: onaylanır. Sarı: bilinçli onay. Kırmızı: onaylanamaz. Listede yok: istisna kaydı (açık kalır, ikinci kişi kapatır). */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { readWorkbook } from '../lib/shiftplan';
 import { fmtDT } from '../lib/util';
 import { parsePms } from '../lib/checkin/pms';
 import { verifyEntry, reconcile } from '../lib/kayit/verify';
-import { noPhone } from '../lib/kayit/phone';
+import { noPhone, isCasino } from '../lib/kayit/phone';
 import { kayitReport } from '../lib/kayit/report';
 import { DURUM } from '../lib/onay';
 import { savePdf } from './pdfsave';
@@ -184,7 +184,7 @@ function Check({ c, sess, onSaved }) {
       {r.pmsRow && (r.pmsRow.phone === undefined
         ? <p className="notice is-warn">Yüklenen PMS listesinde telefon sütunu yok; telefon kontrol edilemedi.</p>
         : noPhone(r.pmsRow.phone)
-          ? <p className="notice is-warn" role="alert"><b>Telefon numarası yok.</b> Misafirden alıp PMS'e girin.</p>
+          ? !isCasino(r.pmsRow.agency) && <p className="notice is-warn" role="alert"><b>Telefon numarası yok.</b> Misafirden alıp PMS'e girin.</p>
           : <p>Telefon: <b style={{ fontSize: '1.2em' }}>{r.pmsRow.phone}</b></p>)}
       {r.suggestions.length > 0 && (<p>PMS'te bu isme yakın kayıtlar: {r.suggestions.map((x, i) => (<button type="button" key={i} className="btn ghost sm" style={{ marginRight: 6 }} onClick={() => { setRoom(x.room_no); setRes(verifyEntry({ room: x.room_no, name }, sess.pms)); }}>{x.room_no} · {x.name}</button>))}</p>)}
       {r.sonuc === 'uyumlu' && <button type="button" className="btn" disabled={busy} onClick={() => save('onay')}>Onayla</button>}
@@ -207,7 +207,7 @@ function Check({ c, sess, onSaved }) {
   </>);
 }
 
-function Reconcile({ c, sess, rec, closed, twoPerson, onChanged }) {
+function Reconcile({ c, rec, closed, twoPerson, onChanged }) {
   const [how, setHow] = useState({}); const [notes, setNotes] = useState({});
   const resolve = async e => {
     const { data, error } = await supabase.from('kb_entries').update({ durum: 'kapandi', closed_by: c.me.id, closed_at: new Date().toISOString(), kapatma_notu: `${how[e.id]}${notes[e.id] ? ': ' + notes[e.id] : ''}` }).eq('id', e.id).select('id');

@@ -9,7 +9,7 @@ export const MODULES = {
   operasyon: { label: 'Haftalık Operasyon', page: 'ops' },
   vardiya_plani: { label: 'Çalışma Planım', page: 'plan' },
   vardiya: { label: 'Vardiya Görevleri', page: 'shift' },
-  devir: { label: 'Vardiya Devir Notları', page: 'handover', acts: ['add', 'delete'] },
+  devir: { label: 'Vardiya Notları', page: 'handover', acts: ['add', 'delete'] },
   vardiya_kapat: { label: 'Vardiyayı Kapat / Devral', page: 'kapat' },
   devir_takip: { label: 'Devir Geçmişi', page: 'devirler' },
   gruplar: { label: 'Grup Operasyonları', page: 'groups', acts: ['add', 'edit', 'delete'] },

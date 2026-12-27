@@ -1,12 +1,12 @@
 'use client';
 import { useEffect, useState, useRef } from 'react';
 import { supabase } from '../lib/supabase';
-import { todayStr, addDays, SHIFT_END, NIGHT_END, shiftDateOf, timeOf, fmtDT, toLocalInput, occursOn, dueFor, zonedIso, visibleRoleGroups, canTake, TEAMS, GROUPS, SHIFT_START } from '../lib/util';
+import { todayStr, addDays, SHIFT_END, NIGHT_END, shiftDateOf, timeOf, fmtDT, toLocalInput, occursOn, zonedIso, visibleRoleGroups, canTake, TEAMS, GROUPS, SHIFT_START } from '../lib/util';
 import { taskFromTemplate } from '../lib/recurrence';
 import { nowShift } from './handover';
 import { ItemsEditor } from './checklist';
-import { Field, Msg, toast, ask, errText, useModalClean, DateInput, TimeInput } from './ui';
-import { SHIFTS, SHIFT_NAME, SHIFT_SHORT, NIGHT_HINT, autoDue, nameOf, DAYS, REPEATS, KINDS } from './common';
+import { Field, Msg, toast, ask, errText, Loading, LoadError, useModalClean, DateInput, TimeInput } from './ui';
+import { SHIFTS, SHIFT_NAME, SHIFT_SHORT, NIGHT_HINT, autoDue, nameOf, DAYS, REPEATS, KINDS, taskCats } from './common';
 import { useLoad, Loaded } from './data';
 
 /* Görevi hangi kullanıcı grupları yapabilir: hiçbiri işaretli değilse herkes (v60). Görünürlük (ekip) seçiminden ayrıdır. */
@@ -37,7 +37,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
   const isTpl = mode === 'tpl-edit'; const isNew = mode === 'new'; const i = initial || {};
   const startShift = i.shift || (isNew ? nowShift() : 'A');
   const [f, setF] = useState({
-    title: i.title || '', description: i.description || '', category_id: i.category_id ?? (c.catList[0]?.id || ''),
+    title: i.title || '', description: i.description || '', category_id: i.category_id ?? (taskCats(c.catList)[0]?.id || ''),
     shift: startShift, assignee: i.assignee || '',
     dmode: i.dmode || 'exact', due_local: i.due_at ? toLocalInput(i.due_at) : autoDue(startShift), due_pick: isNew ? 'auto' : 'manual', rel_n: i.rel_n || 2, rel_unit: i.rel_unit || 'saat',
     repeat: isTpl ? i.recurrence : 'none', weekdays: i.weekdays || [1, 2, 3, 4, 5, 6, 7], due_time: (i.due_time || '').slice(0, 5),
@@ -51,6 +51,8 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false); const saving = useRef(false); // çift tıklamada iki görev oluşmasın
   const [items, setItems] = useState([]); // şablonun alt maddeleri: { label, by: { vardiya: kişiId } }
+  // Alt maddeler yüklenmeden kaydedilirse mevcut maddeler silinir; bu yüzden durum takip edilir
+  const [itemsLoad, setItemsLoad] = useState({ ok: !isTpl, error: null }); const [itemsTry, setItemsTry] = useState(0);
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   const recurring = isTpl || (isNew && f.repeat !== 'none');
   const multi = recurring; // birden çok vardiya seçilebilir; her vardiya için ayrı şablon saklanır, düzenleme hepsini birlikte günceller
@@ -61,15 +63,17 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
     if (!isTpl) return;
     const S = i.series?.length ? i.series : [i];
     supabase.from('template_items').select('template_id,label,assignee,sort').in('template_id', S.map(t => t.id)).order('sort')
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (error) { setItemsLoad({ ok: false, error }); return; }
         const shiftOf = Object.fromEntries(S.map(t => [t.id, t.shift])); const byLabel = new Map();
         for (const x of data || []) { // aynı maddeler vardiyalar arasında birleştirilir; her vardiyanın kişisi ayrı tutulur
           const it = byLabel.get(x.label) || { label: x.label, by: {} };
           it.by[shiftOf[x.template_id]] = x.assignee || ''; byLabel.set(x.label, it);
         }
         setItems([...byLabel.values()]);
+        setItemsLoad({ ok: true, error: null });
       });
-  }, [isTpl, i.id, i.series]);
+  }, [isTpl, i.id, i.series, itemsTry]); // eslint-disable-line react-hooks/exhaustive-deps -- i yalnızca id ve series için kullanılıyor
   const toggleShift = s => setF(x => {
     const on = x.shifts.includes(s);
     return { ...x, shifts: Object.keys(SHIFTS).filter(k => (k === s ? !on : x.shifts.includes(k))) };
@@ -84,6 +88,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
   const save = async e => {
     e.preventDefault(); setMsg('');
     if (saving.current) return;
+    if (f.kind === 'normal' && !itemsLoad.ok) { setMsg('Alt maddeler henüz yüklenmedi. Yüklendikten sonra tekrar kaydedin.'); return; }
     saving.current = true; setBusy(true);
     try { await persist(); } catch (x) { setMsg('Kaydedilemedi: ' + errText(x)); }
     saving.current = false; setBusy(false);
@@ -174,7 +179,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
         <Field label="Görev başlığı" required><input value={f.title} onChange={e => set('title', e.target.value)} data-autofocus={modal || undefined} /></Field>
         <Field label="Açıklama" optional><textarea value={f.description} onChange={e => set('description', e.target.value)} /></Field>
         <div className="grid">
-          <Field label="Kategori"><select value={f.category_id} onChange={e => set('category_id', e.target.value)}>{c.catList.map(k => <option key={k.id} value={k.id}>{k.name}{k.mgr_only ? ' (yalnızca yönetim)' : ''}</option>)}</select></Field>
+          <Field label="Kategori"><select value={f.category_id} onChange={e => set('category_id', e.target.value)}>{taskCats(c.catList).map(k => <option key={k.id} value={k.id}>{k.name}{k.mgr_only ? ' (yalnızca yönetim)' : ''}</option>)}</select></Field>
           {(isNew || isTpl) && <Field label="Tür"><select value={f.kind} onChange={e => set('kind', e.target.value)}>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>}
           {(isNew || isTpl) && <Field label="Tekrar"><select value={f.repeat} onChange={e => set('repeat', e.target.value)}>{Object.entries(REPEATS).filter(([k]) => !(isTpl && k === 'none')).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>}
         </div>
@@ -217,7 +222,9 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
             ? f.shifts.map(s => <Field key={s} label={f.shifts.length > 1 ? `Sorumlu (${SHIFT_NAME(s)})` : 'Sorumlu'}><select value={f.by[s] || ''} onChange={e => set('by', { ...f.by, [s]: e.target.value })}><option value="">Atanmamış</option>{staffOptions()}</select></Field>)
             : <Field label="Sorumlu"><select value={f.assignee} onChange={e => set('assignee', e.target.value)}><option value="">Atanmamış</option>{staffOptions()}</select></Field>}
         </div>
-        {recurring && f.kind === 'normal' && <ItemsEditor items={items} setItems={setItems} people={c.people} mgrOnly={mgrOnly} shifts={shiftList} allowed={f.allowed} />}
+        {recurring && f.kind === 'normal' && (itemsLoad.ok
+          ? <ItemsEditor items={items} setItems={setItems} people={c.people} mgrOnly={mgrOnly} shifts={shiftList} allowed={f.allowed} />
+          : itemsLoad.error ? <LoadError error={itemsLoad.error} onRetry={() => { setItemsLoad({ ok: false, error: null }); setItemsTry(n => n + 1); }} /> : <Loading rows={2} />)}
       </fieldset>
 
       <fieldset>
@@ -323,7 +330,7 @@ export function NotesPanel({ t, c }) {
 /* ---------- Görev şablonu formu ---------- */
 export function PresetForm({ initial, c, onSaved, onCancel }) {
   const i = initial || {};
-  const [f, setF] = useState({ name: i.name || '', title: i.title || '', description: i.description || '', category_id: i.category_id ?? (c.catList[0]?.id || ''),
+  const [f, setF] = useState({ name: i.name || '', title: i.title || '', description: i.description || '', category_id: i.category_id ?? (taskCats(c.catList)[0]?.id || ''),
     shift: i.shift || 'A', assignee: i.assignee || '', allowed: i.allowed_groups?.length ? i.allowed_groups : [], due_n: i.due_n || '', due_unit: i.due_unit || 'saat' });
   const [msg, setMsg] = useState(''); const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   const [busy, setBusy] = useState(false);
@@ -342,7 +349,7 @@ export function PresetForm({ initial, c, onSaved, onCancel }) {
       <Field label="Görev başlığı" required><input value={f.title} onChange={e => set('title', e.target.value)} /></Field>
       <Field label="Açıklama" optional><textarea value={f.description} onChange={e => set('description', e.target.value)} /></Field>
       <div className="grid">
-        <Field label="Kategori"><select value={f.category_id} onChange={e => set('category_id', e.target.value)}>{c.catList.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}</select></Field>
+        <Field label="Kategori"><select value={f.category_id} onChange={e => set('category_id', e.target.value)}>{taskCats(c.catList).map(k => <option key={k.id} value={k.id}>{k.name}</option>)}</select></Field>
         <Field label="Vardiya"><select value={f.shift} onChange={e => set('shift', e.target.value)}>{Object.entries(SHIFT_SHORT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
         <Field label="Varsayılan sorumlu" optional><select value={f.assignee} onChange={e => set('assignee', e.target.value)}><option value="">Atanmamış</option>{c.people.filter(p => p.active && canTake(p, f.allowed)).map(p => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}</select></Field>
         <Field label="Varsayılan süre" optional><input type="number" min="1" value={f.due_n} onChange={e => set('due_n', e.target.value)} /></Field>

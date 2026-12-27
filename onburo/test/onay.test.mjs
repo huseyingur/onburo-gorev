@@ -7,15 +7,16 @@ import { buildPdf } from '../lib/pdf.js';
 const p = (id, role, user_group = role) => ({ id, role, user_group });
 const rec = p('r', 'receptionist'), sup = p('s', 'supervisor'), man = p('m', 'admin', 'manager'), adm = p('a', 'admin'), adm2 = p('a2', 'admin');
 
-test('onay: yalnızca üst seviye, kendi kontrolünü kimse onaylayamaz', () => {
-  assert.ok(onaylayabilir(sup, [rec]));
+test('onay: dört yönetim rolü onaylar, kendi kontrolünü yalnızca Yönetici', () => {
+  const lead = p('l', 'supervisor', 'shift_leader');
   assert.ok(!onaylayabilir(rec, [p('r2', 'receptionist')]));
-  assert.ok(!onaylayabilir(sup, [p('s2', 'supervisor')]));
-  assert.ok(onaylayabilir(man, [sup, rec]));
-  assert.ok(!onaylayabilir(man, [p('m2', 'admin', 'manager')]));
-  assert.ok(onaylayabilir(adm, [man]));
+  for (const me of [lead, sup, man, adm]) assert.ok(onaylayabilir(me, [rec]), me.user_group);
+  assert.ok(onaylayabilir(sup, [adm])); // Yöneticinin kontrolü
+  assert.ok(onaylayabilir(lead, [p('l2', 'supervisor', 'shift_leader')]));
+  assert.ok(!onaylayabilir(sup, [sup]));
+  assert.ok(!onaylayabilir(man, [man]));
+  assert.ok(onaylayabilir(adm, [adm]));
   assert.ok(onaylayabilir(adm2, [adm]));
-  assert.ok(!onaylayabilir(adm, [adm]));
 });
 
 test('PDF üretimi: Türkçe metin, uzun tablo birden çok sayfa', () => {

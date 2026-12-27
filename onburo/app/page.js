@@ -1,7 +1,6 @@
 'use client';
-import { todayStr } from '../lib/util';
 import dynamic from 'next/dynamic';
-import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useLiveRefresh } from './live';
 import { useBadges } from './badges';
 import { useEgitimVar } from './egitimvar';
@@ -11,12 +10,11 @@ import { usePermissions, canFor } from './perms';
 import { GroupsScreen } from './groups';
 import { HandoverScreen } from './handover';
 import { CloseScreen, DevirlerScreen } from './devir';
+import { OzetScreen } from './ozet';
 import { UsageScreen, usePresence } from './usage';
-import { sira } from '../lib/onay';
 import { OpsScreen } from './ops';
 import { useAnnouncements, AnnouncementsScreen, UrgentPopup } from './announce';
-import { NotifyPrompt, notifyAssigned } from './notify';
-import { notifyDuty } from './duty';
+import { NotifyPrompt } from './notify';
 import { useAccountPrefs, useAutoLogout } from '../lib/prefs';
 import { CashForm } from './checklist';
 import { Shell, PAGES, allowed, useHashPage, kortOnly } from './shell';
@@ -162,8 +160,9 @@ function Main() {
         {page === 'egitim' && <EgitimScreen c={c} />}
         {page === 'shift' && <ShiftView c={c} />}
         {page === 'plan' && <PlanScreen c={c} Head={PageHead} />}
-        {page === 'handover' && <><PageHead page="handover" sub="Bir sonraki vardiyaya bırakılan notlar" /><HandoverScreen c={c} /></>}
+        {page === 'handover' && <><PageHead page="handover" sub="Vardiya boyunca yazılan notlar" /><HandoverScreen c={c} /></>}
         {page === 'kapat' && <><PageHead page="kapat" sub="Checklist, kasa devri, devredilen işler ve notlar" /><CloseScreen c={c} /></>}
+        {page === 'ozet' && <><PageHead page="ozet" sub="Kapatılan vardiyada kim ne yaptı" /><OzetScreen c={c} /></>}
         {page === 'devirler' && <><PageHead page="devirler" sub="Kim, kime, neyi devretti" /><DevirlerScreen c={c} /></>}
         {page === 'groups' && <GroupsScreen c={c} Tasks={GroupTasks} Head={PageHead} />}
         {page === 'kort' && <Court readOnly={!!pv} />}

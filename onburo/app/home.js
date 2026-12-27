@@ -37,7 +37,7 @@ export function QuickTask({ c, onClose }) {
   const save = async ev => {
     ev.preventDefault(); setMsg('');
     if (!f.title.trim()) { setMsg('Başlık yazın.'); return; }
-    const cats = c.catList.filter(k => !k.mgr_only);
+    const cats = c.catList.filter(k => !k.mgr_only && k.name !== 'Trace');
     const cat = cats.find(k => k.name === 'Operasyon') || cats[0];
     if (!cat) { setMsg('Kategori bulunamadı.'); return; }
     if (f.day < opDayStr()) { setMsg('Tarih bugünden önce olamaz.'); return; }

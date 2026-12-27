@@ -1,5 +1,5 @@
 -- Güncel şema (v1 … v57, vardiya üretici, personel kartı). Yeni kurulum için Supabase > SQL Editor'de baştan sona çalıştırın.
--- Bu dosyada YOK (bilinçli): v33–v38 (eğitim modülü; v39 ile kaldırıldı, tekrar eklenmez), v54 (court_can(): court_* tabloları repoda yok),
+-- Bu dosyada YOK (bilinçli): v33–v38 (eğitim modülü; v39 ile kaldırıldı, tekrar eklenmez), v54 (içeriği v75 bölümünde),
 --   v49 ve v50 için ayrı migration dosyası yoktur; SQL'leri yalnızca bu dosyadadır.
 -- v29–v32, v57, vardiya üretici ve personel kartı bölümleri dosyanın SONUNDA (en alttaki "sonradan eklenen bölümler" başlığı).
 -- Sonraki değişiklikler migration_vN.sql dosyalarıyla yapılır; her biri burada da ilgili bölüme eklenir.
@@ -5208,7 +5208,617 @@ drop policy if exists task_categories_read on public.task_categories;
 create policy task_categories_read on public.task_categories for select to authenticated using (true);
 grant select on public.task_categories to authenticated;
 
--- ===== v73: Eğitim (onboarding) 2. aşama — atama, ilerleme, öğrenme, test, mentor onayı, ders bildirimi (migration_v73.sql ile aynı) =====
+-- ===== v73: onay kuralı, otomatik atama, Trace / Takip =====
+-- 1) Onay
+create or replace function public.onay_karar(p_tur text, p_id uuid, p_onay boolean, p_not text default '') returns void
+language plpgsql security definer set search_path = public as $$
+declare v_status text; v_who uuid[]; v_me int;
+begin
+  if my_role() is null or not has_perm('checkin','view') then raise exception 'Bu işlem için yetkiniz yok.'; end if;
+  if p_tur = 'kayit' then
+    select status, array[created_by, submitted_by] into v_status, v_who from kb_sessions where id = p_id for update;
+    v_who := v_who || array(select distinct created_by from kb_entries where session_id = p_id);
+  elsif p_tur = 'eksik' then
+    select status, array[created_by, submitted_by] into v_status, v_who from eb_sessions where id = p_id for update;
+    v_who := v_who || array(select distinct updated_by from eb_entries where session_id = p_id and updated_by is not null);
+  elsif p_tur = 'voucher' then
+    select status, array[created_by, submitted_by] into v_status, v_who from checkin_reports where id = p_id for update;
+  end if;
+  if v_status is distinct from 'bekliyor' then raise exception 'Bu kayıt onay beklemiyor.'; end if;
+  v_me := onay_sira(auth.uid());
+  -- v73: Shift Leader, Süpervizör, Manager, Yönetici onaylar; kendi kontrolünü yalnızca Yönetici onaylayabilir
+  if v_me < 2 then raise exception 'Bu raporu yalnızca Shift Leader, Süpervizör, Manager veya Yönetici onaylayabilir.'; end if;
+  if auth.uid() = any(v_who) and not exists (select 1 from profiles where id = auth.uid() and user_group = 'admin') then
+    raise exception 'Kendi kontrolünüzü onaylayamazsınız.'; end if;
+  if not p_onay and btrim(coalesce(p_not,'')) = '' then raise exception 'Geri gönderme sebebini yazın.'; end if;
+  if p_tur = 'kayit' then
+    update kb_sessions set status = case when p_onay then 'onaylandi' else 'geri' end,
+      decided_by = auth.uid(), decided_at = now(), durum_notu = btrim(coalesce(p_not,'')) where id = p_id;
+  elsif p_tur = 'eksik' then
+    -- Geri gönderilen oturumda eski doğrulama silinir; düzeltmeden sonra güncel rapor yeniden yüklenir
+    update eb_sessions set status = case when p_onay then 'onaylandi' else 'geri' end, guncel = case when p_onay then guncel else null end,
+      decided_by = auth.uid(), decided_at = now(), durum_notu = btrim(coalesce(p_not,'')) where id = p_id;
+  else
+    update checkin_reports set status = case when p_onay then 'onaylandi' else 'geri' end,
+      decided_by = auth.uid(), decided_at = now(), durum_notu = btrim(coalesce(p_not,'')) where id = p_id;
+  end if;
+end $$;
+
+-- 2) Otomatik atama: Yönetici havuza girmez (Manager ve diğerleri aynı)
+create or replace function apply_plan_assignments(p_from date default null, p_to date default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  cfg assign_settings%rowtype;
+  v_now timestamp := now() at time zone 'Europe/Nicosia';
+  v_day date; pool jsonb; work jsonb; loads jsonb; tgt jsonb;
+  r record; v_pick uuid; v_new uuid; v_key text; v_uid text;
+  n_days int := 0; n_tasks int := 0; n_items int := 0; n_kept int := 0; n_cleared int := 0; n_none int := 0;
+begin
+  if auth.uid() is not null and coalesce(my_role(), '') not in ('admin', 'supervisor') then
+    raise exception 'Bu işlem için yetkiniz yok.';
+  end if;
+  select * into cfg from assign_settings where id = 1;
+  if not found or not cfg.enabled then return jsonb_build_object('enabled', false); end if;
+
+  p_from := coalesce(p_from, ((v_now - interval '8 hours'))::date);
+  p_to := coalesce(p_to, v_now::date);
+  if p_to < p_from or p_to - p_from > 14 then raise exception 'Tarih aralığı geçersiz.'; end if;
+
+  perform pg_advisory_xact_lock(hashtext('apply_plan_assignments'));
+  perform set_config('app.auto_assign', '1', true);
+
+  for v_day in select g::date from generate_series(p_from::timestamp, p_to::timestamp, interval '1 day') g loop
+    n_days := n_days + 1;
+
+    -- 1) O gün çalışan kişiler ve en çok örtüştükleri vardiya
+    select coalesce(jsonb_agg(jsonb_build_object('uid', pk.uid, 'shift', pk.shift, 'grp', pk.grp, 'role', pk.role, 'ord', pk.sort_order, 's_at', pk.s_at)), '[]'::jsonb)
+      into pool
+    from (
+      select distinct on (ov.staff_id) ov.staff_id, ov.uid, ov.sort_order, ov.role, ov.grp, ov.shift, ov.s_at
+      from (
+        select iv.staff_id, iv.uid, iv.sort_order, iv.role, iv.grp, iv.s_at, w.code as shift,
+               extract(epoch from least(iv.e_at, (v_day + w.end_offset) + w.end_time)
+                                - greatest(iv.s_at, (v_day + w.start_offset) + w.start_time)) as secs
+        from (
+          select s.id as staff_id, s.profile_id as uid, s.sort_order, pr.role,
+                 pr.user_group as grp,
+                 (v_day + a.start_offset) + a.start_time as s_at,
+                 (v_day + b.end_offset) + b.end_time as e_at
+          from staff_plan sp
+          join staff s on s.id = sp.staff_id and s.active and s.profile_id is not null and s.department = any (cfg.departments)
+          join profiles pr on pr.id = s.profile_id and pr.active and pr.user_group is distinct from 'admin'   -- v73: Yöneticiye görev atanmaz
+          join shift_types a on a.code = sp.start_code
+          join shift_types b on b.code = sp.end_code
+          where sp.plan_date = v_day and sp.absence_code is null
+            and not exists (select 1 from leave_requests lr   -- v67: onaylı izinli kişi havuza girmez (plan satırı yazılmaz)
+                            where lr.status = 'approved' and v_day between lr.date_from and lr.date_to
+                              and (lr.staff_id = s.id or (lr.staff_id is null and lr.user_id = s.profile_id)))
+        ) iv
+        cross join shift_types w
+        where w.code in ('A', 'B', 'C')
+      ) ov
+      where ov.secs > 0
+      order by ov.staff_id, ov.secs desc, ov.shift
+    ) pk;
+
+    -- 2) İşlenecek görevler ve maddeler (zor olandan kolaya, süreye göre sıralı)
+    select coalesce(jsonb_agg(to_jsonb(z) order by z.ord), '[]'::jsonb)
+      into work
+    from (
+      select w.*, (row_number() over (order by coalesce(cardinality(w.grps), 99), w.due_at nulls last, w.title, w.kind, w.sort, w.id))::int as ord
+      from (
+        select 't' as kind, x.id, x.shift, x.allowed_groups as grps, coalesce(k.mgr_only, false) as mgr_only,
+               coalesce(k.name ~ '^\s*[iİ][lL][eE][tT][iİ][sşSŞ][iİ][mM]', false) as contact,
+               x.assignee, x.auto_assigned as auto, x.due_at, x.title, 0 as sort
+        from tasks x
+        join shift_types sh on sh.code = x.shift
+        left join categories k on k.id = x.category_id
+        where x.due_date = v_day and x.status = 'open' and x.template_id is not null and x.group_id is null
+          and (v_day + sh.end_offset) + sh.end_time > v_now
+        union all
+        select 'i', i.id, x.shift, x.allowed_groups, coalesce(k.mgr_only, false), coalesce(k.name ~ '^\s*[iİ][lL][eE][tT][iİ][sşSŞ][iİ][mM]', false), i.assignee, i.auto_assigned, x.due_at, x.title, i.sort
+        from task_items i
+        join tasks x on x.id = i.task_id
+        join shift_types sh on sh.code = x.shift
+        left join categories k on k.id = x.category_id
+        where x.due_date = v_day and x.status = 'open' and x.template_id is not null and x.group_id is null
+          and not i.done and (v_day + sh.end_offset) + sh.end_time > v_now
+      ) w
+    ) z;
+
+    -- 3) O günkü mevcut yük: iptal edilmemiş tüm atanmış görevler ve maddeler (elle atananlar ve tamamlananlar dahil)
+    select coalesce(jsonb_object_agg(l.uid::text, l.n), '{}'::jsonb)
+      into loads
+    from (
+      select u.uid, count(*) as n
+      from (
+        select x.assignee as uid from tasks x
+        where x.due_date = v_day and x.status <> 'cancelled' and x.assignee is not null
+        union all
+        select i.assignee from task_items i join tasks x on x.id = i.task_id
+        where x.due_date = v_day and x.status <> 'cancelled' and i.assignee is not null
+      ) u
+      group by u.uid
+    ) l;
+
+    tgt := '{}'::jsonb;
+
+    -- 4) Sistemin önceki ataması hâlâ geçerliyse kalır; geçersizse yük düşer ve yeniden seçilecek
+    for r in select q.kind, q.id, q.shift, q.grps, q.mgr_only, q.contact, q.assignee, q.due_at
+             from jsonb_to_recordset(work) as q(kind text, id uuid, shift text, grps text[], mgr_only boolean, contact boolean, assignee uuid, auto boolean, due_at timestamptz)
+             where q.auto and q.assignee is not null loop
+      if exists (select 1 from jsonb_to_recordset(pool) as c(uid uuid, shift text, grp text, role text, ord int, s_at timestamp)
+                 where c.uid = r.assignee and c.shift = r.shift and group_ok(c.grp, c.role, r.grps) and not (r.mgr_only and c.role = 'receptionist')
+                 and not (r.contact and c.grp in ('supervisor', 'manager', 'admin'))   -- v68: İletişim görevi yönetime atanmaz
+                 and (r.due_at is null or (c.s_at at time zone 'Europe/Nicosia') < r.due_at)) then
+        tgt := tgt || jsonb_build_object(r.kind || ':' || r.id::text, r.assignee);
+      else
+        v_uid := r.assignee::text;
+        loads := jsonb_set(loads, array[v_uid], to_jsonb(greatest(coalesce((loads ->> v_uid)::int, 0) - 1, 0)), true);
+      end if;
+    end loop;
+
+    -- 5) Atanmamış (ya da yeniden seçilecek) her satır için en az yüklü uygun kişi
+    for r in select q.kind, q.id, q.shift, q.grps, q.mgr_only, q.contact, q.due_at
+             from jsonb_to_recordset(work) as q(kind text, id uuid, shift text, grps text[], mgr_only boolean, contact boolean, assignee uuid, auto boolean, ord int, due_at timestamptz)
+             where (q.assignee is null or q.auto)
+             order by q.ord loop
+      v_key := r.kind || ':' || r.id::text;
+      if tgt ? v_key then continue; end if;
+      v_pick := null;
+      select c.uid into v_pick
+      from jsonb_to_recordset(pool) as c(uid uuid, shift text, grp text, role text, ord int, s_at timestamp)
+      where c.shift = r.shift and group_ok(c.grp, c.role, r.grps) and not (r.mgr_only and c.role = 'receptionist')
+        and not (r.contact and c.grp in ('supervisor', 'manager', 'admin'))   -- v68
+        and (r.due_at is null or (c.s_at at time zone 'Europe/Nicosia') < r.due_at)
+      order by coalesce((loads ->> c.uid::text)::int, 0), c.ord, c.uid
+      limit 1;
+      tgt := tgt || jsonb_build_object(v_key, v_pick);
+      if v_pick is not null then
+        v_uid := v_pick::text;
+        loads := jsonb_set(loads, array[v_uid], to_jsonb(coalesce((loads ->> v_uid)::int, 0) + 1), true);
+      end if;
+    end loop;
+
+    -- 6) Yalnızca değişenler yazılır
+    for r in select q.kind, q.id, q.assignee, q.auto
+             from jsonb_to_recordset(work) as q(kind text, id uuid, assignee uuid, auto boolean)
+             where tgt ? (q.kind || ':' || q.id::text) loop
+      v_new := (tgt ->> (r.kind || ':' || r.id::text))::uuid;
+      if v_new is null then
+        if r.auto then
+          if r.kind = 't' then update tasks set assignee = null, auto_assigned = false where id = r.id;
+          else update task_items set assignee = null, auto_assigned = false where id = r.id; end if;
+          n_cleared := n_cleared + 1;
+        else
+          n_none := n_none + 1;
+        end if;
+      elsif r.auto and r.assignee = v_new then
+        n_kept := n_kept + 1;
+      else
+        if r.kind = 't' then
+          update tasks set assignee = v_new, auto_assigned = true where id = r.id;
+          n_tasks := n_tasks + 1;
+        else
+          update task_items set assignee = v_new, auto_assigned = true where id = r.id;
+          n_items := n_items + 1;
+        end if;
+      end if;
+    end loop;
+  end loop;
+
+  perform set_config('app.auto_assign', '', true);
+  return jsonb_build_object('enabled', true, 'days', n_days, 'tasks', n_tasks, 'items', n_items,
+                            'kept', n_kept, 'cleared', n_cleared, 'unassigned', n_none);
+end $$;
+
+-- 3) Trace / Takip: kişiye atanmaz, bitiş saati yok, departmanı audience alanında tek değer
+insert into public.categories (name) values ('Trace') on conflict (name) do nothing;
+alter table public.tasks add column if not exists start_at timestamptz;
+
+create or replace function public.trace_kategori() returns int language sql stable security definer set search_path = public as $$
+  select id from categories where name = 'Trace' $$;
+revoke execute on function public.trace_kategori() from public, anon;
+grant execute on function public.trace_kategori() to authenticated, service_role;
+
+create or replace function public.guard_trace() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.category_id is distinct from trace_kategori() then
+    if tg_op = 'UPDATE' and old.category_id = trace_kategori() then raise exception 'Takip kaydının kategorisi değiştirilemez.'; end if;
+    return new;
+  end if;
+  if new.assignee is not null then raise exception 'Takip kaydı kişiye atanmaz.'; end if;
+  if new.due_at is not null then raise exception 'Takip kaydının bitiş saati olmaz.'; end if;
+  if new.template_id is not null or new.group_id is not null or new.kind <> 'normal' then
+    raise exception 'Takip kaydı tekrarlayan, grup veya kasa görevi olamaz.'; end if;
+  if coalesce(cardinality(new.audience), 0) <> 1 then raise exception 'Takip kaydı için tek departman seçin.'; end if;
+  if auth.uid() is not null and coalesce(my_role(), '') not in ('admin','supervisor') and new.audience[1] <> my_team() then
+    raise exception 'Yalnızca kendi departmanınız için takip girebilirsiniz.'; end if;
+  return new;
+end $$;
+revoke execute on function public.guard_trace() from public, anon, authenticated;
+drop trigger if exists tasks_trace on public.tasks;
+create trigger tasks_trace before insert or update on public.tasks for each row execute function public.guard_trace();
+
+-- Takibi yalnızca kendi departmanı görür; Süpervizör, Shift Leader, Manager, Yönetici hepsini görür
+drop policy if exists trace_read on public.tasks;
+create policy trace_read on public.tasks as restrictive for select to authenticated using (
+  category_id is distinct from (select trace_kategori()) or (select my_role()) in ('admin','supervisor') or (select my_team()) = any(audience));
+-- Vardiya Görevleri yetkisi olmayan gruplar da departmanının takibini görür
+drop policy if exists mod_tasks_read on public.tasks;
+create policy mod_tasks_read on public.tasks as restrictive for select to authenticated using (
+  (select my_role()) in ('admin','supervisor') or (select has_perm('vardiya','view')) or assignee = (select auth.uid()) or created_by = (select auth.uid())
+  or task_mine(id) or category_id = (select trace_kategori()) or (group_id is not null and (select has_perm('gruplar','view'))));
+
+-- Takipler vardiya devrine girmez
+create or replace function public.devir_durum(p_date date, p_shift text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  with son as (  -- vardiyanın bitiş anı
+    select (case p_shift when 'A' then p_date + time '16:00' when 'B' then (p_date + 1) + time '00:00' else (p_date + 1) + time '08:00' end)
+           at time zone 'Europe/Nicosia' as at
+  ), t as (
+    select t.*, coalesce(k.name, '') as cat, p.full_name as who
+    from tasks t
+    left join categories k on k.id = t.category_id
+    left join profiles p on p.id = t.assignee
+    where t.kind <> 'cash_handover' and not coalesce(k.mgr_only, false)
+      and coalesce(k.name, '') <> 'Trace'   -- v73: takipler devre girmez
+      and coalesce(k.name, '') !~ '^\s*[iİ][lL][eE][tT][iİ][sşSŞ][iİ][mM]'   -- İletişim kategorisi devre girmez
+      and (t.audience is null or 'resepsiyon' = any(t.audience))
+      and (t.audience is not null or p.id is null or p.user_group not in ('rezidans','bellboy','bellcaptain','buggy'))
+  )
+  select jsonb_build_object(
+    'checklist', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', t.id, 'title', t.title, 'status', t.status, 'who', t.who,
+        'done_by', (select full_name from profiles where id = t.completed_by), 'done_at', t.completed_at,
+        'cancel_reason', t.cancel_reason,
+        'items', coalesce((select jsonb_agg(jsonb_build_object('label', i.label, 'done', i.done) order by i.sort) from task_items i where i.task_id = t.id), '[]'::jsonb)
+      ) order by t.title) from t where t.cat = 'Checklist' and t.due_date = p_date and t.shift = p_shift), '[]'::jsonb),
+    'tasks', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', t.id, 'title', t.title, 'shift', t.shift, 'due_date', t.due_date, 'due_at', t.due_at, 'who', t.who, 'category', t.cat
+      ) order by t.due_at nulls last, t.title) from t, son
+      where t.cat <> 'Checklist' and t.status = 'open' and ((t.due_date = p_date and t.shift = p_shift) or t.due_date < p_date or t.due_at <= son.at)), '[]'::jsonb),
+    'notes', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', n.id, 'body', n.body, 'from_shift', n.from_shift, 'author', (select full_name from profiles where id = n.created_by), 'created_at', n.created_at
+      ) order by n.created_at) from handover_notes n where n.department = 'resepsiyon' and n.closed_at is null), '[]'::jsonb)
+  )
+$$;
+
+-- ===== v74: Vardiya özeti =====
+-- Özeti Resepsiyon ekibi ile süpervizör ve üstü görür
+create or replace function public.ozet_yetkili() returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(my_role() in ('admin','supervisor') or (my_role() is not null and my_team() = 'resepsiyon'), false) $$;
+revoke execute on function public.ozet_yetkili() from public, anon, authenticated;
+
+create or replace function public.vardiya_ozetleri(p_gun int default 14) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not ozet_yetkili() then raise exception 'Bu işlem için yetkiniz yok.'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'duty_date', c.duty_date, 'shift', c.shift, 'status', c.status,
+      'giver', (select full_name from profiles where id = c.giver), 'receiver', (select full_name from profiles where id = c.receiver))
+      order by c.duty_date desc, c.giver_at desc)
+    from shift_closings c where c.status <> 'iade' and c.duty_date >= (now() at time zone 'Europe/Nicosia')::date - least(greatest(p_gun, 1), 90)), '[]'::jsonb);
+end $$;
+revoke execute on function public.vardiya_ozetleri(int) from public, anon;
+grant execute on function public.vardiya_ozetleri(int) to authenticated;
+
+-- Vardiyanın başlangıcından devir imzasına kadar yapılanlar. İmzalanan liste (snapshot) değişmez; onay durumları günceldir.
+create or replace function public.vardiya_ozeti(p_id uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare r shift_closings%rowtype; bas timestamptz; son timestamptz;
+begin
+  if not ozet_yetkili() then raise exception 'Bu işlem için yetkiniz yok.'; end if;
+  select * into r from shift_closings where id = p_id and status <> 'iade';
+  if not found then raise exception 'Devir kaydı bulunamadı.'; end if;
+  bas := (case r.shift when 'A' then r.duty_date + time '08:00' when 'B' then r.duty_date + time '16:00' else (r.duty_date + 1) + time '00:00' end)
+         at time zone 'Europe/Nicosia';
+  son := r.giver_at;
+
+  return jsonb_build_object(
+    'kapanis', jsonb_build_object('id', r.id, 'duty_date', r.duty_date, 'shift', r.shift, 'status', r.status,
+      'giver', (select full_name from profiles where id = r.giver), 'giver_at', r.giver_at,
+      'receiver', (select full_name from profiles where id = r.receiver), 'receiver_at', r.receiver_at,
+      'cash_path', r.cash_path, 'snapshot', r.snapshot),
+
+    -- Resepsiyonun görevleri (devir ile aynı süzgeç); takip ve İletişim görevleri ayrı
+    'gorevler', coalesce((select jsonb_agg(jsonb_build_object('title', t.title, 'status', t.status, 'due_at', t.due_at,
+        'who', (select full_name from profiles where id = case when t.status = 'done' then t.completed_by else t.cancelled_by end),
+        'at', case when t.status = 'done' then t.completed_at else t.cancelled_at end, 'reason', t.cancel_reason)
+        order by coalesce(t.completed_at, t.cancelled_at))
+      from tasks t left join categories k on k.id = t.category_id left join profiles p on p.id = t.assignee
+      where not coalesce(k.mgr_only, false) and coalesce(k.name, '') <> 'Trace'
+        and coalesce(k.name, '') !~ '^\s*[iİ][lL][eE][tT][iİ][sşSŞ][iİ][mM]'
+        and (t.audience is null or 'resepsiyon' = any(t.audience))
+        and (t.audience is not null or p.id is null or p.user_group not in ('rezidans','bellboy','bellcaptain','buggy'))
+        and ((t.status = 'done' and t.completed_at >= bas and t.completed_at <= son)
+          or (t.status = 'cancelled' and t.cancelled_at >= bas and t.cancelled_at <= son))), '[]'::jsonb),
+
+    'kontroller', coalesce((select jsonb_agg(to_jsonb(z) order by z.at) from (
+        select x.tur, x.at, x.status, x.note,
+          (select string_agg(full_name, ', ' order by full_name) from profiles where id = any(x.who)) as who,
+          (select full_name from profiles where id = x.submitted_by) as submitted_by, x.submitted_at,
+          (select full_name from profiles where id = x.decided_by) as decided_by, x.decided_at
+        from (
+          select 'Voucher kontrolü' as tur, v.created_at as at, v.status, v.durum_notu as note, array[v.created_by] as who,
+                 v.submitted_by, v.submitted_at, v.decided_by, v.decided_at
+          from checkin_reports v where v.created_at between bas and son or v.submitted_at between bas and son
+          union all
+          select 'Kayıt belgesi kontrolü', s.created_at, s.status, s.durum_notu,
+                 coalesce((select array_agg(distinct e.created_by) from kb_entries e where e.session_id = s.id and e.created_at between bas and son), array[s.created_by]),
+                 s.submitted_by, s.submitted_at, s.decided_by, s.decided_at
+          from kb_sessions s where s.created_at between bas and son or s.submitted_at between bas and son
+             or exists (select 1 from kb_entries e where e.session_id = s.id and e.created_at between bas and son)
+          union all
+          select 'Eksik bilgi kontrolü', s.created_at, s.status, s.durum_notu,
+                 coalesce((select array_agg(distinct e.updated_by) from eb_entries e where e.session_id = s.id and e.updated_at between bas and son and e.updated_by is not null), array[s.created_by]),
+                 s.submitted_by, s.submitted_at, s.decided_by, s.decided_at
+          from eb_sessions s where s.created_at between bas and son or s.submitted_at between bas and son
+             or exists (select 1 from eb_entries e where e.session_id = s.id and e.updated_at between bas and son)
+        ) x
+      ) z), '[]'::jsonb),
+
+    'notlar', coalesce((select jsonb_agg(jsonb_build_object('body', n.body, 'who', (select full_name from profiles where id = n.created_by), 'at', n.created_at) order by n.created_at)
+      from handover_notes n where n.department = 'resepsiyon' and n.created_at between bas and son), '[]'::jsonb),
+
+    'takipler', coalesce((select jsonb_agg(jsonb_build_object('title', t.title,
+        'acan', (select full_name from profiles where id = t.created_by), 'acildi', t.created_at,
+        'kapatan', case when t.completed_at <= son then (select full_name from profiles where id = t.completed_by) end,
+        'kapandi', case when t.completed_at <= son then t.completed_at end) order by t.created_at)
+      from tasks t join categories k on k.id = t.category_id and k.name = 'Trace'
+      where 'resepsiyon' = any(t.audience) and (t.created_at between bas and son or t.completed_at between bas and son)), '[]'::jsonb),
+
+    'kanallar', coalesce((select jsonb_agg(jsonb_build_object('name', ch.name, 'who', (select full_name from profiles where id = a.user_id)) order by ch.sort, ch.name)
+      from duty_assignments a join duty_channels ch on ch.id = a.channel_id where a.duty_date = r.duty_date and a.shift = r.shift), '[]'::jsonb)
+  );
+end $$;
+revoke execute on function public.vardiya_ozeti(uuid) from public, anon;
+grant execute on function public.vardiya_ozeti(uuid) to authenticated;
+
+-- ===== v75: Kort Rezervasyon (migration_v75.sql ile aynı) =====
+
+create table if not exists public.court_apartments (
+  id serial primary key,
+  block text not null,
+  floor text,
+  apt_no text not null,
+  note text,
+  unique (block, apt_no)
+);
+
+create table if not exists public.court_reservations (
+  id uuid primary key default gen_random_uuid(),
+  court text not null check (court in ('padel','tenis')),
+  date date not null,
+  slot smallint not null check (slot >= 0 and slot <= 8),
+  kind text not null default 'r' check (kind in ('r','b')),
+  apt text not null,
+  note text,
+  status text not null default 'aktif' check (status in ('aktif','iptal','katilmadi')),
+  by_user uuid references auth.users(id) on delete set null,
+  by_username text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists court_res_slot_uq on public.court_reservations (court, date, slot) where status <> 'iptal';
+create index if not exists court_res_date_idx on public.court_reservations (date);
+create index if not exists court_res_apt_idx on public.court_reservations (apt) where status = 'katilmadi';
+
+create table if not exists public.court_log (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  day date not null default ((now() at time zone 'Europe/Nicosia')::date),
+  user_id uuid,
+  username text,
+  action text not null,
+  detail text
+);
+create index if not exists court_log_day_idx on public.court_log (day desc, id desc);
+
+create or replace function public.court_noshow_days() returns integer
+language sql immutable as $function$ select 7 $function$;
+
+create or replace function public.court_slot_start(p_date date, p_slot integer) returns timestamptz
+language sql immutable as $function$
+  select ((p_date + time '08:00' + p_slot * interval '90 minutes') at time zone 'Europe/Nicosia')
+$function$;
+
+create or replace function public.court_slot_label(p_slot integer) returns text
+language sql immutable as $function$
+  select to_char(time '08:00' + p_slot * interval '90 minutes', 'HH24:MI') || '-' ||
+         to_char(time '08:00' + (p_slot + 1) * interval '90 minutes', 'HH24:MI')
+$function$;
+
+create or replace function public.court_desc(r public.court_reservations) returns text
+language sql immutable as $function$
+  select initcap(r.court) || ' ' || r.date || ' ' || court_slot_label(r.slot) || ' | ' ||
+         case when r.kind = 'b' then 'Blok: ' else 'Daire: ' end || r.apt
+$function$;
+
+create or replace function public.court_write_log(p_action text, p_detail text) returns void
+language plpgsql security definer set search_path = public as $function$
+declare v_un text;
+begin
+  select username into v_un from profiles where id = auth.uid();
+  insert into court_log (user_id, username, action, detail) values (auth.uid(), v_un, p_action, p_detail);
+end $function$;
+
+create or replace function public.court_group() returns text
+language sql stable security definer set search_path = public as $function$
+  select user_group from profiles where id = auth.uid() and active
+$function$;
+
+create or replace function public.court_can() returns boolean
+language sql stable security definer set search_path = public as $function$
+      select coalesce(court_group() in ('rezidans','santralist','supervisor','shift_leader','manager','admin'), false)
+          or coalesce((select user_group from profiles where id = auth.uid() and active) = 'kort', false) $function$;
+
+create or replace function public.court_admin() returns boolean
+language sql stable security definer set search_path = public as $function$
+  select coalesce(court_group() in ('admin','manager'), false)
+$function$;
+
+create or replace function public.court_save(p_court text, p_date date, p_slot integer, p_kind text, p_apt text, p_note text default null::text, p_force boolean default false) returns void
+language plpgsql security definer set search_path = public as $function$
+declare
+  v_apt text := trim(coalesce(p_apt, ''));
+  v_note text := nullif(left(trim(coalesce(p_note, '')), 200), '');
+  v_un text; o court_reservations; n court_reservations; ns court_reservations;
+  v_lim int; v_cnt int; v_list text;
+begin
+  if not court_can() then raise exception 'Yetkisiz'; end if;
+  if p_court not in ('padel','tenis') or p_slot not between 0 and 8 or p_kind not in ('r','b') or v_apt = '' then
+    raise exception 'Geçersiz veri';
+  end if;
+  select username into v_un from profiles where id = auth.uid();
+  perform pg_advisory_xact_lock(hashtext('court|' || p_court || p_date || p_slot));
+
+  if p_kind = 'r' then
+    v_apt := upper(left(v_apt, 40));
+    if not exists (select 1 from court_apartments where block || '-' || apt_no = v_apt) then
+      raise exception 'Geçersiz daire. Daire listeden seçilmelidir.';
+    end if;
+    select * into ns from court_reservations
+      where apt = v_apt and status = 'katilmadi'
+        and date >= (now() at time zone 'Europe/Nicosia')::date - court_noshow_days()
+      order by date desc limit 1;
+    if found then
+      raise exception 'Bu daire % tarihli rezervasyona katılmadığı için % gün boyunca yeni rezervasyon yapamaz.',
+        to_char(ns.date, 'DD.MM.YYYY'), court_noshow_days();
+    end if;
+  else
+    v_apt := left(v_apt, 40);
+  end if;
+
+  select * into o from court_reservations
+    where court = p_court and date = p_date and slot = p_slot and status <> 'iptal' for update;
+
+  if p_kind = 'r' and not p_force then
+    v_lim := case when p_court = 'padel' then 1 else 2 end;
+    select count(*), string_agg(to_char(date, 'DD.MM') || ' ' || court_slot_label(slot), ', ' order by date, slot)
+      into v_cnt, v_list
+      from court_reservations
+      where court = p_court and kind = 'r' and apt = v_apt and status <> 'iptal'
+        and date_trunc('week', date::timestamp) = date_trunc('week', p_date::timestamp)
+        and (o.id is null or id <> o.id);
+    if v_cnt >= v_lim then
+      raise exception 'KOTA|Bu daire bu hafta % için % rezervasyon hakkını kullanmış (%). Yine de kaydetmek için tekrar “Kaydet”e basın.',
+        case when p_court = 'padel' then 'padel' else 'tenis' end, v_lim, v_list;
+    end if;
+  end if;
+
+  if o.id is not null then
+    if o.status = 'katilmadi' and not court_admin() then
+      raise exception 'Katılmadı olarak işaretli kayıt değiştirilemez.';
+    end if;
+    update court_reservations set kind = p_kind, apt = v_apt, note = v_note, status = 'aktif',
+           by_user = auth.uid(), by_username = v_un, updated_at = now()
+      where id = o.id returning * into n;
+    perform court_write_log('DEĞİŞTİR', court_desc(n) || coalesce(' | Not: ' || v_note, '') ||
+      ' (eski: ' || o.apt || ', durum: ' || o.status || ', kaydeden: ' || coalesce(o.by_username, '-') || ')');
+  else
+    insert into court_reservations (court, date, slot, kind, apt, note, by_user, by_username)
+      values (p_court, p_date, p_slot, p_kind, v_apt, v_note, auth.uid(), v_un) returning * into n;
+    perform court_write_log('EKLE', court_desc(n) || coalesce(' | Not: ' || v_note, ''));
+  end if;
+end $function$;
+
+create or replace function public.court_set_status(p_id uuid, p_status text) returns void
+language plpgsql security definer set search_path = public as $function$
+declare o court_reservations; v_started boolean; v_act text; v_un text;
+begin
+  if not court_can() then raise exception 'Yetkisiz'; end if;
+  if p_status not in ('iptal','katilmadi','aktif') then raise exception 'Geçersiz durum'; end if;
+  select * into o from court_reservations where id = p_id for update;
+  if not found then raise exception 'Kayıt bulunamadı'; end if;
+  if o.kind <> 'r' then raise exception 'Blok kayıtları için silme kullanılır.'; end if;
+  v_started := now() >= court_slot_start(o.date, o.slot);
+
+  if p_status = 'iptal' then
+    if o.status <> 'aktif' then raise exception 'Bu kayıt zaten % durumunda.', o.status; end if;
+    if v_started and not court_admin() then
+      raise exception 'Saati başlamış rezervasyon iptal edilemez; katılmadı olarak işaretleyin.';
+    end if;
+    v_act := 'İPTAL';
+  elsif p_status = 'katilmadi' then
+    if o.status <> 'aktif' then raise exception 'Bu kayıt zaten % durumunda.', o.status; end if;
+    if not v_started then raise exception 'Rezervasyon saati henüz başlamadı.'; end if;
+    v_act := 'KATILMADI';
+  else
+    if not court_admin() then raise exception 'Yetkisiz'; end if;
+    if o.status <> 'katilmadi' then raise exception 'Yalnızca katılmadı işareti geri alınabilir.'; end if;
+    v_act := 'KATILMADI GERİ ALINDI';
+  end if;
+
+  select username into v_un from profiles where id = auth.uid();
+  update court_reservations set status = p_status, by_user = auth.uid(), by_username = v_un, updated_at = now()
+    where id = p_id;
+  perform court_write_log(v_act, court_desc(o));
+end $function$;
+
+create or replace function public.court_delete(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $function$
+declare o court_reservations;
+begin
+  if not court_can() then raise exception 'Yetkisiz'; end if;
+  select * into o from court_reservations where id = p_id for update;
+  if not found then return; end if;
+  if o.kind = 'r' and not court_admin() then raise exception 'Rezervasyon silinemez, iptal edin.'; end if;
+  delete from court_reservations where id = p_id;
+  perform court_write_log('SİL', court_desc(o) || ' (durum: ' || o.status || ', kaydeden: ' || coalesce(o.by_username, '-') || ')');
+end $function$;
+
+revoke execute on function public.court_write_log(text,text) from public, anon, authenticated;
+revoke execute on function public.court_group(), public.court_can(), public.court_admin(),
+  public.court_save(text,date,integer,text,text,text,boolean), public.court_set_status(uuid,text), public.court_delete(uuid)
+  from public, anon;
+grant execute on function public.court_group(), public.court_can(), public.court_admin(),
+  public.court_save(text,date,integer,text,text,text,boolean), public.court_set_status(uuid,text), public.court_delete(uuid)
+  to authenticated;
+
+alter table public.court_apartments enable row level security;
+alter table public.court_reservations enable row level security;
+alter table public.court_log enable row level security;
+
+drop policy if exists court_apt_sel on public.court_apartments;
+create policy court_apt_sel on public.court_apartments for select to authenticated using (court_can());
+drop policy if exists court_apt_adm on public.court_apartments;
+create policy court_apt_adm on public.court_apartments for all to authenticated using (court_admin()) with check (court_admin());
+drop policy if exists court_res_sel on public.court_reservations;
+create policy court_res_sel on public.court_reservations for select to authenticated using (court_can());
+drop policy if exists court_log_sel on public.court_log;
+create policy court_log_sel on public.court_log for select to authenticated using (court_admin());
+
+-- v51'deki mod_kort: schema.sql'de o bölüm tablolar yokken çalıştığı için burada yeniden kurulur
+do $$
+declare t text;
+begin
+  foreach t in array array['court_apartments','court_reservations','court_log'] loop
+    execute format('drop policy if exists mod_kort on public.%I', t);
+    execute format('create policy mod_kort on public.%I as restrictive for all to authenticated using (has_perm(''kort'',''view'')) with check (has_perm(''kort'',''view''))', t);
+  end loop;
+end $$;
+
+revoke all on public.court_apartments, public.court_reservations, public.court_log from anon, authenticated;
+grant select, insert, update, delete on public.court_apartments to authenticated;
+grant select on public.court_reservations, public.court_log to authenticated;
+grant all on public.court_apartments, public.court_reservations, public.court_log to service_role;
+grant usage, select on sequence public.court_apartments_id_seq to authenticated, service_role;
+grant usage, select on sequence public.court_log_id_seq to service_role;
+
+-- v54: Santralist görüntüleme yetkisi
+insert into public.role_permissions (user_group, module, can_view, can_add, can_edit, can_delete)
+values ('santralist', 'kort', true, false, false, false)
+on conflict (user_group, module) do update set can_view = true;
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'court_reservations') then
+    alter publication supabase_realtime add table public.court_reservations;
+  end if;
+end $$;
+
+-- ===== v76: Eğitim (onboarding) 2. aşama — atama, ilerleme, öğrenme, test, mentor onayı, ders bildirimi (migration_v76.sql ile aynı) =====
 -- ===== Atama ve ilerleme tabloları =====
 -- Bir kişinin programı. Aynı anda en çok bir AÇIK atama (closed_at boş). Mentor boş olabilir (o zaman onayı yalnızca Yönetici ve Manager verir);
 -- yedek mentor ancak mentor varsa olur. Mentor / yedek grubu (Süpervizör, Shift Leader, Yönetici, Manager) tablolar arası kural olduğu için

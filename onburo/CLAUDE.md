@@ -78,7 +78,7 @@ Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migratio
 - `tasks.audience` / `templates.audience` (v43) limit visibility to teams via `seesTask` in `lib/util.js`; UI filter only, not RLS.
 - `templates.due_after_min` (v44) = deadline N minutes after shift start.
 - `handover_notes.department` (v45) is enforced by RLS via `my_team()`; keep it in step with `TEAMS` in `lib/util.js`.
-- Court page access is `KORT_GROUPS` in `shell.js`. Its `court_*` tables have **no SQL in the repo** (live Supabase only).
+- Court page access is `KORT_GROUPS` in `shell.js`. Its `court_*` tables are in `migration_v75.sql`; the apartment list (data) is not in the repo.
 - `auto_assigned` is written only by `apply_plan_assignments()`; a manual assignment clears it. Do not set it from the client.
 - `completed_by`, `completed_at` are stamped by the database; do not trust client values.
 - `profiles.email` and `notify_email` are not readable by the browser; use `/api/users` (admin) or `/api/me`.

@@ -15,7 +15,10 @@ export function useBadges({ me, isMgr, isAdmin, ver, hashPage, catList }) {
     if (!isMgr) return;
     // Alt maddeleri olan checklist görevlerinin ana görevi atamasızdır; onlar "atanmamış" sayılmaz
     supabase.from('tasks').select('id, category_id, task_items(id)').is('assignee', null).eq('status', 'open')
-      .then(({ data }) => setUnCount((data || []).filter(t => !(t.task_items || []).length).length));
+      .then(({ data }) => {
+        const trace = catList.find(k => k.name === 'Trace')?.id;
+        setUnCount((data || []).filter(t => !(t.task_items || []).length && !(trace && t.category_id === trace)).length);
+      });
   }, [isMgr, ver, catList]);
 
   useEffect(() => {
@@ -30,9 +33,12 @@ export function useBadges({ me, isMgr, isAdmin, ver, hashPage, catList }) {
       .then(({ count }) => setWikiCount(count || 0));
   }, [isAdmin, ver, hashPage]);
 
-  useEffect(() => { // yöneticinin / süpervizörün onay bekleyen kayıtları (kendi gönderdikleri hariç)
+  useEffect(() => { // yöneticinin / süpervizörün onay bekleyen kayıtları (Yönetici dışındakilerde kendi gönderdikleri hariç)
     if (!me?.active || sira(me) < 2) return;
-    const q = t => supabase.from(t).select('id', { count: 'exact', head: true }).eq('status', 'bekliyor').neq('submitted_by', me.id);
+    const q = t => {
+      const r = supabase.from(t).select('id', { count: 'exact', head: true }).eq('status', 'bekliyor');
+      return me.user_group === 'admin' ? r : r.neq('submitted_by', me.id);
+    };
     Promise.all([q('checkin_reports'), q('kb_sessions'), q('eb_sessions')]).then(([a, b, d]) => setOnayCount((a.count || 0) + (b.count || 0) + (d.count || 0)));
   }, [me?.id, ver, hashPage]); // eslint-disable-line react-hooks/exhaustive-deps
 

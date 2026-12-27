@@ -3,10 +3,13 @@
 const TR = { 'İ': 'I', 'ı': 'I', 'Ş': 'S', 'ş': 'S', 'Ğ': 'G', 'ğ': 'G', 'Ü': 'U', 'ü': 'U', 'Ö': 'O', 'ö': 'O', 'Ç': 'C', 'ç': 'C' };
 export const TITLES = new Set(['HANIM', 'BAY', 'BAYAN', 'MR', 'MRS', 'MS', 'MISS']);
 
-export const norm = s => String(s ?? '').replace(/[İıŞşĞğÜüÖöÇç]/g, ch => TR[ch]).toUpperCase().trim();
+// .normalize('NFC'): PDF'ten çıkan ayrışık (decomposed) Türkçe karakterleri (ör. "S" + görünmez inceltme işareti)
+// tek parça karaktere ("Ş") birleştirir; aksi halde aşağıdaki TR map bu karakterleri yakalayamaz.
+export const norm = s => String(s ?? '').normalize('NFC').replace(/[İıŞşĞğÜüÖöÇç]/g, ch => TR[ch]).toUpperCase().trim();
 export const key = s => norm(s).replace(/[^A-Z0-9]/g, '');
 // İsim anahtarı: unvanlar atılır, tokenlar alfabetik sıralanır (AD/SOYAD sırası fark etmez)
-export const nameKey = n => norm(n).replace(/-/g, ' ').split(/\s+/).filter(t => t && !TITLES.has(t)).sort().join(' ');
+export const nameTokens = n => norm(n).replace(/-/g, ' ').split(/\s+/).filter(t => t && !TITLES.has(t));
+export const nameKey = n => nameTokens(n).slice().sort().join(' ');
 
 /* "1.234,50" / "1,234.50" / "1234,5" -> sayı */
 export function num(s) {

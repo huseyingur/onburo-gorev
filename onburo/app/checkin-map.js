@@ -6,7 +6,7 @@ import { ROOMS } from '../lib/checkin/rooms';
 import { key } from '../lib/checkin/text';
 import { toast, errText } from './ui';
 
-const AGENCIES = ['MTS Tur', 'TourPlus', 'Peninsula / CB Travel', 'Cyprus Royal Tourism'];
+const AGENCIES = ['MTS Tur', 'TourPlus', 'Peninsula / CB Travel', 'Cyprus Royal Tourism', 'DE-BASE Tour', 'Booking.com'];
 
 function MapRow({ row, edit, reload }) {
   const [x, setX] = useState(row);
@@ -22,7 +22,7 @@ function MapRow({ row, edit, reload }) {
   return (<div className="card">
     <div className="inline">
       <select aria-label="Acente" value={x.acente} disabled={fixed || !edit} onChange={e => setX({ ...x, acente: e.target.value })}>
-        <option value="">Tüm acenteler</option>{AGENCIES.map(a => <option key={a}>{a}</option>)}
+        <option value="">Tüm acenteler</option>{[...new Set([...AGENCIES, x.acente].filter(Boolean))].map(a => <option key={a}>{a}</option>)}
       </select>
       <input aria-label="Voucherda yazan" placeholder="Voucherda yazan oda tipi" value={x.label} disabled={fixed || !edit} onChange={e => setX({ ...x, label: e.target.value })} />
     </div>

@@ -1,12 +1,11 @@
 'use client';
-/* Vardiya planı: haftalık Excel planı uygulamada. Herkes okur; admin / süpervizör Excel yükler.
+/* Vardiya planı: haftalık Excel planı uygulamada. Herkes okur; admin / süpervizör "Plan oluştur" sayfasından Excel yükler.
    Not: Pazartesi için yazılan C (gece) vardiyası Salı 00:00-08:00 arasıdır; "A + F" A'nın başlangıcından F'nin bitişine kadardır. */
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { todayStr, opDayStr, addDays, monday, fmtD, zonedIso } from '../lib/util';
 import { readWorkbook, parseWorkbook, rangeText, fmtClock, slotOf } from '../lib/shiftplan';
 import { useLeaves, LeaveTab, covers } from './leave';
-import { ShiftGen } from './shiftgen';
 import { autoText, reassign } from './assign';
 import { dayStats } from '../lib/hotelstats';
 import { fetchAll } from './data';
@@ -69,7 +68,6 @@ export function PlanScreen({ c, Head }) {
   const [tab, setTab] = useState('today');
   const [date, setDate] = useState(todayStr());
   const [dept, setDept] = useState('');
-  const [dlg, setDlg] = useState(null);
   const ws = monday(date);
   const [d, retry] = usePlan(ws, c.ver, c.isMgr);
   const leaves = useLeaves(c.me.id, c.ver);
@@ -86,7 +84,6 @@ export function PlanScreen({ c, Head }) {
 
   return (<>
     <Head page="plan" sub="Haftalık çalışma planı">
-      {c.isMgr && <button type="button" className="btn ghost" onClick={() => setDlg('import')}>Excel yükle</button>}
       {!c.isAdmin && (tab === 'leave'
         ? <button type="button" className="btn ghost" onClick={() => setTab('today')}>‹ Plana dön</button>
         : <button type="button" className="btn" onClick={() => setTab('leave')}>+ İzin talebi</button>)}
@@ -112,15 +109,13 @@ export function PlanScreen({ c, Head }) {
     {d.error && <LoadError error={d.error} onRetry={retry} />}
     {d.types && !d.error && tab === 'leave' && <LeaveTab c={c} leaves={leaves} absences={d.absences} staff={d.staff} />}
     {d.types && !d.error && tab !== 'leave' && !d.rows.some(r => r.plan_date >= ws && r.plan_date <= addDays(ws, 6)) && (
-      <Empty title="Bu hafta için plan yüklenmemiş">{c.isMgr ? 'Sağ üstteki "Excel yükle" ile haftalık planı yükleyebilirsiniz.' : 'Plan yayınlandığında burada görünür.'}</Empty>
+      <Empty title="Bu hafta için plan yüklenmemiş">{c.isMgr ? <>Haftalık planı <a href="#gen">Plan oluştur</a> sayfasından hazırlayabilir ya da Excel ile yükleyebilirsiniz.</> : 'Plan yayınlandığında burada görünür.'}</Empty>
     )}
     {d.types && !d.error && tab !== 'leave' && d.rows.some(r => r.plan_date >= ws && r.plan_date <= addDays(ws, 6)) && (<>
       {tab === 'today' && <DayView d={d} date={date} dept={dept} today={today} myId={myStaff?.id} />}
       {tab === 'mine' && <MineView d={d} ws={ws} staff={myStaff} byStaff={byStaff} today={today} />}
       {tab === 'week' && <WeekView d={d} ws={ws} dept={dept} byStaff={byStaff} today={today} myId={myStaff?.id} isMgr={c.isMgr} leaves={c.isAdmin ? leaves.list || [] : []} />}
     </>)}
-
-    {dlg === 'import' && <ImportDialog types={d.types || {}} onClose={() => setDlg(null)} onDone={wk => { setDlg(null); if (wk) setDate(wk); c.bump(); }} />}
   </>);
 }
 
@@ -259,7 +254,7 @@ function WeekView({ d, ws, dept, byStaff, today, myId, isMgr, leaves }) {
 }
 
 /* ---------- Excel yükleme (önizlemeli) ---------- */
-function ImportDialog({ types, onClose, onDone }) {
+export function ImportDialog({ types, onClose, onDone }) {
   const clean = useModalClean();
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const [fileName, setFileName] = useState(''); const [plans, setPlans] = useState(null);
@@ -425,6 +420,8 @@ function StaffCard({ s, c, onClose, onSaved }) {
     </Modal>
   );
 }
+const Row = ({ l, children }) => <div className="sc-row"><span className="hint">{l}</span><span>{children || '—'}</span></div>;
+
 function CardBody({ s, c, onSaved }) {
   const clean = useModalClean();
   const today = todayStr();
@@ -453,7 +450,6 @@ function CardBody({ s, c, onSaved }) {
   const left = daysToBirthday(row.birth_date, today), sen = seniority(hired, today), yrs = age(row.birth_date, today);
   const by = c.people.find(p => p.id === row.updated_by);
   const initials = (s.full_name || '').split(' ').slice(0, 2).map(w => w[0]).join('');
-  const Row = ({ l, children }) => <div className="sc-row"><span className="hint">{l}</span><span>{children || '—'}</span></div>;
   const fld = (l, k, p) => <label className="sc-fld">{l}<input value={f[k]} onChange={set(k)} {...p} /></label>;
   return (<>
     <div className="sc-top"><div className="sc-av">{initials}</div><div><b>{s.full_name}</b><div className="hint">{s.title}{s.department ? ` · ${s.department}` : ''}</div></div></div>

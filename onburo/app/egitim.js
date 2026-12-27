@@ -178,7 +178,7 @@ export default function EgitimScreen({ c }) {
     );
     if (route.view === 'atama') return <AtamaEkrani c={c} sekmeler={sekmeler} />;
     if (route.view === 'mentor') return <MentorEkrani c={c} sekmeler={sekmeler} />;
-    return <EgitimAdmin c={c} programId={route.view === 'program' ? route.id : null} sekmeler={route.view === 'program' ? null : sekmeler} />;
+    return <EgitimAdmin programId={route.view === 'program' ? route.id : null} sekmeler={route.view === 'program' ? null : sekmeler} />;
   }
   const sekmeler = mentorVar
     ? <EgitimSekmeleri aktif={rota.view === 'mentor' ? 'mentor' : 'home'} secenekler={[['home', 'Eğitimim'], ['mentor', 'Mentor']]} />

@@ -566,6 +566,7 @@ select option{background:var(--surface);color:var(--ink)}
 .home-sum{grid-area:sum}.home-tasks{grid-area:tasks}.home-duty{grid-area:duty}.home-notes{grid-area:notes}
 .home-sum dl div{display:flex;justify-content:space-between;gap:var(--s3);padding:var(--s2) 0;border-top:1px solid var(--line)}
 .home-sum dd{margin:0;font-weight:600;text-align:right}
+.home-shiftnotes{max-width:720px;margin-top:var(--s4)}
 @media (min-width:900px){
   .home{grid-template-columns:210px repeat(2,minmax(0,1fr));grid-template-areas:"sum tasks tasks" "sum notes duty";grid-template-rows:auto 1fr}
   .home.no-duty{grid-template-areas:"sum tasks tasks" "sum notes notes"}

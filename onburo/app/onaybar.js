@@ -30,6 +30,6 @@ export function OnayBar({ c, tur, id, rec, who, onDone }) {
       <button type="button" className="btn" disabled={busy} onClick={() => decide(true)}>Onayla</button>
       <input aria-label="Geri gönderme sebebi" placeholder="Geri gönderme sebebi" maxLength={300} value={note} onChange={e => setNote(e.target.value)} style={{ minWidth: 220 }} />
       <button type="button" className="btn ghost" disabled={busy || !note.trim()} onClick={() => decide(false)}>Geri gönder</button>
-    </div>) : <p className="meta">Kontrolü yapanların üst seviyesindeki bir kullanıcı onaylayabilir.</p>}
+    </div>) : <p className="meta">Shift Leader, Süpervizör, Manager veya Yönetici onaylayabilir; kendi kontrolünü yalnızca Yönetici onaylar.</p>}
   </div>);
 }

@@ -8,7 +8,7 @@ Hotel front-office task app (Grand Sapphire, Cyprus). Next.js 14 App Router + pl
 - **Never open:** old `migration_v*.sql` files, `onburo/README.md` (outdated), `onburo/CLAUDE.md` and `onburo/PLAN.md` (stale copies of the root files; the root ones win).
 - **Open only when needed:** `globals.css` (styling), `schema.sql` (database work; `grep -n` the table or function).
 - Search code only: `grep -rn X onburo/app onburo/lib`.
-- Plain JavaScript; no TypeScript or linter. CI (`.github/workflows/test.yml`) runs the unit and SQL tests and the build on pull requests. Verify with `npm run build` only when asked or when touching build-sensitive code (imports, `'use client'`, routes).
+- Plain JavaScript; no TypeScript. ESLint (`onburo/eslint.config.mjs`, `npm run lint`): errors fail CI, warnings are existing debt. CI (`.github/workflows/test.yml`) runs lint, the unit and SQL tests and the build. Verify with `npm run build` only when asked or when touching build-sensitive code (imports, `'use client'`, routes).
 - Do not add dependencies without asking. Do not reformat files you are not changing. Keep answers short.
 - Never run SQL against the live database or push to `main` without being asked. Migrations are applied by hand in the Supabase SQL Editor.
 
@@ -18,6 +18,7 @@ Hotel front-office task app (Grand Sapphire, Cyprus). Next.js 14 App Router + pl
 cd onburo && npm install
 npm run dev      # local
 npm run build    # production build check
+npm run lint     # run after editing code
 node --test test/*.test.mjs   # check-in / kayıt / eksik, onay, nav, presence, shift colours …; needs npm install first (pdfjs-dist)
 ```
 
@@ -36,6 +37,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `app/taskform.js` | TaskForm, CancelForm, NotesPanel, PresetForm |
 | `app/report.js` · `manage.js` · `users.js` | Report · Manage · Users |
 | `app/bulkusers.js`, `lib/bulkusers.js` | bulk user add (paste from Excel) |
+| `app/trace.js` | Trace / Takip section on Bugün |
 | `app/home.js` | "Bugün" page parts: `DaySummary`, `QuickTask` |
 | `app/duty.js` | channel duty card on Görevlerim / Vardiya Görevleri, channel editor, take-over notification |
 | `app/devir.js`, `app/api/devir` | Vardiyayı Kapat (two PIN signatures) and Vardiya Devirleri tracking page |
@@ -52,6 +54,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `app/assignselect.js`, `app/error.js` | assignee select with a confirm button; screen error boundary |
 | `lib/checkin/`, `lib/kayit/`, `lib/eksik/` | Check-in Kontrol pure engine (`lib/eksik/`: `findMissing`, `verifyCompleted`, `eksikReport`): name / voucher parsing, comparison, PMS Excel reader, PDF report model (testable in Node); `lib/pdf.js` (jsPDF, fonts in `public/fonts`), `lib/onay.js` + `app/onaybar.js` (manager approval) |
 | `app/planning.js` | `LeavePage`, `AutoPage` (auto-assign settings), `GenPage` (shift generator page) |
+| `app/planexcel.js`, `lib/planexport.js` | Excel section on Plan oluştur: import (dialog in `plan.js`) and download of the published week in the same layout `lib/shiftplan.js` reads |
 | `app/shiftgen.js`, `lib/shiftgen.js` | Vardiya planı (shift generator): draft grid, publish via `publish_shift_draft` (returns the assignment result); the current week opens from the published plan (`gridFromPlan`) and is edited in place; pure rules |
 | `app/assign.js` | Görev atama sistemi helpers shared by `plan.js` / `shiftgen.js`: `reassign(from?, to?)` (calls `apply_plan_assignments`) and `autoText` (result sentence) |
 | `lib/staffcard.js`, `lib/staffsort.js` | staff card (seniority, age) and staff ordering; the staff list lives in `plan.js` |
@@ -64,7 +67,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `TASK_GROUPS`, `canTake` |
 | `lib/presence.js`, `shiftplan.js`, `hotelimport.js`, `hotelstats.js`, `beo.js` | pure parsers / calculators (testable in Node) |
 | `lib/prefs.js`, `supabase.js`, `nostore.js`, `image.js` | prefs, client, server fetch, JPEG compression |
-| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v72; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
+| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v74; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
 
 ## Code conventions
 
@@ -83,7 +86,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v73**. `schema.sql` holds everything through v72 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v76**. `schema.sql` holds everything through v75 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
 
 ## Domain gotchas
 
@@ -94,7 +97,7 @@ Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migratio
 - `tasks.audience` / `templates.audience` (v43) limit visibility to teams via `seesTask` in `lib/util.js`; UI filter only, not RLS.
 - `templates.due_after_min` (v44) = deadline N minutes after shift start.
 - `handover_notes.department` (v45) is enforced by RLS via `my_team()`; keep it in step with `TEAMS` in `lib/util.js`.
-- Court page access is `KORT_GROUPS` in `shell.js`. Its `court_*` tables, `court_can()` and `court_admin()` have **no SQL in the repo** except `migration_v54.sql` (`court_can()` only; not in `schema.sql`).
+- Court page access is `KORT_GROUPS` in `shell.js`. Its `court_*` tables and functions are in `migration_v75.sql` / `schema.sql`; the apartment list (data) is not in the repo.
 - `auto_assigned` is written only by `apply_plan_assignments()`; a manual assignment clears it. Do not set it from the client.
 - Assignment rules (v67): `apply_plan_assignments` gives a task only to someone whose real plan start is before the task's `due_at` (a D person starting 12:00 never gets a task due 09:00; nobody eligible = stays unassigned, shown in Atanmamış) and skips people with approved `leave_requests` for that day (matched like leave above; no `staff_plan` row is written). Tasks without `due_at` have no start rule. Since v68, İletişim-category tasks and items (matched by name, as in v56) are never auto-assigned to `user_group` supervisor / manager / admin (shift_leader is allowed); manual assignment is not blocked.
 - Contact tasks (v67): `close_contact_tasks()` sets open `normal` tasks of the İletişim category (matched by name, as in v56) to `done` once their shift has ended (A 16:00, B 24:00, C 08:00 next day, Europe/Nicosia); `completed_by` stays empty. Run hourly by pg_cron (`iletisim-kapat`), with `/api/cron` as backup.
@@ -109,9 +112,14 @@ Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migratio
 - `shift_leader` has `role = 'supervisor'`; wherever a `user_group` list names `supervisor`, include it too.
 - Shift generator: `shift_drafts` / `shift_gen_settings` are manager-only; `publish_shift_draft()` overwrites that week's `staff_plan` rows for the people in the draft. `staff_private` (phone, e-mail, housing, birth date) is readable by `role = 'admin'` only; never move those fields into `staff`.
 - Leave (v58): `leave_requests` rows carry `staff_id` (`user_id` may be null for staff without an account); managers enter approved leave only through `add_manual_leave()`; employees cannot request `R.I` (Resmi izin stays in `absence_types` for the Excel plan). Match leave to staff by `staff_id`, falling back to `user_id` = `staff.profile_id`. Read access (v59, `leave_read`): own rows; admin all rows; `user_group = 'supervisor'` (not shift_leader) all rows, read-only; `bellcaptain` only rows where `leave_team()` = `bellboy_buggy` (mirrors the default of `teamOf` in `lib/shiftgen.js`; keep both in step). Only admin decides or adds.
-- Check-in reports: status changes only via `onaya_gonder`, `onay_karar`, `kb_iptal` (v47) and, for `eb_sessions` (v69, Eksik bilgi kontrolü), `eb_iptal`; keep the approver rank in `lib/onay.js` in step with `onay_sira()`. `onaya_gonder('eksik')` refuses a session unless every Tamamlandı entry appears in its `guncel` verification (and a returned session loses `guncel`). Excluded markets: `checkin_settings.excluded_markets`.
+- Check-in reports: status changes only via `onaya_gonder`, `onay_karar`, `kb_iptal` (v47) and, for `eb_sessions` (v69, Eksik bilgi kontrolü), `eb_iptal`; keep the approver rule in `lib/onay.js` in step with `onay_karar()` (v73: shift_leader, supervisor, manager and admin may approve; only `user_group = 'admin'` may approve their own). `onaya_gonder('eksik')` refuses a session unless every Tamamlandı entry appears in its `guncel` verification (and a returned session loses `guncel`). Excluded markets: `checkin_settings.excluded_markets`.
 - Bilgi Merkezi (v66): the browser may write only `archived_at` and `sort_order` on `wiki_pages`; content changes only through `wiki_publish()` (draft → page, copies the replaced version into `wiki_page_versions`). Editors are `my_role() = 'admin'` (Yönetici + Manager). Staff screens filter archived pages in the query **and** with `visiblePages`. Block rules live in `wiki_valid_blocks()` (SQL) **and** `lib/wiki/blocks.js`; change both together; both are tested against the same examples in `test/fixtures/wiki-blocks.json` (add a case there when a rule changes). The audit log for `wiki_pages` is content-free (`İçerik: değişti`); old content is only in `wiki_page_versions`. Every new table starts with `revoke all … from public, anon, authenticated`, then explicit grants.
 - Eğitim (v70, stage 1 of onboarding: content writing only; Yönetici and Manager, page `#egitim`): `egitim_programs/sections/subsections/questions` are read-only for the browser (select + `update(body)` on `egitim_drafts` only). Programs, sections, order, archive, publish and copy go through `egitim_*` functions that check `wiki_is_editor()`. Lessons and questions are written in a draft body (`egitim_drafts.body`, same optimistic `updated_at` lock as Bilgi Merkezi); `egitim_yayinla()` validates it and writes the live rows. Draft rules exist twice, in `egitim_valid_taslak()` (SQL) and `lib/egitim/taslak.js`, and are tested against `test/fixtures/egitim-taslak.json`; the position list exists three times in `migration_v70.sql` plus `EGITIM_GRUPLARI` (keep in step with `GROUPS` in `lib/util.js`). Correct answers are never sent to staff screens (there are none yet; stage 2 must keep it that way). Sample content `supabase/ornek/` is **not** a migration and must never run on the live database. Stages 2 and 3 are planned as v71 and v72.
+
+- Trace / Takip (v73, `app/trace.js`, category looked up by name `Trace`): tasks with no assignee and no `due_at`, optional `start_at`, exactly one team in `audience`; receptionist-role users see and write only their own team (RLS `trace_read`, trigger `guard_trace`), admin / supervisor roles see all. Excluded from Vardiya Görevleri, Atanmamış, task-form category lists and `devir_durum`.
+- "Vardiya notu" (`handover_notes`): every department writes its own at any time (bottom of Bugün, Vardiya Notları page, Vardiyayı Kapat).
+- Vardiya Özeti (v74, `#ozet`, `app/ozet.js` + `lib/ozet/report.js`): read-only RPCs `vardiya_ozetleri` / `vardiya_ozeti` for the Resepsiyon team and supervisor+; window = shift start to giver signature; approval status is live, `snapshot` is frozen.
+- `apply_plan_assignments` never assigns to `user_group = 'admin'` (v73).
 
 ## Open items and upcoming features
 

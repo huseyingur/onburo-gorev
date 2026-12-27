@@ -24,7 +24,7 @@ const ORNEK = [
 ];
 
 test('MENTOR_GRUPLARI veritabanındaki egitim_mentor_olabilir ile aynı gruplardır', () => {
-  const sql = readFileSync(new URL('../supabase/migration_v73.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../supabase/migration_v76.sql', import.meta.url), 'utf8');
   const m = sql.match(/p\.user_group in \(([^)]*)\)\s*\n\s*from profiles p where p\.id = p_profile/);
   assert.ok(m, 'egitim_mentor_olabilir bulunamadı');
   const db = m[1].split(',').map((x) => x.trim().replace(/'/g, '')).sort();

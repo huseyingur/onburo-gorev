@@ -27,7 +27,7 @@ function useNotes(c, dept, openOnly, limit) {
   return [notes, setNotes, err, () => { setErr(null); setAttempt(a => a + 1); }];
 }
 
-/* Görevlerim yanında: açık devir notları. Yönetim her departmanı ayrı kartta görür */
+/* Görevlerim yanında: açık vardiya notları. Yönetim her departmanı ayrı kartta görür */
 export function HandoverBanner({ c, open }) {
   const depts = !c.can('devir', 'view') ? [] : c.isMgr ? Object.keys(DEPTS) : [myDept(c)];
   return depts.map(d => <DeptBanner key={d} c={c} dept={d} open={open} />);
@@ -36,11 +36,11 @@ export function HandoverBanner({ c, open }) {
 function DeptBanner({ c, dept, open: startOpen }) {
   const [notes, , err] = useNotes(c, dept, true, 20);
   const [open] = useState(startOpen);
-  if (err && !notes) return <div className="notice is-warn" role="alert">{DEPTS[dept]} devir kayıtları yüklenemedi.</div>;
+  if (err && !notes) return <div className="notice is-warn" role="alert">{DEPTS[dept]} vardiya notları yüklenemedi.</div>;
   if (!notes?.length) return null;
   return (
     <details className="aside-card" open={open}>
-      <summary><b>{DEPTS[dept]} devir ({notes.length})</b><span className="preview">{notes[0].body}</span></summary>
+      <summary><b>{DEPTS[dept]} vardiya notları ({notes.length})</b><span className="preview">{notes[0].body}</span></summary>
       {notes.map(n => (
         <div key={n.id} className="hn"><div className="meta">{SHIFT[n.from_shift]} · {c.names[n.created_by] || '—'} · {fmtDT(n.created_at)}</div><div className="pre">{n.body}</div></div>
       ))}
@@ -49,7 +49,7 @@ function DeptBanner({ c, dept, open: startOpen }) {
   );
 }
 
-/* Devir notları sekmesi: personel yalnızca kendi departmanını, yönetim departmanları ayrı sekmelerde görür */
+/* Vardiya notları sekmesi: personel yalnızca kendi departmanını, yönetim departmanları ayrı sekmelerde görür */
 export function HandoverScreen({ c }) {
   const [picked, setPicked] = useState(lastDept);
   const [drafts, setDrafts] = useState({}); // yazılmakta olan not departmana bağlıdır; sekme değişince karışmaz
@@ -75,7 +75,7 @@ function DeptNotes({ c, dept, body, setBody, openOnly = false, limit = 100, comp
     const { data, error } = await supabase.from('handover_notes').insert({ department: dept, from_shift: shift, body: body.trim() }).select().single();
     setBusy(false);
     if (error) { setMsg('Kaydedilemedi: ' + errText(error)); return; }
-    setNotes([data, ...(notes || [])]); setBody(''); toast('Devir notu eklendi.');
+    setNotes([data, ...(notes || [])]); setBody(''); toast('Vardiya notu eklendi.');
   };
   const close = async n => {
     const { error } = await supabase.rpc('devir_notu_kapat', { p_id: n.id });
@@ -90,12 +90,12 @@ function DeptNotes({ c, dept, body, setBody, openOnly = false, limit = 100, comp
   const form = c.can('devir', 'add') && (compact && !writing
     ? <button type="button" className="btn ghost" onClick={() => setWriting(true)}>Not ekle</button>
     : <form className="card" onSubmit={add}>
-      <Field label={`Devir notu (${DEPTS[dept]})`} hint="Yarım kalan işler, misafir istekleri, arızalar…">
-        <textarea autoFocus={compact} value={body} onChange={e => setBody(e.target.value)} maxLength={2000} placeholder="Bir sonraki vardiyanın bilmesi gerekenler" />
+      <Field label={`Vardiya notu (${DEPTS[dept]})`} hint="Yarım kalan işler, misafir istekleri, arızalar…">
+        <textarea autoFocus={compact} value={body} onChange={e => setBody(e.target.value)} maxLength={2000} placeholder="Vardiyada bilinmesi gerekenler" />
       </Field>
       <Msg>{msg}</Msg>
       <div className="actions">
-        <label className="inline meta">Devreden vardiya
+        <label className="inline meta">Vardiya
           <select value={shift} onChange={e => setShift(e.target.value)}>{Object.entries(SHIFT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         </label>
         <button className="btn push" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Not ekle'}</button>
@@ -106,7 +106,7 @@ function DeptNotes({ c, dept, body, setBody, openOnly = false, limit = 100, comp
     {!compact && form}
     {!notes && !loadErr && <Loading rows={2} />}
     {loadErr && <LoadError error={loadErr} onRetry={retry} />}
-    {notes && !notes.length && <Empty title="Henüz devir notu yok">{compact ? 'İlk notu aşağıdan ekleyebilirsiniz.' : 'İlk notu yukarıdan ekleyebilirsiniz.'}</Empty>}
+    {notes && !notes.length && <Empty title="Henüz vardiya notu yok">{compact ? 'İlk notu aşağıdan ekleyebilirsiniz.' : 'İlk notu yukarıdan ekleyebilirsiniz.'}</Empty>}
     {(notes || []).map(n => (
       <article className="card" key={n.id}>
         <div className="inline between">
@@ -122,14 +122,14 @@ function DeptNotes({ c, dept, body, setBody, openOnly = false, limit = 100, comp
   </>);
 }
 
-/* Ana sayfanın altı: açık notlar ve hızlı not ekleme */
+/* Bugün ekranının alt kısmı: açık vardiya notları ve not yazma (v74) */
 export function HomeNotes({ c }) {
   const [picked, setPicked] = useState(lastDept);
   const [body, setBody] = useState('');
   const dept = c.isMgr ? picked : myDept(c);
   if (!c.can('devir', 'view')) return null;
   return (<section>
-    <h2>Vardiya devir notları</h2>
+    <h2>Vardiya notları</h2>
     {c.isMgr && <div className="toolbar"><Segmented label="Departman" value={dept} onChange={d => { lastDept = d; setPicked(d); setBody(''); }} options={Object.entries(DEPTS)} /></div>}
     <DeptNotes key={dept} c={c} dept={dept} body={body} setBody={setBody} openOnly limit={20} compact />
     <p><a href="#handover">Tüm notlar</a></p>

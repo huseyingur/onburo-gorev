@@ -1,17 +1,18 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { todayStr, opDayStr, addDays, dateOf, fmtD } from '../lib/util';
+import { todayStr, opDayStr, addDays, fmtD } from '../lib/util';
 import { HandoverBanner, HomeNotes, nowShift } from './handover';
+import { TraceSection } from './trace';
 import { TASK_SELECT, itemsOf } from './checklist';
 import { Icon, Segmented, SearchBox, Empty, DateInput } from './ui';
-import { SHIFTS, lower, byDue } from './common';
+import { SHIFTS, lower, byDue, isTrace } from './common';
 import { fetchAll, Loaded, useTaskScreen, PageHead } from './data';
 import { Task, Sections, ShiftGroups } from './task';
 import { DutyCard, DUTY_GROUPS } from './duty';
 import { CarriedBanner } from './devir';
 import { DaySummary, QuickTask } from './home';
-import { splitToday, opDayStartIso } from '../lib/today';
+import { splitToday, opDayStartIso, isLate } from '../lib/today';
 import { closingSoon } from '../lib/closing';
 
 /* ---------- Ekranlar ---------- */
@@ -35,13 +36,19 @@ export function Mine({ c: base }) {
       const ids = extra.slice(i, i + 100);
       more = more.concat(await fetchAll(() => win(supabase.from('tasks').select(TASK_SELECT).in('id', ids))));
     }
-    return [...own, ...more];
+    // Geciken görevler herkesin ekranına düşer (görünürlük kuralları Vardiya Görevleri ile aynı);
+    // başkasının geciken görevini tamamlayan geri alabilsin diye bugün benim tamamladıklarım da gelir
+    const late = await fetchAll(() => supabase.from('tasks').select(TASK_SELECT).eq('status', 'open').lt('due_at', new Date().toISOString()));
+    const byMe = await fetchAll(() => supabase.from('tasks').select(TASK_SELECT).eq('status', 'done').eq('completed_by', me.id).gte('completed_at', since));
+    return [...new Map([...own, ...more, ...late, ...byMe].map(t => [t.id, t])).values()];
   }, [me.id, today]);
+  const mine = t => t.assignee === me.id || itemsOf(t).some(i => i.assignee === me.id);
   const now = new Date(); const open = tasks.filter(t => t.status === 'open' && t.due_at);
   const late = open.filter(t => new Date(t.due_at) < now).length;
   const soon = open.filter(t => new Date(t.due_at) >= now && new Date(t.due_at) < new Date(now.getTime() + 2 * 3600e3)).length;
-  const groups = splitToday(tasks, now);
-  const openCount = groups.late.length + groups.open.length;
+  // başkasının görevi yalnızca geciktiyse ya da ben tamamladıysam listede kalır (geri alınınca süresi geçmemişse düşer)
+  const groups = splitToday(tasks.filter(t => mine(t) || isLate(t, now) || t.status === 'done'), now);
+  const openCount = groups.open.length + groups.late.filter(mine).length;
   const [adding, setAdding] = useState(false);
   const duty = DUTY_GROUPS.includes(me.user_group) || base.isMgr;
   return (<>
@@ -60,11 +67,11 @@ export function Mine({ c: base }) {
       <div className="home-tasks">
         <CarriedBanner c={base} />
         <Loaded s={s}>
-          {!openCount && <Empty title="Size atanmış açık görev yok" action={base.can('vardiya', 'view') && <a className="btn ghost" href="#shift">Vardiyanın tüm görevlerine bak</a>} />}
+          {!openCount && !groups.late.length && <Empty title="Size atanmış açık görev yok" action={base.can('vardiya', 'view') && <a className="btn ghost" href="#shift">Vardiyanın tüm görevlerine bak</a>} />}
           {groups.late.length > 0 && (
             <div className="grp">
               <h3 className="grph">Geciken <span className="count-quiet">{groups.late.length}</span></h3>
-              {groups.late.map(t => <Task key={t.id} t={t} c={c} showCat />)}
+              {groups.late.map(t => <Task key={t.id} t={t} c={c} showCat who={!mine(t)} />)}
             </div>
           )}
           <Sections list={groups.open} c={c} />
@@ -76,10 +83,11 @@ export function Mine({ c: base }) {
           )}
         </Loaded>
       </div>
-      <div className="home-notes"><HomeNotes c={base} /></div>
+      <div className="home-notes"><TraceSection c={base} /></div>
       {duty && <div className="home-duty"><DutyCard c={base} /></div>}
       <div className="home-sum"><DaySummary c={base} /></div>
     </div>
+    <div className="home-shiftnotes"><HomeNotes c={base} /></div>
     {adding && <QuickTask c={base} onClose={() => setAdding(false)} />}
   </>);
 }
@@ -87,12 +95,13 @@ export function ShiftView({ c: base }) {
   const today = opDayStr(); // 08:00'e kadar hâlâ dünün gece (C) vardiyası sürer
   const [date, setDate] = useState(today); const [shift, setShift] = useState('');
   const [find, setFind] = useState(''); const [status, setStatus] = useState(''); // '' hepsi, 'open' açık, 'closed' tamamlanan + iptal
-  const [tasks, c, s] = useTaskScreen(base, async () => {
+  const [all, c, s] = useTaskScreen(base, async () => {
     const q1 = fetchAll(() => { let q = supabase.from('tasks').select(TASK_SELECT).eq('due_date', date); if (shift) q = q.eq('shift', shift); return q; });
     const q2 = date === today ? fetchAll(() => { let q = supabase.from('tasks').select(TASK_SELECT).eq('status', 'open').lt('due_date', today); if (shift) q = q.eq('shift', shift); return q; }) : Promise.resolve([]);
     const [a, b] = await Promise.all([q1, q2]);
     return [...new Map([...a, ...b].map(t => [t.id, t])).values()];
   }, [date, shift, today]);
+  const tasks = all.filter(t => !isTrace(base, t)); // takipler yalnızca Bugün ekranındaki Trace / Takip bölümünde
   const q = lower(find.trim());
   const match = t => (!status || (t.status === 'open') === (status === 'open')) && (!q || [t.title, t.description, c.names[t.assignee], ...itemsOf(t).flatMap(i => [i.label, c.names[i.assignee]])].some(x => lower(x).includes(q)));
   const dayAll = tasks.filter(t => t.due_date === date);
@@ -145,11 +154,12 @@ export function ShiftView({ c: base }) {
 export function Unassigned({ c: base }) {
   const [tasks, c, s] = useTaskScreen(base, async () => (await fetchAll(() => supabase.from('tasks').select(TASK_SELECT).is('assignee', null).eq('status', 'open')))
     .filter(t => !itemsOf(t).length).sort(byDue), []);
+  const list = tasks.filter(t => !isTrace(base, t));
   return (<>
     <PageHead page="un" title="Atanmamış görevler" sub={'"Kişi ata…" listesinden birini seçip "Ata" düğmesine basın.'} />
     <Loaded s={s}>
-      {!tasks.length && <Empty title="Atanmamış açık görev yok">Tüm açık görevlerin bir sorumlusu var.</Empty>}
-      <ShiftGroups list={tasks} c={c} who />
+      {!list.length && <Empty title="Atanmamış açık görev yok">Tüm açık görevlerin bir sorumlusu var.</Empty>}
+      <ShiftGroups list={list} c={c} who />
     </Loaded>
   </>);
 }

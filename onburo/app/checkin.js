@@ -7,6 +7,7 @@ import { readWorkbook } from '../lib/shiftplan';
 import { fmtDT } from '../lib/util';
 import { parsePms } from '../lib/checkin/pms';
 import { readPdfText } from '../lib/checkin/read';
+import { createOcr } from '../lib/checkin/ocr';
 import { parseVoucher } from '../lib/checkin/vouchers';
 import { runCheck, summarize } from '../lib/checkin/compare';
 import { voucherReport } from '../lib/checkin/report';
@@ -84,11 +85,13 @@ function CheckTab({ c, settings, res, setRes }) {
     setBusy('Dosyalar okunuyor…'); setErr('');
     try {
       const { rows: pms } = parsePms(await readWorkbook(await xl.arrayBuffer()));
-      const vouchers = [];
-      for (const [i, f] of pdfs.entries()) {
-        setBusy(`PDF okunuyor ${i + 1}/${pdfs.length}…`);
-        try { vouchers.push({ name: f.name, text: await readPdfText(f) }); } catch (e) { vouchers.push({ name: f.name, error: e.message || String(e) }); }
-      }
+      const vouchers = [], ocr = createOcr();
+      try {
+        for (const [i, f] of pdfs.entries()) {
+          setBusy(`PDF okunuyor ${i + 1}/${pdfs.length}… (taranmış formlar OCR ile okunur, biraz sürebilir)`);
+          try { vouchers.push({ name: f.name, text: await readPdfText(f, ocr) }); } catch (e) { vouchers.push({ name: f.name, error: e.message || String(e) }); }
+        }
+      } finally { await ocr.close(); }
       const out = runCheck({ pms, vouchers, settings, parse: t => parseVoucher(t, settings.concepts) });
       setRes({ ...out, date: modeDate(pms), track: {}, saved: null, meta: { status: 'taslak', created_by: c.me.id } });
     } catch (e) { setErr(e.message || errText(e)); } finally { setBusy(''); }
@@ -122,6 +125,7 @@ function Results({ c, res, setRes }) {
   const shown = useMemo(() => res.rows.filter(r => r.kind === 'match' && (all || r.status !== 'ok') && (f === 'all' || r.status === f) && match(r))
     .sort((a, b) => ['err', 'warn', 'ok'].indexOf(a.status) - ['err', 'warn', 'ok'].indexOf(b.status)), [res, all, q, f]); // eslint-disable-line react-hooks/exhaustive-deps
   const unm = res.rows.filter(r => r.kind === 'unmatched' && (all || r.status !== 'ok') && match(r));
+  const noPms = res.rows.filter(r => r.notInPms && match(r)); // voucher var, PMS'te yok
   const tr = r => res.track[r.id] || {};
   const setTrack = (r, patch) => {
     const next = { ...tr(r), ...patch };
@@ -197,11 +201,20 @@ function Results({ c, res, setRes }) {
         {shown.map(r => (<RowView key={r.id} locked={locked} r={r} open={open === r.id} toggle={() => setOpen(open === r.id ? null : r.id)} t={tr(r)} onTrack={p => setTrack(r, p)} persist={n => persist(r, n)} />))}
       </tbody></table>)}
 
+    {noPms.length > 0 && (<>
+      <h2>PMS'te olmayan voucherlar ({noPms.length})</h2>
+      <p className="meta">Voucher'ı gelen ama PMS giriş listesinde karşılığı bulunamayan odalar. Acente, voucher formatındaki acentedir.</p>
+      <table className="rtable"><thead><tr><th>Acente</th><th>Misafirler</th><th>Voucher No</th><th>Giriş – Çıkış</th><th>Oda tipi</th></tr></thead><tbody>
+        {noPms.map(r => (<tr key={r.id}><td data-label="Acente">{r.template || r.agency || '—'}</td><td data-label="Misafirler">{r.guests || '—'}</td><td data-label="Voucher No">{r.voucher_no}</td>
+          <td data-label="Giriş – Çıkış">{[r.giris, r.cikis].map(d => (d ? d.split('-').reverse().join('.') : '—')).join(' – ')}</td><td data-label="Oda tipi">{r.oda || '—'}</td></tr>))}
+      </tbody></table>
+    </>)}
+
     <h2>Eşleşmeyenler</h2>
     <p className="meta">PMS'te bulunamayan voucherlar ve voucher'ı yüklenmeyen PMS satırları.</p>
     {!unm.length ? <p className="meta">Eşleşmeyen kayıt yok.</p> : (
-      <table className="rtable"><thead><tr><th>Durum</th><th>Oda No</th><th>Voucher No / Dosya</th><th>Misafirler</th><th>Açıklama</th><th>Takip</th></tr></thead><tbody>
-        {unm.map(r => (<tr key={r.id}><td data-label="Durum">{ICON[r.status]} {STATUS[r.status]}</td><td data-label="Oda No">{r.room_no}</td><td data-label="Voucher">{r.voucher_no}</td><td data-label="Misafirler">{r.guests}</td><td data-label="Açıklama">{r.diffs.map(d => d.text).join(' | ')}{r.text && <details><summary>Voucher metni (sorun giderme)</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: '.85em' }}>{r.text}</pre></details>}</td><td className="act"><Track t={tr(r)} locked={locked} onTrack={p => setTrack(r, p)} persist={n => persist(r, n)} /></td></tr>))}
+      <table className="rtable"><thead><tr><th>Durum</th><th>Oda No</th><th>Acenta</th><th>Voucher No / Dosya</th><th>Misafirler</th><th>Açıklama</th><th>Takip</th></tr></thead><tbody>
+        {unm.map(r => (<tr key={r.id}><td data-label="Durum">{ICON[r.status]} {STATUS[r.status]}</td><td data-label="Oda No">{r.room_no}</td><td data-label="Acenta">{r.agency || r.template || '—'}</td><td data-label="Voucher">{r.voucher_no}</td><td data-label="Misafirler">{r.guests}</td><td data-label="Açıklama">{r.diffs.map(d => d.text).join(' | ')}{r.text && <details><summary>Voucher metni (sorun giderme)</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: '.85em' }}>{r.text}</pre></details>}</td><td className="act"><Track t={tr(r)} locked={locked} onTrack={p => setTrack(r, p)} persist={n => persist(r, n)} /></td></tr>))}
       </tbody></table>)}
   </>);
 }
@@ -246,7 +259,7 @@ function ReportsTab({ c, onOpen, openId }) {
   const [list, setList] = useState(null); const [err, setErr] = useState('');
   const load = () => supabase.from('checkin_reports').select('*').order('created_at', { ascending: false }).limit(100)
     .then(({ data, error }) => { if (error) setErr(errText(error)); else setList(data); });
-  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, []);
   const open = async rep => {
     const { data, error } = await supabase.from('checkin_report_rows').select('*').eq('report_id', rep.id).order('sira');
     if (error) { toast(errText(error), { error: true }); return; }

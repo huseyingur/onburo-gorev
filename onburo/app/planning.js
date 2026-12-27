@@ -1,12 +1,14 @@
 'use client';
 /* Planlama altındaki sayfalar: izin istekleri, görev atama sistemi, vardiya planı */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { todayStr, monday, fmtD } from '../lib/util';
 import { useLoad, Loaded, PageHead } from './data';
 import { useLeaves, LeaveTab } from './leave';
 import { AutoDialog } from './plan';
 import { ShiftGen } from './shiftgen';
+import { PlanExcel } from './planexcel';
+import { ask } from './ui';
 
 const rows = async q => { const { data, error } = await q; if (error) throw error; return data || []; };
 
@@ -27,9 +29,13 @@ export function AutoPage({ c }) {
 export function GenPage({ c }) {
   const [key, setKey] = useState(0);
   const [done, setDone] = useState('');
+  const [week, setWeek] = useState(monday(todayStr()));
+  const dirty = useRef(false);
+  const canReplace = async () => !dirty.current || await ask({ title: 'Kaydedilmemiş değişiklikler var', body: 'Excel yüklerseniz taslakta elle yaptığınız değişiklikler silinir.', confirm: 'Devam et', cancel: 'Vazgeç', danger: true });
   return (<>
     <PageHead page="gen" />
     {done && <div className="notice" role="status">{fmtD(done)} haftasının planı yayınlandı. <a href="#plan">Shift sayfasında görün</a></div>}
-    <ShiftGen key={key} ws={monday(todayStr())} onClose={() => setKey(k => k + 1)} onPublished={w => { setDone(w); c.bump(); }} />
+    <PlanExcel c={c} canReplace={canReplace} onImported={w => { setWeek(w); setDone(''); setKey(k => k + 1); }} />
+    <ShiftGen key={key} ws={week} onDirty={x => { dirty.current = x; }} onClose={() => setKey(k => k + 1)} onPublished={w => { setDone(w); c.bump(); }} />
   </>);
 }

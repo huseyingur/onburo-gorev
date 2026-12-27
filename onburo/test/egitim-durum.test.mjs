@@ -97,6 +97,6 @@ test('menuGorunur: hiçbir şey yoksa, bozuk veya eksik veri varsa görünmez (�
 
 test('GECME_NOTU: veritabanındaki geçme notuyla aynı (80)', () => {
   assert.equal(GECME_NOTU, 80);
-  const sql = readFileSync(new URL('../supabase/migration_v73.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../supabase/migration_v76.sql', import.meta.url), 'utf8');
   assert.match(sql, /gecti := puan >= 80;/);
 });
