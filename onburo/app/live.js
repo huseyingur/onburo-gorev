@@ -1,7 +1,7 @@
 'use client';
 /* Canlı yenileme: başkasının değişikliği (görev / not) gelince açık ekran yeniden yüklenir.
    Sekme arka plandayken yüklenmez; geri dönüldüğünde bir kez yenilenir. */
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { LIVE_TABLES, relevant } from '../lib/live';
 import { notifyAssigned } from './notify';
@@ -9,7 +9,7 @@ import { notifyDuty } from './duty';
 import { forgetDutyRefresh } from '../lib/duty/api';
 
 export function useLiveRefresh(session, page, bump) {
-  const pageRef = useRef(page); pageRef.current = page;
+  const pageRef = useRef(page); useLayoutEffect(() => { pageRef.current = page; });
   useEffect(() => {
     if (!session) return;
     let timer;

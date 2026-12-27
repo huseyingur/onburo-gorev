@@ -1,7 +1,7 @@
 'use client';
 /* Bilgi Merkezi düzenleyicisi: taslak (başlık, kategori, bloklar), fotoğraf yükleme, kaydetme ve yayınlama.
    Yalnızca yazarlar (Yönetici, Manager) açar; asıl yetki veritabanındadır (RLS). */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { compressJpeg } from '../lib/image';
 import { WIKI_CATEGORIES } from '../lib/wiki/categories';
@@ -126,7 +126,7 @@ function Duzenleyici({ c, taslak, yayin }) {
   const izin = useRef(false); // bilerek ayrılırken (Vazgeç, yayın) uyarı sorulmaz
   const kirli = goruntu(form) !== kayitli;
   const son = useRef({});
-  son.current = { form, updatedAt, kayitli, kirli };
+  useLayoutEffect(() => { son.current = { form, updatedAt, kayitli, kirli }; });
   const urls = useSignedUrls(imagePaths(form.blocks));
 
   useEffect(() => { bekleyen = null; }, []);
