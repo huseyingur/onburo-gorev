@@ -61,7 +61,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `app/checkin-map.js` · `pdfsave.js` | room-type map editor for Check-in Kontrol · PDF download |
 | `app/wiki.js` · `wikiadmin.js` · `wikiedit.js` · `wikifeedback.js` · `wikibackup.js` · `wikiblocks.js` | Bilgi Merkezi (page key `wiki`): reading and search, admin list (feedback, pages, archive, order), editor with photos and publish, "Bu bilgi yanlış / anlamadım" sheet and list, ZIP backup, block renderer |
 | `lib/wiki/` | Bilgi Merkezi pure logic (testable in Node): `blocks.js` (block rules), `draft.js`, `search.js`, `route.js`, `order.js`, `feedback.js`, `export.js` + `zip.js` (backup), `date.js`, `categories.js` |
-| `test/sql/` | database tests for v66 (Bilgi Merkezi) on a throwaway PostgreSQL (`bash test/sql/run.sh` from `onburo/`; never touches the live database) |
+| `test/sql/` | database tests for v66 (Bilgi Merkezi), v70 and v76 (Eğitim) and security / performance on a throwaway PostgreSQL (`bash test/sql/run.sh` from `onburo/`; never touches the live database); `bash test/sql/concurrency.sh` runs two-session races for Eğitim stage 2 (not part of `run.sh`) |
 | `app/groups.js` · `plan.js` · `leave.js` · `ops.js` · `setup.js` · `announce.js` · `handover.js` · `audit.js` · `usage.js` · `settings.js` · `perms.js` · `roles.js` · `notify.js` | one screen or feature each |
 | `app/api/login`, `users`, `me`, `devir`, `cron`, `kur` | server routes (service role only here) |
 | `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `TASK_GROUPS`, `canTake` |
@@ -86,7 +86,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v76**. `schema.sql` holds everything through v75 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v77**. `schema.sql` holds everything through v76 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
 
 ## Domain gotchas
 
