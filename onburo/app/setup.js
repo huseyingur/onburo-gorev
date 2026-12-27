@@ -197,7 +197,8 @@ function EventsCard({ ws, events, onDone }) {
   const first = today >= ws && today <= addDays(ws, 6) ? today : ws;
   const [v, setV] = useState(blank(first));
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
-  useEffect(() => { setV(blank(first)); }, [ws]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [seenWs, setSeenWs] = useState(ws); // hafta değişince form sıfırlanır
+  if (seenWs !== ws) { setSeenWs(ws); setV(blank(first)); }
   const set = k => e => setV(x => ({ ...x, [k]: e.target.value }));
 
   const submit = async e => {
