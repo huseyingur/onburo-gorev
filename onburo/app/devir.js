@@ -293,10 +293,9 @@ const print = e => {
 
 /* Devir kaydının "Özet" formatındaki raporu: yalnızca açılınca (lazy) yüklenir; yetkisiz kullanıcıda sessizce gizlenir */
 function OzetInline({ id }) {
-  const [state, setState] = useState(null);
+  const [state, setState] = useState({ loading: true });
   useEffect(() => {
     let live = true;
-    setState({ loading: true });
     supabase.rpc('vardiya_ozeti', { p_id: id }).then(({ data, error }) => {
       if (!live) return;
       if (error || !data) { setState({ hidden: true }); return; }
