@@ -2,7 +2,8 @@
 // Eğitim 2. aşama: bölüm durumu etiketleri, kalan gün metni, sıradaki adım (lib/egitim/durum.js). Saf fonksiyonlar.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOLUM_DURUMU, bolumDurumu, kalanGunMetni, siradakiAdim } from '../lib/egitim/durum.js';
+import { readFileSync } from 'node:fs';
+import { BOLUM_DURUMU, bolumDurumu, kalanGunMetni, siradakiAdim, menuGorunur, GECME_NOTU } from '../lib/egitim/durum.js';
 
 const ID = 'e2000000-0000-4000-8000-000000000011';
 
@@ -69,4 +70,33 @@ test('siradakiAdim: kilitli ve hazırlanan bölümde bağlantı yoktur', () => {
 test('siradakiAdim: alt bölüm sayısı bilinmiyorsa bölüm sayfasına gider; bozuk girdi çökmez', () => {
   assert.equal(siradakiAdim({ id: ID, durum: 'devam' }).href, `#egitim/bolum/${ID}`);
   for (const b of [null, undefined, {}, { durum: 'x' }]) assert.equal(siradakiAdim(b).href, null);
+});
+
+// ===== Menü görünürlüğü: ataması olan, mentor olan veya Yönetici / Manager =====
+test('menuGorunur: Yönetici ve Manager her zaman görür', () => {
+  assert.equal(menuGorunur({ isAdmin: true, benim: null, mentorListesi: [] }), true);
+});
+
+test('menuGorunur: açık veya tamamlanmış ataması olan personel görür', () => {
+  assert.equal(menuGorunur({ benim: { assignment_id: 'a', durum: 'devam' } }), true);
+  assert.equal(menuGorunur({ benim: { assignment_id: 'a', durum: 'tamamlandi' } }), true);
+});
+
+test('menuGorunur: yalnızca iptal edilmiş ataması olan görmez', () => {
+  assert.equal(menuGorunur({ benim: { assignment_id: 'a', durum: 'iptal' } }), false);
+});
+
+test('menuGorunur: mentorluk yaptığı personeli olan görür; boş liste görmez', () => {
+  assert.equal(menuGorunur({ benim: null, mentorListesi: [{ assignment_id: 'a' }] }), true);
+  assert.equal(menuGorunur({ benim: null, mentorListesi: [] }), false);
+});
+
+test('menuGorunur: hiçbir şey yoksa, bozuk veya eksik veri varsa görünmez (çökmez)', () => {
+  for (const g of [{}, { benim: null }, { benim: undefined, mentorListesi: null }, { benim: 'x', mentorListesi: 'y' }, undefined]) assert.equal(menuGorunur(g), false, JSON.stringify(g));
+});
+
+test('GECME_NOTU: veritabanındaki geçme notuyla aynı (80)', () => {
+  assert.equal(GECME_NOTU, 80);
+  const sql = readFileSync(new URL('../supabase/migration_v73.sql', import.meta.url), 'utf8');
+  assert.match(sql, /gecti := puan >= 80;/);
 });

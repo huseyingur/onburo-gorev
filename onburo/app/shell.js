@@ -22,7 +22,7 @@ export const PAGES = {
   bilgi: { label: 'Duyuru Merkezi', short: 'Duyuru', group: 'Günlük' },
   wiki: { label: 'Bilgi Merkezi', short: 'Bilgi', group: 'Günlük' }, // MODULES'te yok: Rol yetkileri ekranında görünmez, kapatılamaz
   kort: { label: 'Kort Rezervasyon', short: 'Kort', group: 'Günlük', need: 'kort' },
-  egitim: { label: 'Eğitim', short: 'Eğitim', group: 'Günlük', need: 'admin' }, // 1. aşama: yalnızca içerik yazımı (Yönetici, Manager); MODULES'te yok
+  egitim: { label: 'Eğitim', short: 'Eğitim', group: 'Günlük', need: 'egitim' }, // Yönetici, Manager, ataması veya mentorluğu olan (egitimVar); MODULES'te yok
   devirler: { label: 'Vardiya Devirleri', group: 'Planlama' },
   manage: { label: 'Yeni görev ekle', group: 'Görevler', need: 'mgr' },
   presets: { label: 'Hızlı şablonlar', group: 'Görevler', need: 'mgr' },
@@ -47,11 +47,12 @@ const BOTTOM = ['mine', 'handover', 'plan', 'bilgi'];
 export const KORT_GROUPS = ['rezidans', 'santralist', 'supervisor', 'shift_leader', 'manager', 'admin', 'kort'];
 // Kort grubu yalnızca Kort Rezervasyon ve Ayarlarım sayfalarını görür (ana sayfa dahil her şey kapalı)
 export const kortOnly = group => group === 'kort';
-export const allowed = (key, isMgr, isAdmin, can, group) => {
+export const allowed = (key, isMgr, isAdmin, can, group, egitimVar = false) => {
   const p = PAGES[key];
   if (!p) return false;
   if (kortOnly(group)) return key === 'kort' || key === 'settings';
   if (p.need === 'kort') { if (!KORT_GROUPS.includes(group)) return false; }
+  else if (p.need === 'egitim') { if (!(isAdmin || egitimVar)) return false; }
   else if (p.need && !(p.need === 'mgr' ? isMgr : isAdmin)) return false;
   return pageVisible(key, can);
 };
@@ -113,7 +114,7 @@ function useGroupState(activeGroup) {
   return [isClosed, toggle];
 }
 
-export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, unCount, annCount, leaveCount, wikiCount, onayCount, onSignOut, children }) {
+export function Shell({ page, isMgr, isAdmin, can, group, egitimVar, userName, roleName, unCount, annCount, leaveCount, wikiCount, onayCount, onSignOut, children }) {
   const [menu, setMenu] = useState(false);
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
   const [isGroupClosed, toggleGroup] = useGroupState(PAGES[page]?.group);
@@ -122,7 +123,7 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
   useEffect(() => { setMenu(false); }, [page]);
   useEffect(() => { document.title = `${PAGES[page].label} · Önbüro Görevler`; }, [page]);
 
-  const keys = Object.keys(PAGES).filter(k => allowed(k, isMgr, isAdmin, can, group));
+  const keys = Object.keys(PAGES).filter(k => allowed(k, isMgr, isAdmin, can, group, egitimVar));
   const menu1 = menuKeys(keys);
   const head = k => membersOf(k, keys)[0]; // bu sayfanın menüdeki öğesi
   const tabs = [...new Set(BOTTOM.map(head).filter(k => menu1.includes(k)))];

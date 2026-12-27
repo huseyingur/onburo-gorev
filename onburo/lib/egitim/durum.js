@@ -44,3 +44,15 @@ export function siradakiAdim(bolum) {
   if (durum === 'hazirlaniyor') return { metin: 'Sonraki bölüm hazırlanıyor', href: null };
   return { metin: 'Henüz açılmadı', href: null };
 }
+
+// Menüde "Eğitim" görünsün mü: Yönetici / Manager, atanmış eğitimi olan (iptal edilmiş hariç) veya mentorluk yaptığı personeli olan kişi.
+// benim: egitim_benim() sonucu (null olabilir); mentorListesi: egitim_mentor_listesi() sonucu. Kort grubu bu işlevden bağımsız olarak menüyü görmez.
+export function menuGorunur({ isAdmin = false, benim = null, mentorListesi = null } = {}) {
+  if (isAdmin) return true;
+  if (benim && typeof benim === 'object' && benim.durum !== 'iptal') return true;
+  return Array.isArray(mentorListesi) && mentorListesi.length > 0;
+}
+
+// Bölüm testinin geçme notu; veritabanındaki egitim_test_gonder ile aynı (test/egitim-durum.test.mjs karşılaştırır). Yalnızca ekran metinleri içindir:
+// geçti / kaldı kararını veritabanı verir.
+export const GECME_NOTU = 80;
