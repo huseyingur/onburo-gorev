@@ -52,7 +52,7 @@ export function Mine({ c: base }) {
   const [adding, setAdding] = useState(false);
   const duty = DUTY_GROUPS.includes(me.user_group) || base.isMgr;
   return (<>
-    <PageHead page="mine" sub={s.ok ? (openCount ? `${openCount} açık göreviniz var` : 'Açık göreviniz yok') : undefined}>
+    <PageHead page="mine" title={false} sub={s.ok ? (openCount ? `${openCount} açık göreviniz var` : 'Açık göreviniz yok') : undefined}>
       {!base.preview && closingSoon(now) && base.can('vardiya_kapat', 'view') && <a className="btn ghost" href="#kapat">Vardiyayı kapat</a>}
       {!base.preview && <button type="button" className="btn" onClick={() => setAdding(true)}><Icon name="manage" size={16} />Görev ekle</button>}
     </PageHead>
