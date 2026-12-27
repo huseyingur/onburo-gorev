@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { voucherAcik, voucherIlerleme, kayitIlerleme, eksikIlerleme } from '../lib/kontrol/durum.js';
+import { voucherAcik, voucherIlerleme, kayitIlerleme, eksikIlerleme, kartDurumu } from '../lib/kontrol/durum.js';
 import { tasiTakip } from '../lib/kontrol/yenile.js';
 
 test('voucher satırı: uyuşan tamam; diğerleri yalnız Düzeltildi / Sorun yok ile kapanır', () => {
@@ -41,4 +41,13 @@ test('dosya yeniden yüklenince oda + voucher eşleşen satır takibini korur; t
   const track = { 0: { s: 'duzeltildi', note: 'x' }, 1: { note: 'bir' }, 2: { note: 'iki' } };
   const yeni = [{ id: 0, room_no: '102', voucher_no: 'B' }, { id: 1, room_no: '103', voucher_no: 'C' }, { id: 2, room_no: '102', voucher_no: 'B' }, { id: 3, room_no: '101', voucher_no: 'A' }];
   assert.deepEqual(tasiTakip(eski, track, yeni), { 0: { note: 'bir' }, 2: { note: 'iki' }, 3: { s: 'duzeltildi', note: 'x' } });
+});
+
+test('giriş kartı: bugünün iptal olmayan en yeni kaydı ve eski açıklar', () => {
+  const k = (id, d, status, created_at) => ({ id, kontrol_tarihi: d, status, created_at });
+  const r = kartDurumu([k(1, '2026-12-27', 'bekliyor', '2026-12-27T08'), k(2, '2026-12-27', 'acik', '2026-12-27T10'), k(3, '2026-12-27', 'iptal', '2026-12-27T11'),
+    k(4, '2026-12-26', 'geri', '2026-12-26T09'), k(5, '2026-12-25', 'onaylandi', '2026-12-25T09')], '2026-12-27');
+  assert.equal(r.bugun.id, 2);
+  assert.equal(r.eskiAcik, 1);
+  assert.deepEqual(kartDurumu([], '2026-12-27'), { bugun: null, eskiAcik: 0 });
 });

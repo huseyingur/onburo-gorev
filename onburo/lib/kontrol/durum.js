@@ -18,3 +18,10 @@ export function eksikIlerleme(items, entries, guncel) {
   const acik = items.filter(i => !tamamMi(i));
   return { tamam: items.length - acik.length, toplam: items.length, acik, sebepsiz: acik.filter(i => !by.get(i.key)?.neden?.trim()) };
 }
+
+/* Giriş kartı: operasyon gününün iptal olmayan en yeni kaydı; daha eski açık / geri gönderilmiş kayıt sayısı */
+export function kartDurumu(kayitlar, opGunu) {
+  const canli = kayitlar.filter(k => k.status !== 'iptal');
+  const bugun = canli.filter(k => k.kontrol_tarihi === opGunu).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0] || null;
+  return { bugun, eskiAcik: canli.filter(k => k.kontrol_tarihi < opGunu && (k.status === 'acik' || k.status === 'geri')).length };
+}
