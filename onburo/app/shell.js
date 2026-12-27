@@ -117,7 +117,7 @@ function useGroupState(activeGroup) {
   return [isClosed, toggle];
 }
 
-export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, unCount, annCount, leaveCount, wikiCount, onayCount, onSignOut, children }) {
+export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, unCount, annCount, leaveCount, wikiCount, onayCount, mineOpenCount, onSignOut, children }) {
   const [menu, setMenu] = useState(false);
   const [seenPage, setSeenPage] = useState(page); // sayfa değişince menü kapanır
   if (seenPage !== page) { setSeenPage(page); setMenu(false); }
@@ -201,7 +201,12 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
       <main id="icerik" tabIndex={-1}>
         {family && siblings.length > 1 && (
           <nav className="pagetabs" aria-label={family.label}>
-            {siblings.map(k => <a key={k} href={`#${k}`} aria-current={page === k ? 'page' : undefined}>{family.tabs[k]}</a>)}
+            {siblings.map(k => (
+              <a key={k} href={`#${k}`} aria-current={page === k ? 'page' : undefined}
+                className={family.label === 'Bugün' && k !== 'mine' && mineOpenCount === 0 ? 'is-highlight' : undefined}>
+                {family.tabs[k]}
+              </a>
+            ))}
           </nav>
         )}
         {children}
