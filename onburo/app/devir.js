@@ -180,6 +180,7 @@ function Hand({ c, date, shift, prevReasons }) {
               <Field label="Kasa formu fotoğrafı" required hint="Formu hazırlayıp imzalayın, fotoğrafını ekleyin. Devralan kasayı sayıp ayrıca imzalar.">
                 <input type="file" accept="image/*" onChange={pick} />
               </Field>
+              {/* eslint-disable-next-line @next/next/no-img-element -- cihazdaki geçici önizleme (blob) */}
               {preview && <img className="preview-img" src={preview} alt="Kasa formu önizleme" />}
             </div>
             <div className="card">
@@ -219,6 +220,7 @@ function Hand({ c, date, shift, prevReasons }) {
 
 export function CloseScreen({ c }) {
   const [picked, setPicked] = useState('');
+  const [openedAt] = useState(() => Date.now()); // form doldurulurken varsayılan vardiya kendiliğinden değişmesin
   const s = useLoad(async () => {
     const [open, last] = await Promise.all([
       supabase.from('shift_closings').select('*').gte('duty_date', addDays(opDayStr(), -3)).neq('status', 'iade').order('giver_at', { ascending: false }),
@@ -231,7 +233,7 @@ export function CloseScreen({ c }) {
   const done = new Set(s.data.list.map(r => `${r.duty_date}|${r.shift}`));
   const options = startedShifts(addDays(opDayStr(), -2)).filter(o => !done.has(o.key)).slice(0, 4);
   // Varsayılan: en az 2 saat önce başlamış son vardiya (16:05'te kapatılan vardiya A'dır)
-  const sel = options.find(o => o.key === picked) || options.find(o => startMs(o.date, o.shift) <= Date.now() - 2 * 3600e3) || options[0];
+  const sel = options.find(o => o.key === picked) || options.find(o => startMs(o.date, o.shift) <= openedAt - 2 * 3600e3) || options[0];
   const pending = s.data.list.filter(r => r.status === 'bekliyor');
   const rejected = s.data.last?.status === 'iade' ? s.data.last : null;
   const prevReasons = Object.fromEntries((s.data.last?.snapshot?.tasks || []).map(t => [t.id, t.reason]));
@@ -296,14 +298,14 @@ export function DevirlerScreen({ c }) {
       supabase.from('shift_closings').select('duty_date,shift').order('duty_date').order('shift').limit(1),
     ]);
     if (list.error || first.error) throw list.error || first.error;
-    return { list: list.data, first: first.data[0] || null, from };
-  }, c.ver, [days], { list: [], first: null, from: '' });
+    return { list: list.data, first: first.data[0] || null, from, now: Date.now() };
+  }, c.ver, [days], { list: [], first: null, from: '', now: 0 });
 
-  const { list, first, from } = s.data;
+  const { list, first, from, now } = s.data;
   // Kapatılmamış: ilk kayıttan sonraki, bitmiş ve iade dışında kaydı olmayan vardiyalar
   const done = new Set(list.filter(r => r.status !== 'iade').map(r => `${r.duty_date}|${r.shift}`));
   const missing = first ? startedShifts(from > first.duty_date ? from : first.duty_date)
-    .filter(o => Date.now() >= startMs(o.date, o.shift) + 8 * 3600e3 && !done.has(o.key) && o.key.replace('|', '') > first.duty_date + first.shift) : [];
+    .filter(o => now >= startMs(o.date, o.shift) + 8 * 3600e3 && !done.has(o.key) && o.key.replace('|', '') > first.duty_date + first.shift) : [];
 
   return (<>
     <div className="toolbar">

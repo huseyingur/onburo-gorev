@@ -165,6 +165,7 @@ export function CashForm({ t, c, onCancel, onDone }) {
       <Field label={existing ? 'Kasa raporu fotoğrafı' : 'Kasa raporu fotoğrafı (zorunlu)'} hint={existing ? 'Boş bırakırsanız mevcut rapor kalır.' : 'Telefonda kameradan çekebilir veya galeriden seçebilirsiniz.'}>
         <input type="file" accept="image/*" onChange={pick} />
       </Field>
+      {/* eslint-disable-next-line @next/next/no-img-element -- cihazdaki geçici önizleme (blob) */}
       {preview && <img className="preview-img" src={preview} alt="Kasa raporu önizleme" />}
       <Msg>{msg}</Msg>
       <div className="actions">
