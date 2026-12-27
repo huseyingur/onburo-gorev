@@ -154,6 +154,10 @@ export function Shell({ page, isMgr, isAdmin, can, group, egitimVar, userName, r
   const family = familyOf(page); const siblings = membersOf(page, keys);
   const waiting = (isMgr ? unCount : 0) + leaveCount + wikiCount + onayCount; // menü düğmesindeki toplam
   const sections = [...new Set(keys.map(k => PAGES[k].group))].map(g => {
+    const items = navBlocks(menu1, PAGES, g).map((b, i) => b.sub
+      ? <div key={i} className="navsub" role="group" aria-label={b.sub}><span className="navsub-title">{b.sub}</span>{b.keys.map(k => link(k))}</div>
+      : b.keys.map(k => link(k)));
+    if (g === 'Bugün') return <div key={g} className="navgroup navgroup-bare">{items}</div>; // başlıksız: tek öğenin adı zaten grup adıyla aynı
     const shut = isGroupClosed(g);
     return (
       <div key={g} className="navgroup">
@@ -162,9 +166,7 @@ export function Shell({ page, isMgr, isAdmin, can, group, egitimVar, userName, r
           <Icon name={shut ? 'right' : 'down'} size={14} />
         </button>
         <div className={`navgroup-items${shut ? ' is-shut' : ''}`}>
-          {navBlocks(menu1, PAGES, g).map((b, i) => b.sub
-            ? <div key={i} className="navsub" role="group" aria-label={b.sub}><span className="navsub-title">{b.sub}</span>{b.keys.map(k => link(k))}</div>
-            : b.keys.map(k => link(k)))}
+          {items}
         </div>
       </div>
     );
