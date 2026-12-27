@@ -10,8 +10,9 @@ import { verifyEntry, reconcile } from '../lib/kayit/verify';
 import { noPhone, isCasino } from '../lib/kayit/phone';
 import { kayitReport } from '../lib/kayit/report';
 import { savePdf } from './pdfsave';
+import { vardiyaSecenekleri } from '../lib/kontrol/vardiya';
 import { kayitIlerleme } from '../lib/kontrol/durum';
-import { KontrolBaslik, KontrolGecmisi, BitirModal, Filtre, AyniTarih, TUR_ADI, iptalEt } from './kontrol-ortak';
+import { KontrolBaslik, KontrolGecmisi, BitirModal, Filtre, AyniTarih, VardiyaSec, TUR_ADI, iptalEt } from './kontrol-ortak';
 import { OnayBar } from './onaybar';
 import { toast, errText, Field, Msg, Loading, Empty } from './ui';
 
@@ -33,8 +34,9 @@ export function KayitScreen({ c, initialId = null, onBack }) {
 function Start({ c, onOpen, onBack }) {
   const [xl, setXl] = useState(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const [sor, setSor] = useState(null); // aynı tarihte açık kontrol sorusu
+  const [v, setV] = useState(() => vardiyaSecenekleri()[0]);
   const insert = async ({ date, pms }) => {
-    const { data, error } = await supabase.from('kb_sessions').insert({ created_by: c.me.id, kontrol_tarihi: date, pms }).select('id').single();
+    const { data, error } = await supabase.from('kb_sessions').insert({ created_by: c.me.id, kontrol_tarihi: date, pms, vardiya_gunu: v.gun, vardiya: v.vardiya }).select('id').single();
     if (error) throw error;
     onOpen(data.id);
   };
@@ -51,6 +53,7 @@ function Start({ c, onOpen, onBack }) {
     <div className="card">
       <h2 style={{ marginTop: 0 }}>Yeni kontrol</h2>
       <Field label="PMS giriş listesi (.xlsx)" hint="Giriş yapan odaların listesi. Aynı listeyi vardiyadaki tüm resepsiyonistler ortak kullanır."><input type="file" accept={XLSX} onChange={e => setXl(e.target.files[0] || null)} disabled={busy} /></Field>
+      <VardiyaSec value={v} onChange={setV} />
       <Msg>{err}</Msg>
       <button type="button" className="btn" disabled={!xl || busy || !c.can('checkin', 'add')} onClick={create}>{busy ? 'Hazırlanıyor…' : 'Kontrolü başlat'}</button>
     </div>

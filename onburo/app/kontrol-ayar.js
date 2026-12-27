@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { key } from '../lib/checkin/text';
 import { codeKey } from '../lib/checkin/rooms';
 import { defaultSettings, DEFAULT_RETENTION_DAYS } from '../lib/checkin/defaults';
+import { TUR_ADI } from './kontrol-ortak';
 import { RoomMap } from './checkin-map';
 import { toast, errText, Field, Loading } from './ui';
 
@@ -24,7 +25,8 @@ export async function loadSettings() {
   return {
     concepts: cm.data.length ? cm.data : d.concepts, aliases: ra.data, roomMap: rm.data,
     excludedAgencies: Array.isArray(kv.excluded_agencies) ? kv.excluded_agencies : d.excludedAgencies,
-    retentionDays: Number(kv.retention_days) || DEFAULT_RETENTION_DAYS, twoPerson: kv.istisna_iki_kisi !== false
+    retentionDays: Number(kv.retention_days) || DEFAULT_RETENTION_DAYS, twoPerson: kv.istisna_iki_kisi !== false,
+    zorunlu: kv.zorunlu_kontroller || null
   };
 }
 
@@ -107,6 +109,26 @@ function Marketler({ c }) {
   </div>);
 }
 
+/* Hangi kontrol hangi vardiyada devirden önce zorunlu */
+function Zorunlu({ c, value }) {
+  const edit = !!c.isMgr;
+  const [v, setV] = useState(() => value || { kayit: ['A', 'B'], voucher: ['A', 'B'], eksik: ['A', 'B'] });
+  const toggle = (tur, s) => setV(x => ({ ...x, [tur]: x[tur]?.includes(s) ? x[tur].filter(y => y !== s) : [...(x[tur] || []), s] }));
+  const save = async () => {
+    const { data, error } = await supabase.from('checkin_settings').upsert({ key: 'zorunlu_kontroller', value: v }, { onConflict: 'key' }).select('key');
+    if (error || !data?.length) { toast(error ? errText(error) : 'Kaydedilemedi (yetki).', { error: true }); return; }
+    toast('Zorunlu kontroller kaydedildi.');
+  };
+  return (<div className="card">
+    <p className="meta">İşaretli vardiyada bu kontrol onaya gönderilmeden vardiya devredilemez. Başlatılıp bitirilmeyen kontrol her vardiyada devri durdurur.</p>
+    {Object.keys(TUR_ADI).map(tur => (<div key={tur} className="inline">
+      <span style={{ minWidth: 200 }}>{TUR_ADI[tur]}</span>
+      {['A', 'B', 'C'].map(s => <label key={s} className="inline"><input type="checkbox" checked={!!v[tur]?.includes(s)} disabled={!edit} onChange={() => toggle(tur, s)} /> {s}</label>)}
+    </div>))}
+    {edit && <button type="button" className="btn" onClick={save}>Kaydet</button>}
+  </div>);
+}
+
 export function KontrolAyar({ c, onBack }) {
   const [settings, setSettings] = useState(null);
   const reload = () => loadSettings().then(setSettings);
@@ -115,6 +137,8 @@ export function KontrolAyar({ c, onBack }) {
     <div className="toolbar"><button type="button" className="btn ghost sm" onClick={onBack}>← Kontroller</button><strong>Ayarlar</strong></div>
     {!settings ? <Loading /> : (<>
       {settings.fallback && <div className="notice is-warn" role="alert">Ayar tabloları okunamadı. Varsayılan ayarlar kullanılıyor.</div>}
+      <h2>Vardiya devri için zorunlu kontroller</h2>
+      <Zorunlu c={c} value={settings.zorunlu} />
       <SettingsTab c={c} settings={settings} reload={reload} />
     </>)}
   </>);

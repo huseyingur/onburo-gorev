@@ -6,6 +6,8 @@ const day = d => (d ? d.split('-').reverse().join('.') : '—');
 const stamp = (who, at) => (at ? `${who || '—'} (${fmt(at)})` : '—');
 const VARDIYA = { A: 'A Vardiyası', B: 'B Vardiyası', C: 'C Vardiyası' };
 
+const TUR = { kayit: 'Kayıt belgesi kontrolü', voucher: 'Voucher kontrolü', eksik: 'Eksik bilgi kontrolü' };
+
 export function ozetReport(o) {
   const k = o.kapanis; const snap = k.snapshot || {};
   const done = o.gorevler.filter(t => t.status === 'done');
@@ -25,6 +27,8 @@ export function ozetReport(o) {
         rows: waiting.map(x => [x.tur, x.who || '—', stamp(x.submitted_by, x.submitted_at)]) },
       { title: 'Kontroller', head: ['Kontrol', 'Yapan', 'Onaya gönderen', 'Sonuç'], empty: 'Bu vardiyada kontrol kaydı yok.',
         rows: o.kontroller.map(x => [x.tur, x.who || '—', stamp(x.submitted_by, x.submitted_at), karar(x)]) },
+      { title: 'Atlanan kontroller', head: ['Kontrol', 'Atlayan', 'Sebep', 'Saat'], empty: 'Atlanan kontrol yok.',
+        rows: (snap.atlamalar || []).map(x => [TUR[x.tur] || x.tur, x.who || '—', x.sebep, fmt(x.at)]) },
       { title: 'Tamamlanan görevler', head: ['Görev', 'Tamamlayan', 'Saat', 'Durum'], empty: 'Tamamlanan görev yok.',
         rows: done.map(t => [t.title, t.who || '—', fmt(t.at), late(t) ? 'Gecikti' : 'Zamanında']) },
       { title: 'İptal edilen görevler', head: ['Görev', 'İptal eden', 'Saat', 'Sebep'], empty: 'İptal edilen görev yok.',

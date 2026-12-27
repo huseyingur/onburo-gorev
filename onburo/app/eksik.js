@@ -11,8 +11,9 @@ import { eksikReport } from '../lib/eksik/report';
 import { savePdf } from './pdfsave';
 import { eksikIlerleme } from '../lib/kontrol/durum';
 import { DEFAULT_EXCLUDED } from './kontrol-ayar';
-import { KontrolBaslik, KontrolGecmisi, BitirModal, Filtre, AyniTarih, TUR_ADI, iptalEt } from './kontrol-ortak';
+import { KontrolBaslik, KontrolGecmisi, BitirModal, Filtre, AyniTarih, VardiyaSec, TUR_ADI, iptalEt } from './kontrol-ortak';
 import { OnayBar } from './onaybar';
+import { vardiyaSecenekleri } from '../lib/kontrol/vardiya';
 import { toast, errText, Field, Msg, Loading, Empty } from './ui';
 
 const XLSX = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -32,6 +33,7 @@ export function EksikScreen({ c, initialId = null, onBack }) {
 function Start({ c, onOpen, onBack }) {
   const [prev, setPrev] = useState(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const [excluded, setExcluded] = useState(DEFAULT_EXCLUDED); const [sor, setSor] = useState(null);
+  const [v, setV] = useState(() => vardiyaSecenekleri()[0]);
   useEffect(() => {
     supabase.from('checkin_settings').select('value').eq('key', 'excluded_markets').maybeSingle().then(({ data }) => { if (Array.isArray(data?.value)) setExcluded(data.value); });
   }, []);
@@ -43,7 +45,7 @@ function Start({ c, onOpen, onBack }) {
   const insert = async () => {
     setBusy(true); setErr('');
     try {
-      const { data, error } = await supabase.from('eb_sessions').insert({ created_by: c.me.id, kontrol_tarihi: modeDate(prev.rows), items: prev.items }).select('id').single();
+      const { data, error } = await supabase.from('eb_sessions').insert({ created_by: c.me.id, kontrol_tarihi: modeDate(prev.rows), items: prev.items, vardiya_gunu: v.gun, vardiya: v.vardiya }).select('id').single();
       if (error) throw error;
       onOpen(data.id);
     } catch (e) { setErr(e.message || errText(e)); } finally { setBusy(false); }
@@ -60,6 +62,7 @@ function Start({ c, onOpen, onBack }) {
       <Field label="PMS Misafir Rezervasyonları (.xlsx)" hint="Eksik kimlik (TC ve pasaport boş) ve eksik kontak telefonu olan misafirler listelenir."><input type="file" accept={XLSX} onChange={e => pick(e.target.files[0] || null)} /></Field>
       {prev && <p className="meta">Kontrol edilen marketler: {count(prev.checked)} · Elenen: {count(prev.excluded)} · <b>{prev.items.length} kişide eksik bilgi var</b></p>}
       {prev && !prev.items.length && <div className="notice">Eksik kimlik veya telefon bulunan kayıt yok.</div>}
+      <VardiyaSec value={v} onChange={setV} />
       <Msg>{err}</Msg>
       <button type="button" className="btn" disabled={!prev?.items.length || busy || !c.can('checkin', 'add')} onClick={create}>{busy ? 'Hazırlanıyor…' : 'Kontrolü başlat'}</button>
     </div>

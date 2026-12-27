@@ -13,6 +13,7 @@ import { parseVoucher } from '../lib/checkin/vouchers';
 import { runCheck, summarize } from '../lib/checkin/compare';
 import { voucherReport } from '../lib/checkin/report';
 import { voucherAcik, voucherIlerleme } from '../lib/kontrol/durum';
+import { vardiyaSecenekleri } from '../lib/kontrol/vardiya';
 import { tasiTakip } from '../lib/kontrol/yenile';
 import { savePdf } from './pdfsave';
 import { OnayBar } from './onaybar';
@@ -20,7 +21,7 @@ import { OnayBekleyenler } from './checkin-onay';
 import { UnknownRooms } from './checkin-map';
 import { loadSettings, KontrolAyar } from './kontrol-ayar';
 import { KontrolGiris } from './kontrol-giris';
-import { KontrolBaslik, KontrolGecmisi, BitirModal, Filtre, AyniTarih, TUR_ADI, iptalEt } from './kontrol-ortak';
+import { KontrolBaslik, KontrolGecmisi, BitirModal, Filtre, AyniTarih, VardiyaSec, TUR_ADI, iptalEt } from './kontrol-ortak';
 import { KayitScreen } from './kayit';
 import { EksikScreen } from './eksik';
 import { useHashRest } from './shell';
@@ -80,13 +81,14 @@ function CheckTab({ c, settings, res, setRes, open, onBack }) {
   const [xl, setXl] = useState(null); const [pdfs, setPdfs] = useState([]);
   const [busy, setBusy] = useState(''); const [err, setErr] = useState('');
   const [sor, setSor] = useState(null); // aynı tarihte açık kontrol sorusu
+  const [v, setV] = useState(() => vardiyaSecenekleri()[0]);
   const editable = !res || DUZENLENIR.includes(res.meta.status);
 
   const kaydet = async (out, date) => {
     setBusy('Kaydediliyor…');
     const yenile = res && DUZENLENIR.includes(res.meta.status); // aynı kaydın dosyaları yeniden yüklenir
     const track = yenile ? tasiTakip(res.rows, res.track, out.rows) : {};
-    const { data: id, error } = await supabase.rpc('voucher_kaydet', { p_id: yenile ? res.reportId : null, p_tarih: date, p_ozet: out.summary, p_rows: out.rows.map((r, i) => satir(r, i, track[r.id])) });
+    const { data: id, error } = await supabase.rpc('voucher_kaydet', { p_id: yenile ? res.reportId : null, p_tarih: date, p_ozet: out.summary, p_rows: out.rows.map((r, i) => satir(r, i, track[r.id])), p_gun: v.gun, p_vardiya: v.vardiya });
     if (error) throw error;
     const [meta, ids] = await Promise.all([
       supabase.from('checkin_reports').select('*').eq('id', id).single(),
@@ -127,6 +129,7 @@ function CheckTab({ c, settings, res, setRes, open, onBack }) {
       <Field label="Voucher PDF'leri (çoklu seçim)" hint="Cyprus Royal, MTS Tur, TourPlus, Peninsula, CB Travel. Dosyalar sunucuya yüklenmez.">
         <input type="file" accept="application/pdf,.pdf" multiple onChange={e => setPdfs([...e.target.files])} disabled={!!busy} />
       </Field>
+      {!res && <VardiyaSec value={v} onChange={setV} />}
       <Msg>{err}</Msg>
       <div className="inline">
         <button type="button" className="btn" disabled={!xl || !pdfs.length || !!busy} onClick={run}>{busy || (res && DUZENLENIR.includes(res.meta.status) ? 'Dosyaları yeniden yükle' : 'Karşılaştır')}</button>

@@ -19,3 +19,10 @@ test('özet: sayılar, gecikme, onaylayan ve PDF', () => {
   const font = f => readFileSync(new URL(`../public/fonts/${f}`, import.meta.url)).toString('base64');
   assert.ok(buildPdf(m, { normal: font('DejaVuSans.ttf'), bold: font('DejaVuSans-Bold.ttf') }).getNumberOfPages() >= 1);
 });
+
+test('özet: atlanan kontroller atlayanı ve sebebi gösterir', () => {
+  const k = { ...o.kapanis, snapshot: { ...o.kapanis.snapshot, atlamalar: [{ tur: 'eksik', who: 'Can', sebep: 'liste gelmedi', at: '2026-12-26T13:00:00Z' }] } };
+  const s = ozetReport({ ...o, kapanis: k }).sections.find(x => x.title === 'Atlanan kontroller');
+  assert.deepEqual(s.rows[0].slice(0, 3), ['Eksik bilgi kontrolü', 'Can', 'liste gelmedi']);
+  assert.equal(ozetReport(o).sections.find(x => x.title === 'Atlanan kontroller').rows.length, 0);
+});

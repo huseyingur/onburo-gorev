@@ -1,5 +1,5 @@
 'use client';
-/* Vardiyayı Kapat (checklist → kasa devri → devir sebepleri → açık notlar → iki imza) ve Vardiya Devirleri takip sayfası */
+/* Vardiyayı Kapat (checklist → vardiya kontrolleri → kasa devri → devir sebepleri → açık notlar → iki imza) ve Vardiya Devirleri takip sayfası */
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { opDayStr, addDays, zonedIso, SHIFT_START, fmtD, fmtDT } from '../lib/util';
@@ -8,6 +8,8 @@ import { useLoad, Loaded } from './data';
 import { SHIFT_NAME, nameOf } from './common';
 import { Field, Msg, Empty, toast, ask, errText } from './ui';
 import { PendingChecksCard } from './checkin-onay';
+import { TUR_ADI } from './kontrol-ortak';
+import { sira } from '../lib/onay';
 
 const SHIFT_KEYS = ['A', 'B', 'C'];
 const startMs = (d, s) => new Date(zonedIso(s === 'C' ? addDays(d, 1) : d, SHIFT_START[s])).getTime();
@@ -64,6 +66,8 @@ function Snapshot({ s }) {
         <div><b>Sebep:</b> {t.reason}</div>
       </div>
     ))}
+    {s.atlamalar?.length > 0 && <><h3>Atlanan kontroller ({s.atlamalar.length})</h3>
+      {s.atlamalar.map(a => <div key={a.tur} className="hn">{TUR_ADI[a.tur] || a.tur}<div className="meta">{a.who || '—'} · {fmtDT(a.at)}</div><div><b>Sebep:</b> {a.sebep}</div></div>)}</>}
     <h3>Açık vardiya notları ({notes.length})</h3>
     {!notes.length && <p className="meta">Açık not yok.</p>}
     {notes.map(n => <div key={n.id} className="hn"><div className="meta">{SHIFT_NAME(n.from_shift)} · {n.author || '—'} · {fmtDT(n.created_at)}</div><div className="pre">{n.body}</div></div>)}
@@ -118,7 +122,7 @@ function Receive({ r, c }) {
   );
 }
 
-/* ---------- Devreden: 4 adım ---------- */
+/* ---------- Devreden: 5 adım ---------- */
 function Hand({ c, date, shift, prevReasons }) {
   const s = useLoad(async () => {
     const { data, error } = await supabase.rpc('devir_onizleme', { p_date: date, p_shift: shift });
@@ -138,6 +142,15 @@ function Hand({ c, date, shift, prevReasons }) {
     setNote(''); toast('Vardiya notu eklendi.'); c.bump();
   };
 
+  // Süpervizör ve üstü: yapılamayan kontrolü sebep yazarak geçer (rapora yazılır)
+  const skip = async tur => {
+    const sebep = await ask({ title: `${TUR_ADI[tur]} atlansın mı?`, body: 'Sebep vardiya devrinde ve Vardiya Özeti\'nde görünür.', input: '', label: 'Atlama sebebi', confirm: 'Atla', danger: true });
+    if (!sebep) return;
+    const { error } = await supabase.rpc('kontrol_atla', { p_date: date, p_shift: shift, p_tur: tur, p_not: sebep });
+    if (error) { toast(errText(error), { error: true }); return; }
+    toast('Kontrol atlandı.'); c.bump();
+  };
+
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]); // eski önizlemeler bellekte kalmaz
 
   const pick = async e => {
@@ -151,9 +164,10 @@ function Hand({ c, date, shift, prevReasons }) {
       {s.data && (() => {
         const openList = s.data.checklist.filter(t => t.status === 'open');
         const tasks = s.data.tasks; const notes = s.data.notes;
+        const checks = s.data.kontroller || [];
         const reasonOf = t => reasons[t.id] ?? prevReasons[t.id] ?? '';
         const missing = tasks.filter(t => reasonOf(t).trim().length < 3).length;
-        const ready = !openList.length && file && !missing && pin && !note.trim();
+        const ready = !openList.length && !checks.length && file && !missing && pin && !note.trim();
         const submit = async e => {
           e.preventDefault(); setMsg(''); setBusy(true);
           const path = `devir/${date}-${shift}-${Date.now()}.jpg`;
@@ -176,7 +190,20 @@ function Hand({ c, date, shift, prevReasons }) {
               {openList.length > 0 && <p className="meta">Açık checklist maddesi varken vardiya kapatılamaz. <a href="#shift">Vardiya Görevleri'ne git</a></p>}
             </div>
             <div className="card">
-              <h2>2. Kasa devri <span className={`badge ${file ? 'is-ok' : 'is-late'}`}>{file ? 'Form eklendi' : 'Form bekleniyor'}</span></h2>
+              <h2>2. Vardiya kontrolleri <span className={`badge ${checks.length ? 'is-urgent' : 'is-ok'}`}>{checks.length ? `${checks.length} eksik` : 'Tamam'}</span></h2>
+              {checks.map(k => (
+                <div key={k.tur} className="hn">{TUR_ADI[k.tur]}
+                  <div className="meta">{k.neden === 'acik' ? 'Başlatıldı, onaya gönderilmedi' : 'Bu vardiyada yapılmadı'}</div>
+                  <div className="inline">
+                    <a className="btn sm" href={`#checkin/${k.tur}${k.id ? `/${k.id}` : ''}`}>{k.neden === 'acik' ? 'Devam et' : 'Kontrole git'}</a>
+                    {!c.preview && sira(c.me) >= 2 && <button type="button" className="btn ghost sm" onClick={() => skip(k.tur)}>Sebep yazıp atla</button>}
+                  </div>
+                </div>
+              ))}
+              {checks.length > 0 && <p className="meta">Kontroller tamamlanmadan vardiya devredilemez.</p>}
+            </div>
+            <div className="card">
+              <h2>3. Kasa devri <span className={`badge ${file ? 'is-ok' : 'is-late'}`}>{file ? 'Form eklendi' : 'Form bekleniyor'}</span></h2>
               <Field label="Kasa formu fotoğrafı" required hint="Formu hazırlayıp imzalayın, fotoğrafını ekleyin. Devralan kasayı sayıp ayrıca imzalar.">
                 <input type="file" accept="image/*" onChange={pick} />
               </Field>
@@ -184,7 +211,7 @@ function Hand({ c, date, shift, prevReasons }) {
               {preview && <img className="preview-img" src={preview} alt="Kasa formu önizleme" />}
             </div>
             <div className="card">
-              <h2>3. Devredilecek görevler <span className={`badge ${missing ? 'is-late' : 'is-ok'}`}>{missing ? `${missing} sebep eksik` : 'Tamam'}</span></h2>
+              <h2>4. Devredilecek görevler <span className={`badge ${missing ? 'is-late' : 'is-ok'}`}>{missing ? `${missing} sebep eksik` : 'Tamam'}</span></h2>
               {!tasks.length && <p className="meta">Devredilecek açık görev yok.</p>}
               {tasks.map(t => (
                 <Field key={t.id} label={t.title} hint={[label(t.due_date, t.shift), t.who].filter(Boolean).join(' · ')}>
@@ -194,7 +221,7 @@ function Hand({ c, date, shift, prevReasons }) {
               {tasks.length > 0 && <p className="meta">Biten işi sebep yazmak yerine <a href="#shift">tamamlayın</a>.</p>}
             </div>
             <div className="card">
-              <h2>4. Açık vardiya notları <span className="badge">{notes.length}</span></h2>
+              <h2>5. Açık vardiya notları <span className="badge">{notes.length}</span></h2>
               {notes.map(n => <div key={n.id} className="hn"><div className="meta">{SHIFT_NAME(n.from_shift)} · {n.author || '—'} · {fmtDT(n.created_at)}</div><div className="pre">{n.body}</div></div>)}
               <p className="meta">Açık notlar yeni vardiyaya aktarılır. <a href="#handover">Notları kapat</a></p>
               {!c.preview && c.can('devir', 'add') && <>

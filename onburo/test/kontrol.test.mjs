@@ -1,3 +1,4 @@
+import { vardiyaSecenekleri } from '../lib/kontrol/vardiya.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { voucherAcik, voucherIlerleme, kayitIlerleme, eksikIlerleme, kartDurumu } from '../lib/kontrol/durum.js';
@@ -50,4 +51,13 @@ test('giriş kartı: bugünün iptal olmayan en yeni kaydı ve eski açıklar', 
   assert.equal(r.bugun.id, 2);
   assert.equal(r.eskiAcik, 1);
   assert.deepEqual(kartDurumu([], '2026-12-27'), { bugun: null, eskiAcik: 0 });
+});
+
+test('vardiya seçenekleri: saate göre içinde bulunulan ve önceki iki vardiya', () => {
+  const ad = iso => vardiyaSecenekleri(Date.parse(iso)).map(x => `${x.gun} ${x.vardiya}`);
+  assert.deepEqual(ad('2026-12-20T07:59:00+02:00'), ['2026-12-19 C', '2026-12-19 B', '2026-12-19 A']);
+  assert.deepEqual(ad('2026-12-20T08:00:00+02:00'), ['2026-12-20 A', '2026-12-19 C', '2026-12-19 B']);
+  assert.deepEqual(ad('2026-12-20T16:00:00+02:00'), ['2026-12-20 B', '2026-12-20 A', '2026-12-19 C']);
+  assert.equal(ad('2026-12-21T00:00:00+02:00')[0], '2026-12-20 C');
+  assert.equal(ad('2026-07-01T08:00:00+03:00')[0], '2026-07-01 A'); // yaz saati
 });

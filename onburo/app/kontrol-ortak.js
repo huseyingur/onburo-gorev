@@ -5,9 +5,10 @@ import { supabase } from '../lib/supabase';
 import { fmtDT } from '../lib/util';
 import { DURUM } from '../lib/onay';
 import { voucherIlerleme, kayitIlerleme, eksikIlerleme } from '../lib/kontrol/durum';
+import { vardiyaSecenekleri } from '../lib/kontrol/vardiya';
 import { reconcile } from '../lib/kayit/verify';
 import { fetchAll } from './data';
-import { toast, errText, Modal, Segmented, SearchBox, Loading, Empty, DateInput } from './ui';
+import { toast, errText, Field, Modal, Segmented, SearchBox, Loading, Empty, DateInput } from './ui';
 
 export const TABLO = { kayit: 'kb_sessions', voucher: 'checkin_reports', eksik: 'eb_sessions' };
 export const TUR_ADI = { kayit: 'Kayıt belgesi kontrolü', voucher: 'Voucher kontrolü', eksik: 'Eksik bilgi kontrolü' };
@@ -100,6 +101,15 @@ export function BitirModal({ tamam, acik, sebepZorunlu, onSebep, onGonder, onClo
       <button type="button" className="btn ghost" onClick={onClose}>Vazgeç</button>
     </div>
   </Modal>);
+}
+
+/* Kontrol hangi vardiyanın? Saate göre seçili gelir, değiştirilebilir. value: { gun, vardiya } */
+export function VardiyaSec({ value, onChange }) {
+  const [list] = useState(() => vardiyaSecenekleri());
+  const k = x => `${x.gun}|${x.vardiya}`;
+  return (<Field label="Vardiya" hint="Vardiya devrinde bu kontrol seçtiğiniz vardiyaya sayılır.">
+    <select value={k(value)} onChange={e => onChange(list.find(x => k(x) === e.target.value))}>{list.map(x => <option key={k(x)} value={k(x)}>{trDate(x.gun)} · {x.vardiya} vardiyası</option>)}</select>
+  </Field>);
 }
 
 export function AyniTarih({ tarih, onKatil, onYeni, onClose }) {
