@@ -74,7 +74,7 @@ function Main() {
     setMe((p.data || []).find(x => x.id === session.user.id) || null);
     setMeLoaded(true);
   }, [session]);
-  useEffect(() => { if (!session) { setMe(null); setMeLoaded(false); setEditing(null); setReadOnly(false); setPreview(null); return; } loadPeople(); }, [session, loadPeople]);
+  useEffect(() => { if (!session) { setMe(null); setMeLoaded(false); setEditing(null); setReadOnly(false); setPreview(null); return; } loadPeople(); }, [session, loadPeople]); // eslint-disable-line react-hooks/set-state-in-effect -- çıkışta oturuma ait bilgiler temizlenir
 
   const realAdmin = !!me && me.active && me.role === 'admin';
   const pv = preview && realAdmin ? preview : null;

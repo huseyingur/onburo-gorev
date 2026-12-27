@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { fmtD, fmtDT, timeOf, dateOf, opDayStr, addDays } from '../lib/util';
 import { WIKI_CATEGORIES } from '../lib/wiki/categories';
@@ -33,7 +33,7 @@ function DoneReport({ c }) {
   const [rows, setRows] = useState(null); const [err, setErr] = useState(null); const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    let live = true; setRows(null); setErr(null);
+    let live = true; setRows(null); setErr(null); // eslint-disable-line react-hooks/set-state-in-effect -- filtre değişince liste yeniden yüklenir; eski cevap yok sayılır
     (async () => {
       const all = [];
       for (let i = 0; ; i += 1000) {
@@ -100,17 +100,20 @@ function ChangeLog({ c }) {
   const [more, setMore] = useState(false); const [err, setErr] = useState(null); const [busy, setBusy] = useState(false);
   const PAGE = 100;
 
+  const sira = useRef(0); // filtre hızlı değişirse eski cevap yenisinin üstüne yazmasın
   const load = async (before) => {
+    const no = ++sira.current;
     setBusy(true); setErr(null);
     let q = supabase.from('audit_log').select('*').order('id', { ascending: false }).limit(PAGE);
     if (table) q = q.eq('table_name', table);
     if (before) q = q.lt('id', before);
     const { data, error } = await q;
+    if (no !== sira.current) return;
     setBusy(false);
     if (error) { setErr(error); return; }
     setRows(r => (before ? [...(r || []), ...data] : data)); setMore(data.length === PAGE);
   };
-  useEffect(() => { load(); }, [table, c.ver]); // eslint-disable-line react-hooks/exhaustive-deps -- load her çizimde yeniden oluşur; filtre değişince baştan yükle
+  useEffect(() => { load(); }, [table, c.ver]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- load her çizimde yeniden oluşur; filtre değişince baştan yükle; veri yükleme
   const pick = v => { setRows(null); setTable(v); };
 
   const val = v => {

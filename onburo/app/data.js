@@ -53,7 +53,7 @@ export function useTaskScreen(base, load, deps) {
   const [noteCounts, setNoteCounts] = useState({});
   const ids = tasks.map(t => t.id).join(',');
   useEffect(() => {
-    if (!ids) { setNoteCounts({}); return; }
+    if (!ids) { setNoteCounts({}); return; } // eslint-disable-line react-hooks/set-state-in-effect -- görev kalmayınca not sayıları boşaltılır
     let live = true;
     const list = ids.split(','); const chunks = [];
     for (let i = 0; i < list.length; i += 100) chunks.push(list.slice(i, i + 100));

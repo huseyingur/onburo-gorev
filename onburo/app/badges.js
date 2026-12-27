@@ -28,7 +28,7 @@ export function useBadges({ me, isMgr, isAdmin, ver, hashPage, catList }) {
   }, [isAdmin, ver, hashPage]);
 
   useEffect(() => {
-    if (!isAdmin) { setWikiCount(0); return; }
+    if (!isAdmin) { setWikiCount(0); return; } // eslint-disable-line react-hooks/set-state-in-effect -- yetki kalkınca sayaç sıfırlanır
     supabase.from('wiki_feedback').select('id', { count: 'exact', head: true }).is('resolved_at', null)
       .then(({ count }) => setWikiCount(count || 0));
   }, [isAdmin, ver, hashPage]);

@@ -356,7 +356,7 @@ function LogView({ onClose }) {
     const { data, error } = await qy;
     if (error) { setErr(errText(error)); setRows([]); } else setRows(data);
   }, [f]);
-  useEffect(() => { list(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- yalnızca açılışta; sonrası "Listele" düğmesiyle
+  useEffect(() => { list(); }, []); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- yalnızca açılışta; sonrası "Listele" düğmesiyle; veri yükleme; sonuç state’e yazılır
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
     <div className="mask show" onClick={(e) => e.target === e.currentTarget && onClose()}>
