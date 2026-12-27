@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { todayStr, opDayStr, addDays, fmtD } from '../lib/util';
 import { HandoverBanner, HomeNotes, nowShift } from './handover';
@@ -49,6 +49,7 @@ export function Mine({ c: base }) {
   // başkasının görevi yalnızca geciktiyse ya da ben tamamladıysam listede kalır (geri alınınca süresi geçmemişse düşer)
   const groups = splitToday(tasks.filter(t => mine(t) || isLate(t, now) || t.status === 'done'), now);
   const openCount = groups.open.length + groups.late.filter(mine).length;
+  useEffect(() => { base.setMineOpenCount?.(s.ok ? openCount : null); }, [s.ok, openCount]); // eslint-disable-line react-hooks/exhaustive-deps -- base.setMineOpenCount kararlı bir setState
   const [adding, setAdding] = useState(false);
   const duty = DUTY_GROUPS.includes(me.user_group) || base.isMgr;
   return (<>
