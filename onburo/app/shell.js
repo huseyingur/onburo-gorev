@@ -13,14 +13,14 @@ import { navBlocks, familyOf, membersOf, menuKeys } from '../lib/nav';
 export const PAGES = {
   // Sıra menü sırasıdır; yakın sayfalar menüde tek öğe olur (lib/nav.js FAMILIES)
   mine: { label: 'Bugün', short: 'Bugün', group: 'Günlük' },
+  ops: { label: 'Haftalık Operasyon', short: 'Operasyon', group: 'Günlük' },
+  groups: { label: 'Grup Operasyonları', short: 'Gruplar', group: 'Günlük' },
   shift: { label: 'Vardiya Görevleri', short: 'Vardiya', group: 'Günlük' },
   handover: { label: 'Vardiya Notları', short: 'Notlar', group: 'Günlük' },
   kapat: { label: 'Vardiyayı Kapat', short: 'Devir', group: 'Günlük' },
   ozet: { label: 'Vardiya Özeti', short: 'Özet', group: 'Günlük', need: 'resepsiyon' },
   checkin: { label: 'Vardiya Kontrolleri', short: 'Kontroller', group: 'Günlük' },
   plan: { label: 'Çalışma Planım', short: 'Planım', group: 'Günlük' },
-  ops: { label: 'Haftalık Operasyon', short: 'Operasyon', group: 'Günlük' },
-  groups: { label: 'Grup Operasyonları', short: 'Gruplar', group: 'Günlük' },
   bilgi: { label: 'Duyuru Merkezi', short: 'Duyuru', group: 'Günlük' },
   wiki: { label: 'Bilgi Merkezi', short: 'Bilgi', group: 'Günlük' }, // MODULES'te yok: Rol yetkileri ekranında görünmez, kapatılamaz
   kort: { label: 'Kort Rezervasyon', short: 'Kort', group: 'Günlük', need: 'kort' },
