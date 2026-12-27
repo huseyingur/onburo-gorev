@@ -22,7 +22,7 @@ export const PAGES = {
   kapat: { label: 'Vardiyayı Kapat', short: 'Devir', group: 'Vardiya' },
   ozet: { label: 'Vardiya Özeti', short: 'Özet', group: 'Vardiya', need: 'resepsiyon' },
   checkin: { label: 'Vardiya Kontrolleri', short: 'Kontroller', group: 'Vardiya' },
-  devirler: { label: 'Vardiya Devirleri', group: 'Vardiya' },
+  devirler: { label: 'Vardiya Kayıtları', group: 'Vardiya' },
   egitim: { label: 'Eğitim', short: 'Eğitim', group: 'Akademi', need: 'admin' }, // 1. aşama: yalnızca içerik yazımı (Yönetici, Manager); MODULES'te yok
   wiki: { label: 'Bilgi Merkezi', short: 'Bilgi', group: 'Akademi' }, // MODULES'te yok: Rol yetkileri ekranında görünmez, kapatılamaz
   manage: { label: 'Yeni görev ekle', group: 'Görev Yönetimi', need: 'mgr' },
@@ -32,6 +32,7 @@ export const PAGES = {
   un: { label: 'Atanmamış', group: 'Görev Yönetimi', need: 'mgr' },
   auto: { label: 'Görev atama sistemi', group: 'Görev Yönetimi', need: 'mgr' },
   staffs: { label: 'Personel listesi', group: 'Personel Yönetimi', need: 'mgr' },
+  leaveadmin: { label: 'İzin Talepleri', short: 'İzin', group: 'Personel Yönetimi', need: 'mgr' },
   gen: { label: 'Plan oluştur', group: 'Personel Yönetimi', need: 'mgr' },
   report: { label: 'Personel raporu', group: 'Personel Yönetimi', need: 'mgr' },
   plan: { label: 'Çalışma Planım', short: 'Planım', group: 'Hesabım' },
@@ -43,7 +44,7 @@ export const PAGES = {
   usage: { label: 'Kullanım takibi', group: 'Sistem', need: 'mgr' },
   roles: { label: 'Rol yetkileri', group: 'Sistem', need: 'admin' },
 };
-const ICONS = { kapat: 'handover', ozet: 'audit', devirler: 'audit', kort: 'plan', presets: 'manage', rec: 'manage', duty: 'users', auto: 'settings', leave: 'plan', gen: 'plan' };
+const ICONS = { kapat: 'handover', ozet: 'audit', devirler: 'audit', kort: 'plan', presets: 'manage', rec: 'manage', duty: 'users', auto: 'settings', leave: 'plan', leaveadmin: 'plan', gen: 'plan', staffs: 'users' };
 const BOTTOM = ['mine', 'handover', 'plan', 'bilgi'];
 // Kort Rezervasyon yalnızca bu gruplara açıktır (asıl güvenlik veritabanındaki court_can() / court_admin() fonksiyonlarındadır)
 export const KORT_GROUPS = ['rezidans', 'santralist', 'supervisor', 'shift_leader', 'manager', 'admin', 'kort'];
