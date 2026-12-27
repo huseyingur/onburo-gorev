@@ -36,6 +36,7 @@ function Foto({ blok, url }) {
   return (
     <figure className="wk-foto">
       {url
+        // eslint-disable-next-line @next/next/no-img-element -- süreli (imzalı) depo adresi
         ? <img src={url} alt={blok.caption || ''} loading="lazy" onError={() => setBozuk(true)} />
         : <div className="skeleton wk-foto-bekle" role="status"><span className="sr">Fotoğraf yükleniyor…</span></div>}
       {blok.caption && <figcaption>{blok.caption}</figcaption>}

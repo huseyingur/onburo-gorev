@@ -61,6 +61,7 @@ export function Onizleme({ url }) {
   const [bozuk, setBozuk] = useState(false);
   if (url === null || bozuk) return <p className="wk-yok" role="status">Önizleme yüklenemedi</p>;
   if (!url) return <div className="skeleton wk-foto-bekle" role="status"><span className="sr">Fotoğraf yükleniyor…</span></div>;
+  // eslint-disable-next-line @next/next/no-img-element -- süreli (imzalı) depo adresi
   return <img className="wk-ed-foto" src={url} alt="" onError={() => setBozuk(true)} />;
 }
 

@@ -112,7 +112,7 @@ function Details({ g }) {
     [(g.agency || g.agency_contact_name || g.agency_contact) && 'Acente', [g.agency, g.agency_contact_name, g.agency_contact].filter(Boolean).join(' · ')],
     ['Toplantı', g.has_meeting ? 'Var' : 'Yok'],
     [g.meal_payer && 'Yemek', MEAL[g.meal_payer]],
-    [g.events && 'Etkinlikler', <span style={{ whiteSpace: 'pre-line' }}>{g.events}</span>],
+    [g.events && 'Etkinlikler', <span key="etkinlik" style={{ whiteSpace: 'pre-line' }}>{g.events}</span>],
   ].filter(([k]) => k);
   return (
     <dl className="facts">
