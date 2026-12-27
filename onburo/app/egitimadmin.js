@@ -28,7 +28,7 @@ const ROZET = { taslak: 'is-new', yayinda: 'is-ok', degisiklik: 'is-late' };
 // İşlev sarmalayıcıları { ok, error } döner; hatayı fırlatıp ortak hata gösterimine bırakır
 const tamam = (r) => { if (!r.ok) throw r.error; return r; };
 
-function Satir({ baslik, rozetler, meta, href, menu, eylem }) {
+export function Satir({ baslik, rozetler, meta, href, menu, eylem }) {
   const icerik = (
     <>
       <b>{baslik}</b>
@@ -68,7 +68,7 @@ function KopyaForm({ kaynak, hedefler, onKopyala, onClose, busy }) {
   );
 }
 
-export function EgitimAdmin({ c, programId }) {
+export function EgitimAdmin({ c, programId, sekmeler }) {
   const [sayac, setSayac] = useState(0);
   const s = useLoad(yukle, sayac, [], BOS); // sürüm yerel: başka ekranların canlı güncellemeleri listeyi gereksiz yenilemesin
   const [busy, setBusy] = useState(false);
@@ -188,7 +188,6 @@ export function EgitimAdmin({ c, programId }) {
                 ]} />
             );
           })}
-          {p && <p className="meta">Bu sürümde yalnızca içerik yazılır; bölümlerin personele atanması sonraki aşamadadır.</p>}
         </Loaded>
         {kopyaPenceresi}
       </>
@@ -199,6 +198,7 @@ export function EgitimAdmin({ c, programId }) {
   return (
     <>
       <PageHead page="egitim" sub="Her pozisyonun eğitim programı ayrıdır">{yedekDugmesi}</PageHead>
+      {sekmeler}
       <Loaded s={s}>
         <section className="wk-grup">
           {EGITIM_GRUPLARI.map((g) => {

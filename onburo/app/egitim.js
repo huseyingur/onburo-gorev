@@ -3,7 +3,7 @@
    (Programlar, program ağacı, bölüm düzenleyicisi); ataması olan personel kendi bölümlerini, dersleri ve testleri.
    Ders, soru ve test akışı egitimsoru.js'tedir. Asıl yetki veritabanındadır (RLS ve işlevler); bu ekran yalnızca ekranı korur. */
 import { supabase } from '../lib/supabase';
-import { altBolumler, benim } from '../lib/egitim/api';
+import { altBolumler, benim, mentorListesi } from '../lib/egitim/api';
 import { BOLUM_DURUMU, GECME_NOTU, bolumDurumu, kalanGunMetni, siradakiAdim } from '../lib/egitim/durum';
 import { parseEgitimRoute, routeAllowed, egitimHref } from '../lib/egitim/route';
 import { fmtD } from '../lib/util';
@@ -13,10 +13,12 @@ import { Empty } from './ui';
 import { EgitimAdmin } from './egitimadmin';
 import EgitimEdit from './egitimedit';
 import { EgitimDers, EgitimTest } from './egitimsoru';
-import { atamamiGetir, GeriBaglantisi } from './egitimortak';
+import { atamamiGetir, EgitimSekmeleri, GeriBaglantisi } from './egitimortak';
+import { MentorEkrani } from './egitimmentor';
+import { AtamaEkrani } from './egitimatama';
 
-// Yönetici ve Manager'ın gördüğü görünümler; öteki adresler (bölüm, ders, test, mentor, atama, rapor) onlar için ana sayfaya düşer
-const YAZAR_ACIK = ['home', 'programlar', 'program', 'duzenle'];
+// Yönetici ve Manager'ın gördüğü görünümler; öteki adresler (bölüm, ders, test, rapor) onlar için ana sayfaya düşer
+const YAZAR_ACIK = ['home', 'programlar', 'program', 'duzenle', 'atama', 'mentor'];
 
 function MentorKarti({ b }) {
   return (
@@ -62,12 +64,13 @@ function BolumKarti({ x }) {
   );
 }
 
-function EgitimHome({ c }) {
+function EgitimHome({ c, sekmeler }) {
   const s = useLoad(() => benim({ db: supabase }), c.ver, [], null);
   const b = s.data;
   return (
     <>
       <PageHead page="egitim" title="Eğitimim" sub={b ? b.program : undefined} />
+      {sekmeler}
       <Loaded s={s}>
         {b === null && <Empty title="Size atanmış bir eğitim yok.">Eğitim atandığında bölümleriniz burada görünür.</Empty>}
         {b && (
@@ -154,7 +157,11 @@ function EgitimBolum({ c, id }) {
 
 export default function EgitimScreen({ c }) {
   const rota = parseEgitimRoute(useHashRest());
-  if (!routeAllowed(rota, { isEditor: c.isAdmin, isMentor: false })) {
+  // Personelin mentoru olduğu kişiler var mı: Mentor sekmesi ve adresi için. Yönetici ve Manager için sorulmaz (hepsini görürler).
+  const mentorYuku = useLoad(() => (c.isAdmin ? Promise.resolve([]) : mentorListesi({ db: supabase })), c.ver, [c.isAdmin], []);
+  const mentorVar = Array.isArray(mentorYuku.data) && mentorYuku.data.length > 0;
+  // Liste gelene kadar mentor adresi reddedilmez (ekran kısa süre boş görünmesin); gelince mentoru olmayan kişi için reddedilir
+  if (!routeAllowed(rota, { isEditor: c.isAdmin, isMentor: mentorVar || mentorYuku.loading })) {
     return (
       <>
         <PageHead page="egitim" />
@@ -165,10 +172,20 @@ export default function EgitimScreen({ c }) {
   if (c.isAdmin) {
     const route = YAZAR_ACIK.includes(rota.view) ? rota : { view: 'home' };
     if (route.view === 'duzenle') return <EgitimEdit c={c} id={route.id} />;
-    return <EgitimAdmin c={c} programId={route.view === 'program' ? route.id : null} />;
+    const sekmeler = (
+      <EgitimSekmeleri aktif={route.view === 'atama' || route.view === 'mentor' ? route.view : 'home'}
+        secenekler={[['home', 'Programlar'], ['atama', 'Atama'], ['mentor', 'Mentor']]} />
+    );
+    if (route.view === 'atama') return <AtamaEkrani c={c} sekmeler={sekmeler} />;
+    if (route.view === 'mentor') return <MentorEkrani c={c} sekmeler={sekmeler} />;
+    return <EgitimAdmin c={c} programId={route.view === 'program' ? route.id : null} sekmeler={route.view === 'program' ? null : sekmeler} />;
   }
+  const sekmeler = mentorVar
+    ? <EgitimSekmeleri aktif={rota.view === 'mentor' ? 'mentor' : 'home'} secenekler={[['home', 'Eğitimim'], ['mentor', 'Mentor']]} />
+    : null;
+  if (rota.view === 'mentor') return <MentorEkrani c={c} sekmeler={sekmeler} />;
   if (rota.view === 'bolum') return <EgitimBolum c={c} id={rota.id} />;
   if (rota.view === 'ders') return <EgitimDers c={c} id={rota.id} />;
   if (rota.view === 'test') return <EgitimTest c={c} id={rota.id} />;
-  return <EgitimHome c={c} />;
+  return <EgitimHome c={c} sekmeler={sekmeler} />;
 }

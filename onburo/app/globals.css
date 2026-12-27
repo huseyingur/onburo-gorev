@@ -722,3 +722,8 @@ a.wk-arow-ana:hover b{text-decoration:underline}
 .eg-tekrar{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
 .eg-tekrar .btn{width:100%;min-height:48px;justify-content:flex-start;text-align:left}
 .eg-test-giris p{margin:0 0 var(--s2)}
+/* Eğitim (eg-): mentor ve atama ekranları */
+.eg-satir.eg-bekliyor{border-color:var(--sap)}
+.eg-program-satiri{margin:0 0 var(--s4)}
+.eg-atlanan{margin:0 0 var(--s2);padding-left:var(--s5)}
+.eg-atlanan li{margin-bottom:var(--s1);overflow-wrap:anywhere}
