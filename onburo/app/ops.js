@@ -124,7 +124,7 @@ const longDay = (s, opts) => new Date(s + 'T00:00:00Z').toLocaleDateString('tr-T
 const tone = score => (score >= 75 ? 'is-urgent' : score >= 55 ? 'is-late' : 'is-info');
 
 export function OpsScreen({ c, Head }) {
-  const [view, setView] = useState('day');
+  const [view, setView] = useState('week');
   const [date, setDate] = useState(todayStr());
   const ws = monday(date);
   const [d, retry] = useWeek(ws, c.ver);
