@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { voucherAcik, voucherIlerleme, kayitIlerleme, eksikIlerleme } from '../lib/kontrol/durum.js';
+import { tasiTakip } from '../lib/kontrol/yenile.js';
 
 test('voucher satırı: uyuşan tamam; diğerleri yalnız Düzeltildi / Sorun yok ile kapanır', () => {
   assert.equal(voucherAcik({ status: 'ok' }, {}), false);
@@ -33,4 +34,11 @@ test('eksik ilerlemesi: güncel rapor yokken işaretli tamam; rapor varsa yalnı
   assert.equal(sonra.tamam, 1);
   assert.deepEqual(sonra.acik.map(x => x.key), ['b', 'c']);
   assert.deepEqual(sonra.sebepsiz.map(x => x.key), ['b']);
+});
+
+test('dosya yeniden yüklenince oda + voucher eşleşen satır takibini korur; tekrarlar sırayla eşleşir', () => {
+  const eski = [{ id: 0, room_no: '101', voucher_no: 'A' }, { id: 1, room_no: '102', voucher_no: 'B' }, { id: 2, room_no: '102', voucher_no: 'B' }];
+  const track = { 0: { s: 'duzeltildi', note: 'x' }, 1: { note: 'bir' }, 2: { note: 'iki' } };
+  const yeni = [{ id: 0, room_no: '102', voucher_no: 'B' }, { id: 1, room_no: '103', voucher_no: 'C' }, { id: 2, room_no: '102', voucher_no: 'B' }, { id: 3, room_no: '101', voucher_no: 'A' }];
+  assert.deepEqual(tasiTakip(eski, track, yeni), { 0: { note: 'bir' }, 2: { note: 'iki' }, 3: { s: 'duzeltildi', note: 'x' } });
 });
