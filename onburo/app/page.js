@@ -13,6 +13,7 @@ import { OzetScreen } from './ozet';
 import { UsageScreen, usePresence } from './usage';
 import { OpsScreen } from './ops';
 import { useAnnouncements, AnnouncementsScreen, UrgentPopup } from './announce';
+import { watchErrors } from './errlog';
 import { NotifyPrompt } from './notify';
 import { useAccountPrefs, useAutoLogout } from '../lib/prefs';
 import { CashForm } from './checklist';
@@ -192,5 +193,6 @@ function Main() {
   );
 }
 export default function App() {
+  useEffect(() => watchErrors(), []);
   return (<><Main /><AskHost /><Toasts /></>);
 }

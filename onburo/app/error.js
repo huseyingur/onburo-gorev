@@ -1,6 +1,10 @@
 'use client';
+import { useEffect } from 'react';
+import { logError } from './errlog';
+
 /* Beklenmeyen ekran hatasında boş sayfa yerine Türkçe açıklama ve yeniden deneme */
-export default function Error({ reset }) {
+export default function Error({ error, reset }) {
+  useEffect(() => { logError(error); }, [error]);
   return (
     <main className="centered">
       <div className="narrow state is-error" role="alert">
