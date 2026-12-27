@@ -10,7 +10,7 @@ import { menuGorunur } from '../lib/egitim/durum';
 export function useEgitimVar({ meId, skip, ver }) {
   const [v, setV] = useState(null);
   useEffect(() => {
-    if (!meId || skip) { setV(null); return undefined; }
+    if (!meId || skip) { setV(null); return undefined; } // eslint-disable-line react-hooks/set-state-in-effect -- oturum yok / atlandı: menü durumu sıfırlanır
     let live = true;
     Promise.all([benim({ db: supabase }), mentorListesi({ db: supabase })])
       .then(([b, m]) => { if (live) setV(menuGorunur({ benim: b, mentorListesi: m })); })

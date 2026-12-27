@@ -50,7 +50,7 @@ function SoruAkisi({ assignmentId, subsectionId, bolumId }) {
       setD(r.bitti ? { faz: 'bitti' } : { faz: 'soru', soru: r.soru, kalan: r.kalan, toplam: r.toplam });
     } catch (e) { setD({ faz: 'hata', mesaj: rpcHata(e) }); } finally { setBusy(false); }
   }
-  useEffect(() => { getir(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { getir(); }, []); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- veri yükleme; sonuç state’e yazılır
 
   async function cevapla() {
     if (busy || !secim || d.faz !== 'soru') return;
