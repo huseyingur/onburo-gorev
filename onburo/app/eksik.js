@@ -34,7 +34,7 @@ export function EksikScreen({ c, initialId = null }) {
     if (error) setErr(`${errText(error)} (migration_v69.sql çalıştırıldı mı?)`); else setSessions(data);
   }, []);
   useEffect(() => {
-    load();
+    load(); // eslint-disable-line react-hooks/set-state-in-effect -- veri yükleme; sonuç state’e yazılır
     supabase.from('checkin_settings').select('value').eq('key', 'excluded_markets').maybeSingle().then(({ data }) => { if (Array.isArray(data?.value)) setExcluded(data.value); });
   }, [load]);
   if (err) return <Msg>{err}</Msg>;
@@ -50,7 +50,7 @@ function Start({ c, sessions, excluded, setExcluded, onOpen }) {
   const [seen, setSeen] = useState(excluded); // ayar sonradan yüklenirse metin yenilenir
   if (seen !== excluded) { setSeen(excluded); setText(excluded.join(', ')); }
   useEffect(() => {
-    setFound(null);
+    setFound(null); // eslint-disable-line react-hooks/set-state-in-effect -- tarih değişince arama sonucu sıfırlanır
     if (!date) return;
     let live = true;
     supabase.from('eb_sessions').select(LIST).eq('kontrol_tarihi', date).order('created_at', { ascending: false })
@@ -114,7 +114,7 @@ function Session({ c, id, onBack }) {
     if (s.error || e.error) { toast(errText(s.error || e.error), { error: true }); return; }
     setSess(s.data); setEntries(e.data);
   }, [id]);
-  useEffect(() => { refresh(); const t = setInterval(() => { if (!document.hidden) refresh(); }, 15000); return () => clearInterval(t); }, [refresh]); // vardiyadaki diğerlerinin işaretleri görünsün
+  useEffect(() => { refresh(); const t = setInterval(() => { if (!document.hidden) refresh(); }, 15000); return () => clearInterval(t); }, [refresh]); // eslint-disable-line react-hooks/set-state-in-effect -- açılışta ve 15 saniyede bir yenileme; vardiyadaki diğerlerinin işaretleri görünsün
   const by = useMemo(() => Object.fromEntries(entries.map(e => [e.satir_key, e])), [entries]);
   if (!sess) return <Loading />;
   const items = sess.items;

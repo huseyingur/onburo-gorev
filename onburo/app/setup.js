@@ -1,6 +1,6 @@
 'use client';
 /* Weekly Setup (Admin / Manager): rezervasyon listesi, nöbetçi müdür listesi, etkinlikler. */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { todayStr, addDays, monday, fmtD, fmtDT } from '../lib/util';
 import { readWorkbook } from '../lib/shiftplan';
@@ -16,7 +16,9 @@ const XLSX = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.
 
 function useSetup(ws, ver) {
   const [s, setS] = useState({ loading: true, error: null });
+  const sira = useRef(0); // hafta hızlı değişirse eski haftanın cevabı yazılmasın
   const load = useCallback(async () => {
+    const no = ++sira.current;
     const [im, du, ev, vr, rz] = await Promise.all([
       supabase.from('hotel_imports').select('*').eq('week_start', ws).maybeSingle(),
       supabase.from('duty_managers').select('*').gte('duty_date', todayStr()).order('duty_date').limit(7),
@@ -24,6 +26,7 @@ function useSetup(ws, ver) {
       supabase.from('hotel_vip_rules').select('*').order('value'),
       allReservations(ws, 'vip,special,voucher,rooms')
     ]);
+    if (no !== sira.current) return;
     const error = im.error || du.error || ev.error || vr.error || rz.error;
     setS(error ? { loading: false, error } : { loading: false, error: null, imp: im.data, duty: du.data, events: ev.data, rules: vr.data, rows: rz.data.filter(r => r.rooms > 0) });
   }, [ws]);

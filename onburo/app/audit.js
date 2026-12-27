@@ -1,9 +1,10 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { fmtD, fmtDT, timeOf, dateOf, opDayStr, addDays } from '../lib/util';
 import { WIKI_CATEGORIES } from '../lib/wiki/categories';
 import { Loading, LoadError, Empty, Field, Segmented, SearchBox, errText, DateInput } from './ui';
+import { useLoad, Loaded } from './data';
 
 const TABLES = { tasks: 'Görev', templates: 'Şablon', profiles: 'Kullanıcı', beo_groups: 'Grup', group_rules: 'Grup kuralı', task_items: 'Alt madde', cash_handovers: 'Kasa devri', announcements: 'Duyuru', announcement_files: 'Duyuru eki', assign_settings: 'Görev atama sistemi ayarı', duty_channels: 'Kanal', wiki_pages: 'Bilgi sayfası', egitim_programs: 'Eğitim programı', egitim_sections: 'Eğitim bölümü', egitim_subsections: 'Eğitim alt bölümü', egitim_assignments: 'Eğitim ataması', egitim_section_progress: 'Eğitim bölüm ilerlemesi' };
 const ACTIONS = { INSERT: 'Eklendi', UPDATE: 'Değiştirildi', DELETE: 'Silindi' };
@@ -23,9 +24,29 @@ const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 export function AuditScreen({ c }) {
   const [tab, setTab] = useState('log');
   return (<>
-    <div className="tabs"><Segmented label="Görünüm" value={tab} onChange={setTab} options={[['log', 'Değişiklik kaydı'], ['done', 'Tamamlanan görevler']]} /></div>
-    {tab === 'log' ? <ChangeLog c={c} /> : <DoneReport c={c} />}
+    <div className="tabs"><Segmented label="Görünüm" value={tab} onChange={setTab} options={[['log', 'Değişiklik kaydı'], ['done', 'Tamamlanan görevler'], ...(c.isAdmin ? [['err', 'Ekran hataları']] : [])]} /></div>
+    {tab === 'log' ? <ChangeLog c={c} /> : tab === 'done' ? <DoneReport c={c} /> : <ErrorLog c={c} />}
   </>);
+}
+
+/* Kullanıcıların ekranında oluşan son 100 hata (app_errors; yalnızca Yönetici ve Manager okur) */
+function ErrorLog({ c }) {
+  const s = useLoad(async () => {
+    const { data, error } = await supabase.from('app_errors').select('*').order('id', { ascending: false }).limit(100);
+    if (error) throw error;
+    return data;
+  }, c.ver);
+  return (
+    <Loaded s={s}>
+      {!s.data.length && <Empty title="Kayıtlı ekran hatası yok" />}
+      {s.data.map(r => (
+        <details className="card" key={r.id}>
+          <summary><b>{r.message}</b><div className="meta">{fmtDT(r.at)} · {c.names[r.user_id] || 'Bilinmiyor'} · {r.page}</div></summary>
+          <p className="meta" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.stack || 'Ayrıntı yok'}</p>
+        </details>
+      ))}
+    </Loaded>
+  );
 }
 
 /* Kim hangi görevi tamamladı: tarih ve vardiya görevin kendi tarihi / vardiyasıdır */
@@ -35,7 +56,7 @@ function DoneReport({ c }) {
   const [rows, setRows] = useState(null); const [err, setErr] = useState(null); const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    let live = true; setRows(null); setErr(null);
+    let live = true; setRows(null); setErr(null); // eslint-disable-line react-hooks/set-state-in-effect -- filtre değişince liste yeniden yüklenir; eski cevap yok sayılır
     (async () => {
       const all = [];
       for (let i = 0; ; i += 1000) {
@@ -102,17 +123,20 @@ function ChangeLog({ c }) {
   const [more, setMore] = useState(false); const [err, setErr] = useState(null); const [busy, setBusy] = useState(false);
   const PAGE = 100;
 
+  const sira = useRef(0); // filtre hızlı değişirse eski cevap yenisinin üstüne yazmasın
   const load = async (before) => {
+    const no = ++sira.current;
     setBusy(true); setErr(null);
     let q = supabase.from('audit_log').select('*').order('id', { ascending: false }).limit(PAGE);
     if (table) q = q.eq('table_name', table);
     if (before) q = q.lt('id', before);
     const { data, error } = await q;
+    if (no !== sira.current) return;
     setBusy(false);
     if (error) { setErr(error); return; }
     setRows(r => (before ? [...(r || []), ...data] : data)); setMore(data.length === PAGE);
   };
-  useEffect(() => { load(); }, [table, c.ver]); // eslint-disable-line react-hooks/exhaustive-deps -- load her çizimde yeniden oluşur; filtre değişince baştan yükle
+  useEffect(() => { load(); }, [table, c.ver]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- load her çizimde yeniden oluşur; filtre değişince baştan yükle; veri yükleme
   const pick = v => { setRows(null); setTable(v); };
 
   const val = v => {

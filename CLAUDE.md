@@ -8,7 +8,7 @@ Hotel front-office task app (Grand Sapphire, Cyprus). Next.js 14 App Router + pl
 - **Never open:** old `migration_v*.sql` files, `onburo/README.md` (outdated), `onburo/CLAUDE.md` and `onburo/PLAN.md` (stale copies of the root files; the root ones win).
 - **Open only when needed:** `globals.css` (styling), `schema.sql` (database work; `grep -n` the table or function).
 - Search code only: `grep -rn X onburo/app onburo/lib`.
-- Plain JavaScript; no TypeScript. ESLint (`onburo/eslint.config.mjs`, `npm run lint`): errors fail CI, warnings are existing debt. CI (`.github/workflows/test.yml`) runs lint, the unit and SQL tests and the build. Verify with `npm run build` only when asked or when touching build-sensitive code (imports, `'use client'`, routes).
+- Plain JavaScript; no TypeScript. ESLint (`onburo/eslint.config.mjs`, `npm run lint`): any error or warning fails CI (`--max-warnings 0`); exceptions need `eslint-disable-line <rule> -- reason`. CI (`.github/workflows/test.yml`) runs lint, the unit and SQL tests and the build. Verify with `npm run build` only when asked or when touching build-sensitive code (imports, `'use client'`, routes).
 - Do not add dependencies without asking. Do not reformat files you are not changing. Keep answers short.
 - Never run SQL against the live database or push to `main` without being asked. Migrations are applied by hand in the Supabase SQL Editor.
 
@@ -41,6 +41,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `app/home.js` | "Bugün" page parts: `DaySummary`, `QuickTask` |
 | `app/duty.js` | channel duty card on Görevlerim / Vardiya Görevleri, channel editor, take-over notification |
 | `app/devir.js`, `app/api/devir` | Vardiyayı Kapat (two PIN signatures) and Vardiya Devirleri tracking page |
+| `lib/errlog.js`, `app/errlog.js` | screen error log to `app_errors` (v76; shown in Denetim → Ekran hataları, admin / manager only, kept 90 days) |
 | `app/court.js` | Kort Rezervasyon (padel / tennis); self-contained, own theme, double quotes |
 | `app/shell.js` | `PAGES` map (add new pages here), sidebar / bottom bar, hash routing |
 | `app/ui.js` | `Icon`, `Modal`, `ask()`, `toast()`, `Menu`, `Field`, `DateInput`, `TimeInput`, `Segmented`, `SearchBox`, `Loading`, `LoadError`, `Empty`, `Msg`, `errText` |
@@ -67,7 +68,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `TASK_GROUPS`, `canTake` |
 | `lib/presence.js`, `shiftplan.js`, `hotelimport.js`, `hotelstats.js`, `beo.js` | pure parsers / calculators (testable in Node) |
 | `lib/prefs.js`, `supabase.js`, `nostore.js`, `image.js` | prefs, client, server fetch, JPEG compression |
-| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v74; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
+| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v76; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
 
 ## Code conventions
 

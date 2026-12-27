@@ -14,6 +14,7 @@ import { OzetScreen } from './ozet';
 import { UsageScreen, usePresence } from './usage';
 import { OpsScreen } from './ops';
 import { useAnnouncements, AnnouncementsScreen, UrgentPopup } from './announce';
+import { watchErrors } from './errlog';
 import { NotifyPrompt } from './notify';
 import { useAccountPrefs, useAutoLogout } from '../lib/prefs';
 import { CashForm } from './checklist';
@@ -75,7 +76,7 @@ function Main() {
     setMe((p.data || []).find(x => x.id === session.user.id) || null);
     setMeLoaded(true);
   }, [session]);
-  useEffect(() => { if (!session) { setMe(null); setMeLoaded(false); setEditing(null); setReadOnly(false); setPreview(null); return; } loadPeople(); }, [session, loadPeople]);
+  useEffect(() => { if (!session) { setMe(null); setMeLoaded(false); setEditing(null); setReadOnly(false); setPreview(null); return; } loadPeople(); }, [session, loadPeople]); // eslint-disable-line react-hooks/set-state-in-effect -- çıkışta oturuma ait bilgiler temizlenir
 
   const realAdmin = !!me && me.active && me.role === 'admin';
   const pv = preview && realAdmin ? preview : null;
@@ -173,6 +174,7 @@ function Main() {
         {page === 'duty' && <><PageHead page="duty" sub="Kanallar ve bu vardiyanın sorumluları" /><DutyCard c={c} editable /></>}
         {page === 'auto' && <AutoPage c={c} />}
         {page === 'leave' && <LeavePage c={c} />}
+        {page === 'leaveadmin' && <LeavePage c={c} />}
         {page === 'gen' && <GenPage c={c} />}
         {page === 'staffs' && <><PageHead page="staffs" sub="Plan personeli, uygulama hesabı ve işe giriş tarihi" /><StaffPage c={c} /></>}
         {page === 'setup' && <SetupScreen c={c} Head={PageHead} />}
@@ -197,5 +199,6 @@ function Main() {
   );
 }
 export default function App() {
+  useEffect(() => watchErrors(), []);
   return (<><Main /><AskHost /><Toasts /></>);
 }

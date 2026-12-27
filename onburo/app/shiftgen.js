@@ -56,7 +56,7 @@ export function ShiftGen({ ws: shown, onClose, onPublished, onDirty }) {
 
   useEffect(() => {
     let live = true;
-    setD(null); setGrid(null); setDirty(false);
+    setD(null); setGrid(null); setDirty(false); // eslint-disable-line react-hooks/set-state-in-effect -- hafta değişince ekran sıfırlanıp yeniden yüklenir
     (async () => {
       const q = await Promise.all([
         supabase.from('staff').select('*').eq('active', true).order('sort_order'),

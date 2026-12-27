@@ -208,6 +208,10 @@ test('runCheck: eşleme, çok odalı voucher, eşleşmeyenler, hariç acentalar'
   assert.ok(rows.some(r => r.voucher_no === 'bad.pdf' && r.diffs[0].text === 'PDF okunamadı (bozuk)'));
   assert.ok(rows.some(r => r.voucher_no === '117012171' && r.diffs[0].text === 'PMS raporunda bu voucher no yok'));
   assert.ok(rows.some(r => r.room_no === '2202' && r.status === 'warn' && r.kind === 'unmatched'));
+  assert.deepEqual(rows.filter(r => r.notInPms).map(r => r.voucher_no), ['117012171']); // okunamayan dosya ve voucher'sız PMS satırı listeye girmez
+  const liste = voucherReport({ date: '2026-08-06', now: '', summary, rows }).sections[0];
+  assert.equal(liste.title, 'PMS’te olmayan voucherlar (1)');
+  assert.equal(liste.rows[0][2], '117012171');
   assert.ok(!rows.some(r => r.room_no === '2201'));
   assert.deepEqual(summary, { total: rows.length, ok: 4, warn: 1, err: 3 });
 });
