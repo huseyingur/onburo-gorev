@@ -145,7 +145,7 @@ function Results({ c, res, setRes }) {
       if (error) throw error;
       const payload = res.rows.map((r, i) => ({
         report_id: rep.id, sira: i, durum: r.status, kind: r.kind, oda_no: r.room_no || '', acenta: r.agency || '', voucher_no: r.voucher_no || '', misafirler: r.guests || '',
-        farklar: r.diffs, detay: { fields: r.fields, nameRows: r.nameRows, template: r.template || null }, takip_durumu: tr(r).s || null, note: tr(r).note || ''
+        farklar: r.diffs, detay: { fields: r.fields, nameRows: r.nameRows, template: r.template || null, ...(r.notInPms && { notInPms: true, giris: r.giris, cikis: r.cikis, oda: r.oda }) }, takip_durumu: tr(r).s || null, note: tr(r).note || ''
       }));
       const saved = {};
       for (let i = 0; i < payload.length; i += 200) {
@@ -265,7 +265,7 @@ function ReportsTab({ c, onOpen, openId }) {
     if (error) { toast(errText(error), { error: true }); return; }
     const saved = {}, track = {};
     const rows = data.map(x => { saved[x.sira] = x.id; if (x.takip_durumu || x.note) track[x.sira] = { s: x.takip_durumu || '', note: x.note || '' };
-      return { id: x.sira, kind: x.kind, status: x.durum, room_no: x.oda_no, agency: x.acenta, voucher_no: x.voucher_no, guests: x.misafirler, diffs: x.farklar || [], fields: x.detay?.fields || [], nameRows: x.detay?.nameRows || [], template: x.detay?.template }; });
+      return { id: x.sira, kind: x.kind, status: x.durum, room_no: x.oda_no, agency: x.acenta, voucher_no: x.voucher_no, guests: x.misafirler, diffs: x.farklar || [], fields: x.detay?.fields || [], nameRows: x.detay?.nameRows || [], template: x.detay?.template, notInPms: x.detay?.notInPms, giris: x.detay?.giris, cikis: x.detay?.cikis, oda: x.detay?.oda }; });
     onOpen({ rows, summary: summarize(rows), date: rep.kontrol_tarihi, track, saved, reportId: rep.id, meta: rep });
   };
   const del = async rep => {
