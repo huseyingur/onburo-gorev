@@ -168,7 +168,8 @@ function PdfImport({ groups, onDone, onCancel }) {
 /* Bileklik rengi ve not: resepsiyonistler de güncelleyebilir */
 function WristNote({ g, onSaved, readOnly }) {
   const [w, setW] = useState(g.wristband || ''); const [n, setN] = useState(g.note || '');
-  useEffect(() => { setW(g.wristband || ''); setN(g.note || ''); }, [g.wristband, g.note]);
+  const [seen, setSeen] = useState([g.wristband, g.note]); // kayıt dışarıdan değişirse alanlar yenilenir
+  if (seen[0] !== g.wristband || seen[1] !== g.note) { setSeen([g.wristband, g.note]); setW(g.wristband || ''); setN(g.note || ''); }
   const dirty = w !== (g.wristband || '') || n !== (g.note || '');
   const save = async e => {
     e.preventDefault();
