@@ -169,6 +169,7 @@ function Main() {
         {page === 'duty' && <><PageHead page="duty" sub="Kanallar ve bu vardiyanın sorumluları" /><DutyCard c={c} editable /></>}
         {page === 'auto' && <AutoPage c={c} />}
         {page === 'leave' && <LeavePage c={c} />}
+        {page === 'leaveadmin' && <LeavePage c={c} />}
         {page === 'gen' && <GenPage c={c} />}
         {page === 'staffs' && <><PageHead page="staffs" sub="Plan personeli, uygulama hesabı ve işe giriş tarihi" /><StaffPage c={c} /></>}
         {page === 'setup' && <SetupScreen c={c} Head={PageHead} />}
