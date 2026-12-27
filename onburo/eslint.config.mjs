@@ -1,4 +1,5 @@
-// ESLint: hata yakalayan kurallar "error" (CI durur); üslup / iyileştirme kuralları "warn"
+// ESLint: "npm run lint" uyarıda da başarısız olur (--max-warnings 0), CI durur.
+// Bilinçli istisna: satıra "eslint-disable-line <kural> -- gerekçe" yazın.
 import js from '@eslint/js';
 import next from 'eslint-config-next/core-web-vitals';
 import globals from 'globals';
@@ -19,14 +20,8 @@ const config = [
       // PDF / Excel temizliğinde kontrol karakteri bilerek aranıyor
       'no-control-regex': 'off',
       'no-empty': ['error', { allowEmptyCatch: true }],
-      // Mevcut kodda bulunanlar: temizlendikçe 'error' yapılabilir
       // { a, ...geri } ile alan ayıklamak bilinçli kullanım
-      'no-unused-vars': ['warn', { ignoreRestSiblings: true }],
-      'react/jsx-key': 'warn',
-      'react-hooks/set-state-in-effect': 'warn',
-      'react-hooks/refs': 'warn',
-      'react-hooks/purity': 'warn',
-      'react-hooks/static-components': 'warn',
+      'no-unused-vars': ['error', { ignoreRestSiblings: true }],
     },
   },
 ];

@@ -8,7 +8,7 @@ Hotel front-office task app (Grand Sapphire, Cyprus). Next.js 14 App Router + pl
 - **Never open:** old `migration_v*.sql` files, `onburo/README.md` (outdated), `onburo/CLAUDE.md` and `onburo/PLAN.md` (stale copies of the root files; the root ones win).
 - **Open only when needed:** `globals.css` (styling), `schema.sql` (database work; `grep -n` the table or function).
 - Search code only: `grep -rn X onburo/app onburo/lib`.
-- Plain JavaScript; no TypeScript. ESLint (`onburo/eslint.config.mjs`, `npm run lint`): errors fail CI, warnings are existing debt. CI (`.github/workflows/test.yml`) runs lint, the unit and SQL tests and the build. Verify with `npm run build` only when asked or when touching build-sensitive code (imports, `'use client'`, routes).
+- Plain JavaScript; no TypeScript. ESLint (`onburo/eslint.config.mjs`, `npm run lint`): any error or warning fails CI (`--max-warnings 0`); exceptions need `eslint-disable-line <rule> -- reason`. CI (`.github/workflows/test.yml`) runs lint, the unit and SQL tests and the build. Verify with `npm run build` only when asked or when touching build-sensitive code (imports, `'use client'`, routes).
 - Do not add dependencies without asking. Do not reformat files you are not changing. Keep answers short.
 - Never run SQL against the live database or push to `main` without being asked. Migrations are applied by hand in the Supabase SQL Editor.
 
