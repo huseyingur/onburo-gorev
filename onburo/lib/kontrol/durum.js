@@ -1,0 +1,20 @@
+/* Vardiya kontrolleri (saf): her satır "tamam" ya da "açık". Sunucu aynı kuralı migration_v78'de zorlar. */
+const KAPATAN = new Set(['duzeltildi', 'onaylandi']); // takip: Düzeltildi / Sorun yok
+
+export const voucherAcik = (row, t) => row.status !== 'ok' && !KAPATAN.has(t?.s);
+
+export function voucherIlerleme(rows, track = {}) {
+  const acik = rows.filter(r => voucherAcik(r, track[r.id]));
+  return { tamam: rows.length - acik.length, toplam: rows.length, acik, sebepsiz: acik.filter(r => !track[r.id]?.note?.trim()) };
+}
+
+/* rec: reconcile() çıktısı. Onaysız oda için sebep istenmez; açık istisna ayrıca kapatılır */
+export const kayitIlerleme = rec => ({ tamam: rec.confirmed, toplam: rec.total, acik: rec.missing, istisna: rec.openExceptions });
+
+export function eksikIlerleme(items, entries, guncel) {
+  const by = new Map(entries.map(e => [e.satir_key, e]));
+  const sonuc = new Map((guncel || []).map(g => [g.key, g.sonuc]));
+  const tamamMi = i => !!by.get(i.key)?.tamamlandi && (!guncel || sonuc.get(i.key) === 'dolu');
+  const acik = items.filter(i => !tamamMi(i));
+  return { tamam: items.length - acik.length, toplam: items.length, acik, sebepsiz: acik.filter(i => !by.get(i.key)?.neden?.trim()) };
+}
