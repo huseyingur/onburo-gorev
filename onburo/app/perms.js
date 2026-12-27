@@ -42,7 +42,7 @@ export function usePermissions(userId, ver) {
     const { data, error } = await supabase.from('role_permissions').select('*');
     if (!error) setRows(data || []);
   }, [userId]);
-  useEffect(() => { reload(); }, [reload, ver]);
+  useEffect(() => { reload(); }, [reload, ver]); // eslint-disable-line react-hooks/set-state-in-effect -- veri yükleme; sonuç state’e yazılır
   return [rows, reload];
 }
 

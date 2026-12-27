@@ -24,7 +24,7 @@ export function SettingsScreen({ account, Head }) {
 
   const [me, setMe] = useState(null); const [loadErr, setLoadErr] = useState(null); const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    let live = true; setLoadErr(null);
+    let live = true; setLoadErr(null); // eslint-disable-line react-hooks/set-state-in-effect -- veri yükleme; sonuç state’e yazılır
     api('GET').then(d => { if (live) setMe(d); }).catch(e => { if (live) setLoadErr(e); });
     return () => { live = false; };
   }, [attempt]);

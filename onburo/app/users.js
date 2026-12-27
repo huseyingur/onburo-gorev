@@ -25,7 +25,7 @@ export function Users({ c }) {
       setContacts(Object.fromEntries((j.contacts || []).map(x => [x.id, x]))); setContactErr('');
     } catch (x) { setContactErr(errText(x)); }
   }, []);
-  useEffect(() => { loadContacts(); }, [loadContacts]);
+  useEffect(() => { loadContacts(); }, [loadContacts]); // eslint-disable-line react-hooks/set-state-in-effect -- veri yükleme; sonuç state’e yazılır
   const call = async (method, body) => {
     if (c.preview) return 'Önizleme modunda değişiklik yapılamaz.';
     try {

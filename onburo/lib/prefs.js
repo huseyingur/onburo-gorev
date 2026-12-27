@@ -34,7 +34,7 @@ export function useAccountPrefs(userId) {
   useEffect(() => { applyLook(read('look', ACCOUNT)); }, []); // sayfa yenilenince son görünüm hemen uygulanır
   useEffect(() => {
     if (userId === undefined) return;
-    if (!userId) { drop('look'); drop('last-activity'); applyLook(ACCOUNT); setState({ prefs: ACCOUNT, user: null, error: null }); return; }
+    if (!userId) { drop('look'); drop('last-activity'); applyLook(ACCOUNT); setState({ prefs: ACCOUNT, user: null, error: null }); return; } // eslint-disable-line react-hooks/set-state-in-effect -- çıkışta görünüm varsayılana döner
     let live = true;
     supabase.from('user_prefs').select('theme,bg,font,start_page').eq('user_id', userId).maybeSingle().then(({ data, error }) => {
       if (!live) return;

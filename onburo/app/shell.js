@@ -89,7 +89,7 @@ function useNowShift() {
 function useSidebarCollapsed() {
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
-    try { setCollapsed(localStorage.getItem('sidebarCollapsed') === '1'); } catch { /* yoksay */ }
+    try { setCollapsed(localStorage.getItem('sidebarCollapsed') === '1'); } catch { /* yoksay */ } // eslint-disable-line react-hooks/set-state-in-effect -- tarayıcı tercihi açılıştan sonra okunur (sunucuda localStorage yok)
   }, []);
   const toggle = () => setCollapsed(v => {
     const next = !v;
@@ -104,7 +104,7 @@ const GROUP_KEY = 'navGroupsClosed';
 function useGroupState(activeGroup) {
   const [closed, setClosed] = useState(() => new Set());
   useEffect(() => {
-    try { setClosed(new Set(JSON.parse(localStorage.getItem(GROUP_KEY) || '[]'))); } catch { /* yoksay */ }
+    try { setClosed(new Set(JSON.parse(localStorage.getItem(GROUP_KEY) || '[]'))); } catch { /* yoksay */ } // eslint-disable-line react-hooks/set-state-in-effect -- tarayıcı tercihi açılıştan sonra okunur (sunucuda localStorage yok)
   }, []);
   const toggle = g => setClosed(prev => {
     const next = new Set(prev);

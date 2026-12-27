@@ -31,7 +31,7 @@ export function KayitScreen({ c, initialId = null }) {
     if (error) setErr(`${errText(error)} (migration_v46.sql çalıştırıldı mı?)`); else setSessions(data);
   }, []);
   useEffect(() => {
-    load();
+    load(); // eslint-disable-line react-hooks/set-state-in-effect -- veri yükleme; sonuç state’e yazılır
     supabase.from('checkin_settings').select('value').eq('key', 'istisna_iki_kisi').maybeSingle().then(({ data }) => { if (data) setTwoPerson(data.value !== false); });
   }, [load]);
   if (err) return <Msg>{err}</Msg>;
@@ -45,7 +45,7 @@ function Start({ c, sessions, onOpen }) {
   const open = sessions.filter(s => s.status === 'acik');
   const [date, setDate] = useState(''); const [found, setFound] = useState(null);
   useEffect(() => {
-    setFound(null);
+    setFound(null); // eslint-disable-line react-hooks/set-state-in-effect -- tarih değişince arama sonucu sıfırlanır
     if (!date) return;
     let live = true;
     supabase.from('kb_sessions').select(LIST).eq('kontrol_tarihi', date).order('created_at', { ascending: false })
@@ -96,7 +96,7 @@ function Session({ c, id, twoPerson, onBack }) {
     if (s.error || e.error) { toast(errText(s.error || e.error), { error: true }); return; }
     setSess(s.data); setEntries(e.data);
   }, [id]);
-  useEffect(() => { refresh(); const t = setInterval(() => { if (!document.hidden) refresh(); }, 15000); return () => clearInterval(t); }, [refresh]); // vardiyadaki diğer kullanıcıların kayıtları görünsün
+  useEffect(() => { refresh(); const t = setInterval(() => { if (!document.hidden) refresh(); }, 15000); return () => clearInterval(t); }, [refresh]); // eslint-disable-line react-hooks/set-state-in-effect -- açılışta ve 15 saniyede bir yenileme; vardiyadaki diğer kullanıcıların kayıtları görünsün
   if (!sess) return <Loading />;
   const closed = !['acik', 'geri'].includes(sess.status); // geri gönderilen oturum yeniden düzenlenir
   const rec = reconcile(sess.pms, entries);
