@@ -18,7 +18,6 @@ export const groupName = p => GROUPS[p.user_group]?.label || GROUPS[p.role]?.lab
 export const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 export const REPEATS = { none: 'Tek seferlik', daily: 'Her gün', weekly: 'Haftanın belirli günleri', monthly_first: 'Her ayın ilk günü', monthly_last: 'Her ayın son günü' };
 const CAT_COLORS = { 'Operasyon': '#1f5bc4', 'İdari': '#c62828', 'Checklist': '#2e7d32', 'Yönetim': '#6a1b9a', 'Grup': '#00838f' };
-export const KINDS = { normal: 'Normal görev', cash_handover: 'Kasa devri' };
 export const isChecklist = (c, t) => c.catList.find(k => k.id === t.category_id)?.name === 'Checklist';
 export const isTrace = (c, t) => c.catList.find(k => k.id === t.category_id)?.name === 'Trace';
 /* Görev formlarında seçilebilen kategoriler: Trace yalnızca kendi bölümünden girilir */

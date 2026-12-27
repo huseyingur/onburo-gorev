@@ -16,7 +16,7 @@ export function Manage({ c, page = 'manage' }) {
   const query = async q => { const { data, error } = await q; if (error) throw error; return data || []; };
   const [bumpT, setBumpT] = useState(0); const [bumpP, setBumpP] = useState(0);
   const tplS = useLoad(() => query(supabase.from('templates').select('*').eq('active', true).order('title')), `${c.ver}.${bumpT}`, []);
-  const offS = useLoad(() => query(supabase.from('templates').select('*').eq('active', false).order('title')), `${c.ver}.${bumpT}`, []);
+  const offS = useLoad(() => query(supabase.from('templates').select('*').eq('active', false).eq('kind', 'normal').order('title')), `${c.ver}.${bumpT}`, []);
   const [shiftF, setShiftF] = useState(''); const [catF, setCatF] = useState(''); const [showOff, setShowOff] = useState(false); const [resuming, setResuming] = useState(null);
   const preS = useLoad(() => query(supabase.from('task_presets').select('*').order('name')), `${c.ver}.${bumpP}`, []);
   const tpls = tplS.data; const presets = preS.data;
