@@ -2,7 +2,7 @@
 /* Eğitim bölüm düzenleyicisi (Yönetici ve Manager): bölüm başlığı, hedef süre, test soru sayısı, alt bölümler (ders blokları +
    sorular), taslağı kaydetme (iyimser kilit) ve yayınlama. Bilgi Merkezi düzenleyicisinin blok kartlarını ve fotoğraf yüklemesini
    kullanır (fotoğraflar egitim-foto deposuna gider). Asıl yetki ve yayın denetimi veritabanındadır (RLS, egitim_yayinla). */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { imagePaths, moveItem, newBlock } from '../lib/wiki/blocks';
 import { tarih } from '../lib/wiki/date';
@@ -96,7 +96,7 @@ function Duzenleyici({ c, veri }) {
   const izin = useRef(false); // bilerek ayrılırken (Vazgeç, yayın) uyarı sorulmaz
   const kirli = goruntu(form) !== kayitli;
   const son = useRef({});
-  son.current = { form, updatedAt, kayitli, kirli, acik };
+  useLayoutEffect(() => { son.current = { form, updatedAt, kayitli, kirli, acik }; });
   const tumBloklar = form.subsections.flatMap((s) => s.blocks);
   const urls = useSignedUrls(imagePaths(tumBloklar), BUCKET);
   const eksikler = eksikGoster ? yayinHatalari(govde(form)) : [];

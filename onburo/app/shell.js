@@ -119,11 +119,12 @@ function useGroupState(activeGroup) {
 
 export function Shell({ page, isMgr, isAdmin, can, group, egitimVar, userName, roleName, unCount, annCount, leaveCount, wikiCount, onayCount, onSignOut, children }) {
   const [menu, setMenu] = useState(false);
+  const [seenPage, setSeenPage] = useState(page); // sayfa değişince menü kapanır
+  if (seenPage !== page) { setSeenPage(page); setMenu(false); }
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
   const [isGroupClosed, toggleGroup] = useGroupState(PAGES[page]?.group);
   const shift = useNowShift();
   const now = <div className="shnow" data-shift={shift}><i className="shbadge" aria-hidden="true">{shift}</i>{SHIFT_NAME(shift)}</div>;
-  useEffect(() => { setMenu(false); }, [page]);
   useEffect(() => { document.title = `${PAGES[page].label} · Önbüro Görevler`; }, [page]);
 
   const keys = Object.keys(PAGES).filter(k => allowed(k, isMgr, isAdmin, can, group, egitimVar));

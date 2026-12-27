@@ -1,6 +1,6 @@
 'use client';
 /* Bilgilendirme modülü: admin / süpervizör yazar, herkes kendi adına "Okudum, Anladım" ile onaylar. */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { fmtDT } from '../lib/util';
 import { compressJpeg } from '../lib/image';
@@ -50,7 +50,7 @@ export function useAnnouncements(uid, ver) {
   const list = ready ? state.list : [];
   const pending = list.filter(a => needsMe(a, uid)).sort(urgentFirst);
 
-  const pendingRef = useRef(pending); pendingRef.current = pending;
+  const pendingRef = useRef(pending); useLayoutEffect(() => { pendingRef.current = pending; });
   const remind = useCallback(() => {
     const p = pendingRef.current;
     if (!p.length) return;

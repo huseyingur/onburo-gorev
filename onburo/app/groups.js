@@ -112,7 +112,7 @@ function Details({ g }) {
     [(g.agency || g.agency_contact_name || g.agency_contact) && 'Acente', [g.agency, g.agency_contact_name, g.agency_contact].filter(Boolean).join(' · ')],
     ['Toplantı', g.has_meeting ? 'Var' : 'Yok'],
     [g.meal_payer && 'Yemek', MEAL[g.meal_payer]],
-    [g.events && 'Etkinlikler', <span style={{ whiteSpace: 'pre-line' }}>{g.events}</span>],
+    [g.events && 'Etkinlikler', <span key="etkinlik" style={{ whiteSpace: 'pre-line' }}>{g.events}</span>],
   ].filter(([k]) => k);
   return (
     <dl className="facts">
@@ -168,7 +168,8 @@ function PdfImport({ groups, onDone, onCancel }) {
 /* Bileklik rengi ve not: resepsiyonistler de güncelleyebilir */
 function WristNote({ g, onSaved, readOnly }) {
   const [w, setW] = useState(g.wristband || ''); const [n, setN] = useState(g.note || '');
-  useEffect(() => { setW(g.wristband || ''); setN(g.note || ''); }, [g.wristband, g.note]);
+  const [seen, setSeen] = useState([g.wristband, g.note]); // kayıt dışarıdan değişirse alanlar yenilenir
+  if (seen[0] !== g.wristband || seen[1] !== g.note) { setSeen([g.wristband, g.note]); setW(g.wristband || ''); setN(g.note || ''); }
   const dirty = w !== (g.wristband || '') || n !== (g.note || '');
   const save = async e => {
     e.preventDefault();

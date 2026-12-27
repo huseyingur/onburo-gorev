@@ -57,6 +57,8 @@ function Main() {
   const [ver, setVer] = useState(0);
   const [editing, setEditing] = useState(null);
   const [preview, setPreview] = useState(null); // { group, userId }
+  const [seenPage, setSeenPage] = useState(hashPage); // sayfa değişince düzenleme penceresi kapanır
+  if (seenPage !== hashPage) { setSeenPage(hashPage); setEditing(null); }
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -74,7 +76,6 @@ function Main() {
     setMeLoaded(true);
   }, [session]);
   useEffect(() => { if (!session) { setMe(null); setMeLoaded(false); setEditing(null); setReadOnly(false); setPreview(null); return; } loadPeople(); }, [session, loadPeople]);
-  useEffect(() => { setEditing(null); }, [hashPage]);
 
   const realAdmin = !!me && me.active && me.role === 'admin';
   const pv = preview && realAdmin ? preview : null;

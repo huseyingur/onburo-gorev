@@ -47,7 +47,8 @@ function Start({ c, sessions, excluded, setExcluded, onOpen }) {
   const [prev, setPrev] = useState(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const [text, setText] = useState(excluded.join(', ')); const [date, setDate] = useState(''); const [found, setFound] = useState(null);
   const edit = !!c.isMgr; // ayarı yalnızca yönetici / süpervizör değiştirir (RLS de aynısını zorlar)
-  useEffect(() => { setText(excluded.join(', ')); }, [excluded]);
+  const [seen, setSeen] = useState(excluded); // ayar sonradan yüklenirse metin yenilenir
+  if (seen !== excluded) { setSeen(excluded); setText(excluded.join(', ')); }
   useEffect(() => {
     setFound(null);
     if (!date) return;
