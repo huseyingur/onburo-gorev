@@ -257,7 +257,7 @@ function Detail({ r }) {
 
 function ReportsTab({ c, onOpen, openId }) {
   const [list, setList] = useState(null); const [err, setErr] = useState('');
-  const load = () => supabase.from('checkin_reports').select('*').order('created_at', { ascending: false }).limit(100)
+  const load = () => supabase.from('checkin_reports').select('*').neq('status', 'iptal').order('created_at', { ascending: false }).limit(100)
     .then(({ data, error }) => { if (error) setErr(errText(error)); else setList(data); });
   useEffect(() => { load(); }, []);
   const open = async rep => {
@@ -268,21 +268,26 @@ function ReportsTab({ c, onOpen, openId }) {
       return { id: x.sira, kind: x.kind, status: x.durum, room_no: x.oda_no, agency: x.acenta, voucher_no: x.voucher_no, guests: x.misafirler, diffs: x.farklar || [], fields: x.detay?.fields || [], nameRows: x.detay?.nameRows || [], template: x.detay?.template, notInPms: x.detay?.notInPms, giris: x.detay?.giris, cikis: x.detay?.cikis, oda: x.detay?.oda }; });
     onOpen({ rows, summary: summarize(rows), date: rep.kontrol_tarihi, track, saved, reportId: rep.id, meta: rep });
   };
-  const del = async rep => {
-    if (!(await ask({ title: 'Rapor silinsin mi?', body: 'Bu raporun tüm satırları kalıcı olarak silinir.', confirm: 'Raporu sil', danger: true }))) return;
-    const { data, error } = await supabase.from('checkin_reports').delete().eq('id', rep.id).select('id');
-    if (error || !data?.length) { toast(error ? errText(error) : 'Silinemedi (yetki).', { error: true }); return; }
-    toast('Rapor silindi.'); load();
+  const [why, setWhy] = useState(null); // iptal sebebi kutusu: { id, text }
+  const cancel = async () => {
+    const { error } = await supabase.rpc('kontrol_iptal', { p_tur: 'voucher', p_id: why.id, p_not: why.text.trim() });
+    if (error) { toast(errText(error), { error: true }); return; }
+    toast('Rapor iptal edildi.'); setWhy(null); load();
   };
   useEffect(() => { const r = openId && list?.find(x => x.id === openId); if (r) open(r); }, [list]); // eslint-disable-line react-hooks/exhaustive-deps
   if (err) return <Msg>{err}</Msg>;
   if (!list) return <Loading />;
   if (!list.length) return <Empty title="Kayıtlı rapor yok">Karşılaştırma sonrası "Kaydet ve onaya gönder" ile saklayabilirsiniz.</Empty>;
-  return (<table className="rtable"><thead><tr><th>Kontrol tarihi</th><th>Hazırlayan</th><th>Oluşturulma</th><th>Durum</th><th>Uyuşan</th><th>Kontrol</th><th>Hata</th><th /></tr></thead><tbody>
+  return (<>{why && (<div className="card inline">
+      <input autoFocus aria-label="İptal sebebi" placeholder="İptal sebebi (zorunlu)" maxLength={300} value={why.text} onChange={e => setWhy({ ...why, text: e.target.value })} style={{ minWidth: 240 }} />
+      <button type="button" className="btn" disabled={!why.text.trim()} onClick={cancel}>İptali onayla</button>
+      <button type="button" className="btn ghost" onClick={() => setWhy(null)}>Vazgeç</button>
+    </div>)}
+    <table className="rtable"><thead><tr><th>Kontrol tarihi</th><th>Hazırlayan</th><th>Oluşturulma</th><th>Durum</th><th>Uyuşan</th><th>Kontrol</th><th>Hata</th><th /></tr></thead><tbody>
     {list.map(r => (<tr key={r.id}><td data-label="Kontrol tarihi">{r.kontrol_tarihi ? r.kontrol_tarihi.split('-').reverse().join('.') : '—'}</td><td data-label="Hazırlayan">{c.names[r.created_by] || '—'}</td><td data-label="Oluşturulma">{fmtDT(r.created_at)}</td><td data-label="Durum">{DURUM[r.status]}</td>
       <td data-label="Uyuşan">{r.ozet?.ok}</td><td data-label="Kontrol">{r.ozet?.warn}</td><td data-label="Hata">{r.ozet?.err}</td>
-      <td className="act"><button type="button" className="btn sm" onClick={() => open(r)}>Aç</button> {r.status !== 'onaylandi' && <button type="button" className="btn ghost sm" onClick={() => del(r)}>Raporu sil</button>}</td></tr>))}
-  </tbody></table>);
+      <td className="act"><button type="button" className="btn sm" onClick={() => open(r)}>Aç</button> {c.isMgr && ['taslak', 'acik', 'geri'].includes(r.status) && <button type="button" className="btn ghost sm" onClick={() => setWhy({ id: r.id, text: '' })}>İptal et</button>}</td></tr>))}
+  </tbody></table></>);
 }
 
 /* Ayarlar: konsept eşleme (sıra önemli) ve oda tipi alias tabloları Supabase'te; yalnızca yönetici / süpervizör düzenler */

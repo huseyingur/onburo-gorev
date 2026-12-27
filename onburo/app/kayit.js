@@ -113,7 +113,7 @@ function Session({ c, id, twoPerson, onBack }) {
   };
   const cancel = async () => {
     if (!why.trim()) return;
-    const { error } = await supabase.rpc('kb_iptal', { p_id: sess.id, p_not: why.trim() });
+    const { error } = await supabase.rpc('kontrol_iptal', { p_tur: 'kayit', p_id: sess.id, p_not: why.trim() });
     if (error) { toast(errText(error), { error: true }); return; }
     toast('Oturum iptal edildi.'); setWhy(null); refresh();
   };

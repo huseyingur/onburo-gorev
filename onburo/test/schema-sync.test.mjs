@@ -37,3 +37,7 @@ test('schema.sql, migration_v76.sql gövdesini aynen içerir', () => {
   const schema = read('schema.sql')
   assert.ok(schema.includes(govde(read('migration_v76.sql'))), 'migration_v76.sql gövdesi schema.sql içinde bulunamadı (sona ekleyin)')
 })
+
+test('schema.sql, migration_v77.sql gövdesini aynen içerir', () => {
+  assert.ok(read('schema.sql').includes(govde(read('migration_v77.sql'))), 'migration_v77.sql gövdesi schema.sql içinde bulunamadı (sona ekleyin)')
+})

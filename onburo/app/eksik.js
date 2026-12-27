@@ -174,7 +174,7 @@ function Session({ c, id, onBack }) {
     } catch (e) { toast(e.message || errText(e), { error: true }); } finally { setBusy(false); }
   };
   const cancel = async () => {
-    const { error } = await supabase.rpc('eb_iptal', { p_id: id, p_not: why.trim() });
+    const { error } = await supabase.rpc('kontrol_iptal', { p_tur: 'eksik', p_id: id, p_not: why.trim() });
     if (error) { toast(errText(error), { error: true }); return; }
     toast('Oturum iptal edildi.'); setWhy(null); refresh();
   };
