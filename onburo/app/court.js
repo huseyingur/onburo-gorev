@@ -1,7 +1,7 @@
 "use client";
 // Kort Rezervasyon (Padel & Tenis) — onburo/app/court.js
 // Erişim: rezidans, santralist, supervisor, manager, admin. Kurallar veritabanında (migration_v41_court.sql); burası yalnızca arayüz.
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase"; // ← export adı farklıysa düzeltin
 
 const TZ = "Europe/Nicosia";
@@ -74,7 +74,7 @@ export default function Court({ readOnly = false }) {
   const root = useRef(null);
   const theme = useTheme(root);
   const monRef = useRef(mon);
-  monRef.current = mon;
+  useLayoutEffect(() => { monRef.current = mon; });
 
   /* Kullanıcı ve yetki */
   useEffect(() => {

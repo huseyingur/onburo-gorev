@@ -1,7 +1,7 @@
 'use client';
 /* Ortak arayüz bileşenleri: simgeler, pencere, onay, bildirim, menü, form alanı, durum blokları.
    Ek bağımlılık yoktur; tüm stiller globals.css içindeki değişkenlerden gelir. */
-import { cloneElement, createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
+import { cloneElement, createContext, useCallback, useContext, useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
 import { errText } from '../lib/errtext';
 import { createBackGuard } from '../lib/navguard';
 
@@ -86,7 +86,7 @@ export const useModalClean = () => useContext(CleanCtx);
 
 export function Modal({ title, subtitle, onClose, children, size }) {
   const box = useRef(null); const dirty = useRef(false); const titleId = useId();
-  const closeRef = useRef(onClose); closeRef.current = onClose;
+  const closeRef = useRef(onClose); useLayoutEffect(() => { closeRef.current = onClose; });
   const clean = useCallback(() => { dirty.current = false; }, []);
   // Yazılmış ama kaydedilmemiş bilgi varken yanlışlıkla kapanmayı önler
   const tryClose = useCallback(async () => {
