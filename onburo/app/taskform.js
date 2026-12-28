@@ -6,7 +6,7 @@ import { taskFromTemplate } from '../lib/recurrence';
 import { nowShift } from './handover';
 import { ItemsEditor } from './checklist';
 import { Field, Msg, toast, ask, errText, Loading, LoadError, useModalClean, DateInput, TimeInput } from './ui';
-import { SHIFTS, SHIFT_NAME, SHIFT_SHORT, NIGHT_HINT, autoDue, nameOf, DAYS, REPEATS, KINDS, taskCats } from './common';
+import { SHIFTS, SHIFT_NAME, SHIFT_SHORT, NIGHT_HINT, autoDue, nameOf, DAYS, REPEATS, taskCats } from './common';
 import { useLoad, Loaded } from './data';
 
 /* Görevi hangi kullanıcı grupları yapabilir: hiçbiri işaretli değilse herkes (v60). Görünürlük (ekip) seçiminden ayrıdır. */
@@ -180,7 +180,6 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
         <Field label="Açıklama" optional><textarea value={f.description} onChange={e => set('description', e.target.value)} /></Field>
         <div className="grid">
           <Field label="Kategori"><select value={f.category_id} onChange={e => set('category_id', e.target.value)}>{taskCats(c.catList).map(k => <option key={k.id} value={k.id}>{k.name}{k.mgr_only ? ' (yalnızca yönetim)' : ''}</option>)}</select></Field>
-          {(isNew || isTpl) && <Field label="Tür"><select value={f.kind} onChange={e => set('kind', e.target.value)}>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>}
           {(isNew || isTpl) && <Field label="Tekrar"><select value={f.repeat} onChange={e => set('repeat', e.target.value)}>{Object.entries(REPEATS).filter(([k]) => !(isTpl && k === 'none')).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>}
         </div>
         <div className="field">
@@ -197,7 +196,6 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
         </div>
         <GroupPicker value={f.allowed} audience={f.audience} onChange={v => set('allowed', v)} />
         {f.repeat === 'weekly' && <div className="field"><span className="label">Günler</span><div className="pills" role="group" aria-label="Günler">{DAYS.map((d, n) => <label key={d} className="pill"><input type="checkbox" checked={f.weekdays.includes(n + 1)} onChange={e => set('weekdays', e.target.checked ? [...f.weekdays, n + 1] : f.weekdays.filter(x => x !== n + 1))} />{d}</label>)}</div></div>}
-        {f.kind === 'cash_handover' && <div className="notice">Kasa devri tamamlanırken kasayı devreden, kasayı alan ve kasa raporu fotoğrafı zorunludur.</div>}
       </fieldset>
 
       <fieldset>
