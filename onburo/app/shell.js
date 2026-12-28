@@ -23,7 +23,7 @@ export const PAGES = {
   ozet: { label: 'Vardiya Özeti', short: 'Özet', group: 'Vardiya', need: 'resepsiyon' },
   checkin: { label: 'Vardiya Kontrolleri', short: 'Kontroller', group: 'Vardiya' },
   devirler: { label: 'Vardiya Kayıtları', group: 'Vardiya' },
-  egitim: { label: 'Eğitim', short: 'Eğitim', group: 'Akademi', need: 'admin' }, // 1. aşama: yalnızca içerik yazımı (Yönetici, Manager); MODULES'te yok
+  egitim: { label: 'Eğitim', short: 'Eğitim', group: 'Akademi', need: 'egitim' }, // Yönetici, Manager, ataması veya mentorluğu olan (egitimVar); MODULES'te yok
   wiki: { label: 'Bilgi Merkezi', short: 'Bilgi', group: 'Akademi' }, // MODULES'te yok: Rol yetkileri ekranında görünmez, kapatılamaz
   manage: { label: 'Yeni görev ekle', group: 'Görev Yönetimi', need: 'mgr' },
   presets: { label: 'Hızlı şablonlar', group: 'Görev Yönetimi', need: 'mgr' },
@@ -50,11 +50,12 @@ const BOTTOM = ['mine', 'handover', 'plan', 'bilgi'];
 export const KORT_GROUPS = ['rezidans', 'santralist', 'supervisor', 'shift_leader', 'manager', 'admin', 'kort'];
 // Kort grubu yalnızca Kort Rezervasyon ve Ayarlarım sayfalarını görür (ana sayfa dahil her şey kapalı)
 export const kortOnly = group => group === 'kort';
-export const allowed = (key, isMgr, isAdmin, can, group) => {
+export const allowed = (key, isMgr, isAdmin, can, group, egitimVar = false) => {
   const p = PAGES[key];
   if (!p) return false;
   if (kortOnly(group)) return key === 'kort' || key === 'settings';
   if (p.need === 'kort') { if (!KORT_GROUPS.includes(group)) return false; }
+  else if (p.need === 'egitim') { if (!(isAdmin || egitimVar)) return false; }
   else if (p.need === 'resepsiyon') { if (!isMgr && ['rezidans', 'bellboy_buggy'].includes(teamOf(group))) return false; }
   else if (p.need && !(p.need === 'mgr' ? isMgr : isAdmin)) return false;
   return pageVisible(key, can);
@@ -117,7 +118,7 @@ function useGroupState(activeGroup) {
   return [isClosed, toggle];
 }
 
-export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, unCount, annCount, leaveCount, wikiCount, onayCount, mineOpenCount, onSignOut, children }) {
+export function Shell({ page, isMgr, isAdmin, can, group, egitimVar, userName, roleName, unCount, annCount, leaveCount, wikiCount, onayCount, mineOpenCount, onSignOut, children }) {
   const [menu, setMenu] = useState(false);
   const [seenPage, setSeenPage] = useState(page); // sayfa değişince menü kapanır
   if (seenPage !== page) { setSeenPage(page); setMenu(false); }
@@ -127,7 +128,7 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
   const now = <div className="shnow" data-shift={shift}><i className="shbadge" aria-hidden="true">{shift}</i>{SHIFT_NAME(shift)}</div>;
   useEffect(() => { document.title = `${PAGES[page].label} · Önbüro Görevler`; }, [page]);
 
-  const keys = Object.keys(PAGES).filter(k => allowed(k, isMgr, isAdmin, can, group));
+  const keys = Object.keys(PAGES).filter(k => allowed(k, isMgr, isAdmin, can, group, egitimVar));
   const menu1 = menuKeys(keys);
   const head = k => membersOf(k, keys)[0]; // bu sayfanın menüdeki öğesi
   const tabs = [...new Set(BOTTOM.map(head).filter(k => menu1.includes(k)))];
@@ -153,6 +154,10 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
   const family = familyOf(page); const siblings = membersOf(page, keys);
   const waiting = (isMgr ? unCount : 0) + leaveCount + wikiCount + onayCount; // menü düğmesindeki toplam
   const sections = [...new Set(keys.map(k => PAGES[k].group))].map(g => {
+    const items = navBlocks(menu1, PAGES, g).map((b, i) => b.sub
+      ? <div key={i} className="navsub" role="group" aria-label={b.sub}><span className="navsub-title">{b.sub}</span>{b.keys.map(k => link(k))}</div>
+      : b.keys.map(k => link(k)));
+    if (g === 'Bugün') return <div key={g} className="navgroup navgroup-bare">{items}</div>; // başlıksız: tek öğenin adı zaten grup adıyla aynı
     const shut = isGroupClosed(g);
     return (
       <div key={g} className="navgroup">
@@ -161,9 +166,7 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
           <Icon name={shut ? 'right' : 'down'} size={14} />
         </button>
         <div className={`navgroup-items${shut ? ' is-shut' : ''}`}>
-          {navBlocks(menu1, PAGES, g).map((b, i) => b.sub
-            ? <div key={i} className="navsub" role="group" aria-label={b.sub}><span className="navsub-title">{b.sub}</span>{b.keys.map(k => link(k))}</div>
-            : b.keys.map(k => link(k)))}
+          {items}
         </div>
       </div>
     );
