@@ -22,7 +22,7 @@ test('alt bölüm yoksa tek blok; başka gruptaki anahtarlar elenir', () => {
 });
 
 test('yakın sayfalar menüde tek öğe; yetkisi olmayan üye atlanır', () => {
-  assert.deepEqual(menuKeys(['mine', 'shift', 'handover', 'kapat', 'checkin', 'ops', 'groups']), ['mine', 'handover', 'checkin', 'ops']);
+  assert.deepEqual(menuKeys(['mine', 'shift', 'handover', 'kapat', 'checkin', 'ops', 'groups']), ['mine', 'handover', 'checkin', 'ops', 'groups']);
   assert.deepEqual(menuKeys(['mine', 'kapat', 'groups']), ['mine', 'kapat', 'groups']);
   assert.deepEqual(membersOf('kapat', ['handover', 'kapat']), ['handover', 'kapat']);
   assert.deepEqual(membersOf('checkin', ['checkin']), ['checkin']);

@@ -285,9 +285,11 @@ select.assign.is-empty{background:var(--late-bg);border-style:dashed;border-colo
   .split-main{grid-column:1;grid-row:1}
 }
 /* Yakın sayfalar arası sekmeler */
-.pagetabs{display:flex;gap:var(--s2);margin-bottom:var(--s3);border-bottom:1px solid var(--line)}
-.pagetabs a{min-height:44px;display:inline-flex;align-items:center;padding:0 var(--s3);color:var(--mute);text-decoration:none;border-bottom:2px solid transparent}
-.pagetabs a[aria-current=page]{color:var(--ink);font-weight:600;border-bottom-color:currentColor}
+.pagetabs{display:inline-flex;gap:2px;margin-bottom:var(--s4);background:var(--surface2);border-radius:999px;padding:4px;width:fit-content}
+.pagetabs a{min-height:36px;display:inline-flex;align-items:center;gap:6px;padding:0 var(--s4);border-radius:999px;color:var(--mute);text-decoration:none;font-weight:600}
+.pagetabs a[aria-current=page]{background:var(--surface);color:var(--sap2);box-shadow:var(--shadow)}
+.pagetabs a.is-highlight{background:var(--ok-bg);color:var(--ok)}
+.pagetabs a.is-highlight::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--ok)}
 .badgeslot{display:contents}
 .aside-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:0 var(--s3);margin-bottom:var(--s3)}
 .aside-card summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:var(--s3);font-size:var(--fs);list-style-position:outside}

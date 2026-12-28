@@ -12,38 +12,39 @@ import { navBlocks, familyOf, membersOf, menuKeys } from '../lib/nav';
 // Sayfa listesi tek yerde: ad, kısa ad (alt çubuk), bölüm ve gereken yetki
 export const PAGES = {
   // Sıra menü sırasıdır; yakın sayfalar menüde tek öğe olur (lib/nav.js FAMILIES)
-  mine: { label: 'Bugün', short: 'Bugün', group: 'Günlük' },
-  ops: { label: 'Haftalık Operasyon', short: 'Operasyon', group: 'Günlük' },
-  groups: { label: 'Grup Operasyonları', short: 'Gruplar', group: 'Günlük' },
-  shift: { label: 'Vardiya Görevleri', short: 'Vardiya', group: 'Günlük' },
-  handover: { label: 'Vardiya Notları', short: 'Notlar', group: 'Günlük' },
-  kapat: { label: 'Vardiyayı Kapat', short: 'Devir', group: 'Günlük' },
-  ozet: { label: 'Vardiya Özeti', short: 'Özet', group: 'Günlük', need: 'resepsiyon' },
-  checkin: { label: 'Vardiya Kontrolleri', short: 'Kontroller', group: 'Günlük' },
-  plan: { label: 'Çalışma Planım', short: 'Planım', group: 'Günlük' },
-  bilgi: { label: 'Duyuru Merkezi', short: 'Duyuru', group: 'Günlük' },
-  wiki: { label: 'Bilgi Merkezi', short: 'Bilgi', group: 'Günlük' }, // MODULES'te yok: Rol yetkileri ekranında görünmez, kapatılamaz
-  kort: { label: 'Kort Rezervasyon', short: 'Kort', group: 'Günlük', need: 'kort' },
-  egitim: { label: 'Eğitim', short: 'Eğitim', group: 'Günlük', need: 'admin' }, // 1. aşama: yalnızca içerik yazımı (Yönetici, Manager); MODULES'te yok
-  devirler: { label: 'Vardiya Devirleri', group: 'Planlama' },
-  manage: { label: 'Yeni görev ekle', group: 'Görevler', need: 'mgr' },
-  presets: { label: 'Hızlı şablonlar', group: 'Görevler', need: 'mgr' },
-  rec: { label: 'Tekrarlayan görevler', group: 'Görevler', need: 'mgr' },
-  duty: { label: 'İletişim sorumluları', group: 'Görevler', need: 'mgr' },
-  un: { label: 'Atanmamış', group: 'Görevler', need: 'mgr' },
-  staffs: { label: 'Personel listesi', group: 'Personel yönetimi', need: 'mgr' },
-  auto: { label: 'Görev atama sistemi', group: 'Personel yönetimi', need: 'mgr' },
-  leave: { label: 'İzin istekleri', group: 'Personel yönetimi', need: 'admin' },
-  gen: { label: 'Plan oluştur', group: 'Personel yönetimi', need: 'mgr' },
-  report: { label: 'Personel raporu', group: 'Personel yönetimi', need: 'mgr' },
-  setup: { label: 'Haftalık Operasyon Kurulum', group: 'Planlama', need: 'admin' },
+  mine: { label: 'Bugün', short: 'Bugün', group: 'Bugün' },
+  shift: { label: 'Vardiya Görevleri', short: 'Vardiya', group: 'Bugün' },
+  ops: { label: 'Haftalık Durum', short: 'Haftalık', group: 'Operasyon' },
+  groups: { label: 'Gruplar', short: 'Gruplar', group: 'Operasyon' },
+  bilgi: { label: 'Duyuru Merkezi', short: 'Duyuru', group: 'Operasyon' },
+  kort: { label: 'Kort Rezervasyon', short: 'Kort', group: 'Kort Rezervasyon', need: 'kort' },
+  handover: { label: 'Vardiya Notları', short: 'Notlar', group: 'Vardiya' },
+  kapat: { label: 'Vardiyayı Kapat', short: 'Devir', group: 'Vardiya' },
+  ozet: { label: 'Vardiya Özeti', short: 'Özet', group: 'Vardiya', need: 'resepsiyon' },
+  checkin: { label: 'Vardiya Kontrolleri', short: 'Kontroller', group: 'Vardiya' },
+  devirler: { label: 'Vardiya Kayıtları', group: 'Vardiya' },
+  egitim: { label: 'Eğitim', short: 'Eğitim', group: 'Akademi', need: 'admin' }, // 1. aşama: yalnızca içerik yazımı (Yönetici, Manager); MODULES'te yok
+  wiki: { label: 'Bilgi Merkezi', short: 'Bilgi', group: 'Akademi' }, // MODULES'te yok: Rol yetkileri ekranında görünmez, kapatılamaz
+  manage: { label: 'Yeni görev ekle', group: 'Görev Yönetimi', need: 'mgr' },
+  presets: { label: 'Hızlı şablonlar', group: 'Görev Yönetimi', need: 'mgr' },
+  rec: { label: 'Tekrarlayan görevler', group: 'Görev Yönetimi', need: 'mgr' },
+  duty: { label: 'İletişim sorumluları', group: 'Görev Yönetimi', need: 'mgr' },
+  un: { label: 'Atanmamış', group: 'Görev Yönetimi', need: 'mgr' },
+  auto: { label: 'Görev atama sistemi', group: 'Görev Yönetimi', need: 'mgr' },
+  staffs: { label: 'Personel listesi', group: 'Personel Yönetimi', need: 'mgr' },
+  leaveadmin: { label: 'İzin Talepleri', short: 'İzin', group: 'Personel Yönetimi', need: 'mgr' },
+  gen: { label: 'Plan oluştur', group: 'Personel Yönetimi', need: 'mgr' },
+  report: { label: 'Personel raporu', group: 'Personel Yönetimi', need: 'mgr' },
+  plan: { label: 'Çalışma Planım', short: 'Planım', group: 'Hesabım' },
+  leave: { label: 'İzin İsteklerim', short: 'İzin', group: 'Hesabım' },
+  settings: { label: 'Ayarlarım', group: 'Hesabım' },
+  setup: { label: 'Haftalık Operasyon Kurulum', group: 'Sistem', need: 'admin' },
   users: { label: 'Kullanıcılar', group: 'Sistem', need: 'admin' },
   audit: { label: 'Denetim', group: 'Sistem', need: 'mgr' },
   usage: { label: 'Kullanım takibi', group: 'Sistem', need: 'mgr' },
   roles: { label: 'Rol yetkileri', group: 'Sistem', need: 'admin' },
-  settings: { label: 'Ayarlarım', group: 'Sistem' },
 };
-const ICONS = { kapat: 'handover', ozet: 'audit', devirler: 'audit', kort: 'plan', presets: 'manage', rec: 'manage', duty: 'users', auto: 'settings', leave: 'plan', gen: 'plan' };
+const ICONS = { kapat: 'handover', ozet: 'audit', devirler: 'audit', kort: 'plan', presets: 'manage', rec: 'manage', duty: 'users', auto: 'settings', leave: 'plan', leaveadmin: 'plan', gen: 'plan', staffs: 'users' };
 const BOTTOM = ['mine', 'handover', 'plan', 'bilgi'];
 // Kort Rezervasyon yalnızca bu gruplara açıktır (asıl güvenlik veritabanındaki court_can() / court_admin() fonksiyonlarındadır)
 export const KORT_GROUPS = ['rezidans', 'santralist', 'supervisor', 'shift_leader', 'manager', 'admin', 'kort'];
@@ -116,7 +117,7 @@ function useGroupState(activeGroup) {
   return [isClosed, toggle];
 }
 
-export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, unCount, annCount, leaveCount, wikiCount, onayCount, onSignOut, children }) {
+export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, unCount, annCount, leaveCount, wikiCount, onayCount, mineOpenCount, onSignOut, children }) {
   const [menu, setMenu] = useState(false);
   const [seenPage, setSeenPage] = useState(page); // sayfa değişince menü kapanır
   if (seenPage !== page) { setSeenPage(page); setMenu(false); }
@@ -200,7 +201,12 @@ export function Shell({ page, isMgr, isAdmin, can, group, userName, roleName, un
       <main id="icerik" tabIndex={-1}>
         {family && siblings.length > 1 && (
           <nav className="pagetabs" aria-label={family.label}>
-            {siblings.map(k => <a key={k} href={`#${k}`} aria-current={page === k ? 'page' : undefined}>{family.tabs[k]}</a>)}
+            {siblings.map(k => (
+              <a key={k} href={`#${k}`} aria-current={page === k ? 'page' : undefined}
+                className={family.label === 'Bugün' && k !== 'mine' && mineOpenCount === 0 ? 'is-highlight' : undefined}>
+                {family.tabs[k]}
+              </a>
+            ))}
           </nav>
         )}
         {children}

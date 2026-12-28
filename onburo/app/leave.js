@@ -4,7 +4,8 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { todayStr, addDays, monday, fmtD } from '../lib/util';
-import { Field, Segmented, Msg, Loading, LoadError, Empty, toast, ask, errText, DateInput } from './ui';
+import { ayniGunTalepleri, izinKisi } from '../lib/izin';
+import { Field, Modal, Segmented, Msg, Loading, LoadError, Empty, toast, ask, errText, DateInput } from './ui';
 
 const STATUS = { pending: ['Bekliyor', 'is-new'], approved: ['Onaylandı', 'is-ok'], rejected: ['Reddedildi', 'is-late'], cancelled: ['Geri çekildi', ''] };
 export const covers = (r, date) => r.date_from <= date && r.date_to >= date;
@@ -139,17 +140,16 @@ function AdminLeaves({ c, list, absences, staff, reload, readOnly }) {
   const [view, setView] = useState('pending');
   const [week, setWeek] = useState(null); // null = tümü; aksi halde haftanın pazartesisi
   const [dept, setDept] = useState('');
+  const [secili, setSecili] = useState(null); // "N kişi daha" tıklanan talep
   const byId = Object.fromEntries(staff.map(s => [s.id, s]));
   const byProfile = Object.fromEntries(staff.filter(s => s.profile_id).map(s => [s.profile_id, s]));
   const staffOf = r => byId[r.staff_id] || byProfile[r.user_id];
-  const who = r => r.staff_id || r.user_id;
   const name = r => staffOf(r)?.full_name || c.names[r.user_id] || 'Bilinmiyor';
   const depts = [...new Set(staff.map(s => s.department).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'));
   const inScope = r => (!week || (r.date_from <= addDays(week, 6) && r.date_to >= week)) && (!dept || staffOf(r)?.department === dept);
   const base = list.filter(inScope);
   const shown = base.filter(r => r.status === view);
-  // Aynı günlere denk gelen diğer bekleyen / onaylı talepler
-  const clash = r => list.filter(x => x.id !== r.id && who(x) !== who(r) && ['pending', 'approved'].includes(x.status) && x.date_from <= r.date_to && x.date_to >= r.date_from);
+  const adVeBolum = r => [name(r), staffOf(r)?.department].filter(Boolean).join(' · ');
   const reject = async r => {
     const why = await ask({ title: `${name(r)}: talep reddedilsin mi?`, label: 'Red sebebi', input: '', confirm: 'Reddet', danger: true });
     if (why) update(r.id, { status: 'rejected', decision_note: why }, 'Talep reddedildi.', reload);
@@ -169,14 +169,19 @@ function AdminLeaves({ c, list, absences, staff, reload, readOnly }) {
       <Segmented label="Durum" value={view} onChange={setView} options={['pending', 'approved', 'rejected'].map(k => [k, `${STATUS[k][0]} (${base.filter(r => r.status === k).length})`])} />
       {!shown.length ? <Empty title={week || dept ? 'Bu filtrede talep yok' : 'Bu durumda talep yok'} /> : (
         <ul className="planlist">
-          {shown.map(r => { const other = clash(r); return (
+          {shown.map(r => { const other = ayniGunTalepleri(list, r); return (
             <Row key={r.id} r={r} name={name(r)} absences={absences}>
-              {!!other.length && <span className="badge" title={other.map(x => `${name(x)}: ${range(x)}`).join('\n')}>Aynı günlerde {new Set(other.map(who)).size} kişi daha</span>}
+              {!!other.length && <button type="button" className="linkbtn inl" aria-haspopup="dialog" onClick={() => setSecili(r)}>Aynı günlerde {new Set(other.map(izinKisi)).size} kişi daha</button>}
               {!readOnly && r.status !== 'approved' && <button type="button" className="btn sm" onClick={() => update(r.id, { status: 'approved', decision_note: null }, 'Talep onaylandı.', reload)}>Onayla</button>}
               {!readOnly && r.status !== 'rejected' && <button type="button" className="btn ghost sm" onClick={() => reject(r)}>Reddet</button>}
             </Row>); })}
         </ul>
       )}
+      {secili && (<Modal title="Aynı günlerde izin isteyenler" subtitle={`${name(secili)} · ${range(secili)}`} onClose={() => setSecili(null)}>
+        <ul className="planlist">
+          {ayniGunTalepleri(list, secili).map(x => <Row key={x.id} r={x} name={adVeBolum(x)} absences={absences} />)}
+        </ul>
+      </Modal>)}
       {!readOnly && <p className="hint">Onaylı izinler vardiya planı taslağında sabit izin olarak kullanılır; yüklenen Excel planını değiştirmez.</p>}
     </div>
   );

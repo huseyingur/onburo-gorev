@@ -70,7 +70,7 @@ export function PageHead({ page, title, sub, children }) {
   return (
     <div className="pagehead">
       <div>
-        <h1>{title || PAGES[page].label}</h1>
+        {title !== false && <h1>{title || PAGES[page].label}</h1>}
         {sub && <p className="meta">{sub}</p>}
       </div>
       {children && <div className="pageactions">{children}</div>}
