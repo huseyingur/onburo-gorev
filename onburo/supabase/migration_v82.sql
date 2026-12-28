@@ -1,5 +1,5 @@
--- v78: Voucher kontrolü oturum gibi çalışır (kayıt hemen, dosya yeniden yüklenebilir); açık kalan satır için sebep zorunlu.
--- Sıra: önce bu SQL, HEMEN ardından deploy (eski ekran bu dosyadan sonra voucher raporu kaydedemez). v77'den sonra.
+-- v82: Voucher kontrolü oturum gibi çalışır (kayıt hemen, dosya yeniden yüklenebilir); açık kalan satır için sebep zorunlu.
+-- Sıra: önce bu SQL, HEMEN ardından deploy (eski ekran bu dosyadan sonra voucher raporu kaydedemez). v81'den sonra.
 
 begin;
 

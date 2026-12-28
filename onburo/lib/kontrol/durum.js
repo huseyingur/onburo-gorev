@@ -1,4 +1,4 @@
-/* Vardiya kontrolleri (saf): her satır "tamam" ya da "açık". Sunucu aynı kuralı migration_v78'de zorlar. */
+/* Vardiya kontrolleri (saf): her satır "tamam" ya da "açık". Sunucu aynı kuralı migration_v82'de zorlar. */
 const KAPATAN = new Set(['duzeltildi', 'onaylandi']); // takip: Düzeltildi / Sorun yok
 
 export const voucherAcik = (row, t) => row.status !== 'ok' && !KAPATAN.has(t?.s);

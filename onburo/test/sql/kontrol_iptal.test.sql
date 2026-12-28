@@ -1,6 +1,6 @@
--- v77: elle silme kapalı, üç kontrol türünde ortak iptal
+-- v81: elle silme kapalı, üç kontrol türünde ortak iptal
 \i test/sql/kontrol_kur.sql
-\! bash test/sql/kontrol_hazirla.sh /tmp/kontrol_yeni.sql 77
+\! bash test/sql/kontrol_hazirla.sh /tmp/kontrol_yeni.sql 81
 \i /tmp/kontrol_yeni.sql
 
 select tests.as_user(tests.uid('staff'));

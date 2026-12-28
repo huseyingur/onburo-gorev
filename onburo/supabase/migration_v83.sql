@@ -1,5 +1,5 @@
--- v79: Zorunlu vardiya kontrolleri yapılmadan / bitirilmeden vardiya devredilemez. Süpervizör ve üstü sebep yazıp atlayabilir.
--- Sıra: v77 ve v78'den sonra; önce bu SQL, HEMEN ardından deploy.
+-- v83: Zorunlu vardiya kontrolleri yapılmadan / bitirilmeden vardiya devredilemez. Süpervizör ve üstü sebep yazıp atlayabilir.
+-- Sıra: v81 ve v82'den sonra; önce bu SQL, HEMEN ardından deploy.
 
 begin;
 

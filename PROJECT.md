@@ -24,7 +24,7 @@ Core areas:
 - **Home ("Bugün"):** day summary, own tasks, quick task entry and the channel duty card (`home.js`).
 - **Channel duty (İletişim sorumluları):** WhatsApp groups and mail boxes are shared out per shift by weight, with take-over and a change log (v48–v53).
 - **Shift closing and handover:** two PIN signatures, carried-over tasks with reasons, open handover notes (v55–v56).
-- **Vardiya Kontrolleri (Check-in Kontrol):** voucher PDF versus PMS Excel control and registration-form (kayıt belgesi) shift control, manager approval, PDF reports (v46, v47, v57); missing ID / contact phone control from the PMS guest reservations Excel ("Eksik bilgi kontrolü", v69). One common flow for the three controls (start, check, finish with approval), reports cancelled instead of deleted (v77-v78); shift handover is blocked until the mandatory controls of the shift are done, supervisor and above may skip with a written reason (v79).
+- **Vardiya Kontrolleri (Check-in Kontrol):** voucher PDF versus PMS Excel control and registration-form (kayıt belgesi) shift control, manager approval, PDF reports (v46, v47, v57); missing ID / contact phone control from the PMS guest reservations Excel ("Eksik bilgi kontrolü", v69). One common flow for the three controls (start, check, finish with approval), reports cancelled instead of deleted (v81-v82); shift handover is blocked until the mandatory controls of the shift are done, supervisor and above may skip with a written reason (v83).
 - **Shift generator and staff list:** weekly shift draft that is published into the plan, staff list with an admin-only staff card.
 - **Handover notes, audit log, usage tracking, per-user settings, role permission matrix with role preview.**
 

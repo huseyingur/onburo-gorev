@@ -1,6 +1,6 @@
--- v78: voucher kontrolü oturum olarak kaydedilir; açık satır için sebep zorunlu
+-- v82: voucher kontrolü oturum olarak kaydedilir; açık satır için sebep zorunlu
 \i test/sql/kontrol_kur.sql
-\! bash test/sql/kontrol_hazirla.sh /tmp/kontrol_yeni.sql 77 78
+\! bash test/sql/kontrol_hazirla.sh /tmp/kontrol_yeni.sql 81 82
 \i /tmp/kontrol_yeni.sql
 
 select tests.as_user(tests.uid('staff'));

@@ -5842,7 +5842,7 @@ create policy app_errors_insert on public.app_errors for insert to authenticated
 drop policy if exists app_errors_read on public.app_errors;
 create policy app_errors_read on public.app_errors for select to authenticated using ((select my_role()) = 'admin');
 
--- ===== v77: Vardiya kontrollerinde silme yerine iptal (migration_v77.sql ile aynı) =====
+-- ===== v81: Vardiya kontrollerinde silme yerine iptal (migration_v81.sql ile aynı) =====
 
 drop policy if exists cr_del on public.checkin_reports;
 drop policy if exists kbs_del on public.kb_sessions;
@@ -5876,7 +5876,7 @@ revoke execute on function public.kontrol_iptal(text,uuid,text) from public, ano
 grant execute on function public.kontrol_iptal(text,uuid,text) to authenticated;
 
 
--- ===== v78: Voucher oturumu ve sebep kuralı (migration_v78.sql ile aynı) =====
+-- ===== v82: Voucher oturumu ve sebep kuralı (migration_v82.sql ile aynı) =====
 
 update public.checkin_reports set status = 'acik' where status = 'taslak';
 alter table public.checkin_reports alter column status set default 'acik';
@@ -5962,8 +5962,8 @@ begin
 end $$;
 
 
--- v79: Zorunlu vardiya kontrolleri yapılmadan / bitirilmeden vardiya devredilemez. Süpervizör ve üstü sebep yazıp atlayabilir.
--- Sıra: v77 ve v78'den sonra; önce bu SQL, HEMEN ardından deploy.
+-- v83: Zorunlu vardiya kontrolleri yapılmadan / bitirilmeden vardiya devredilemez. Süpervizör ve üstü sebep yazıp atlayabilir.
+-- Sıra: v81 ve v82'den sonra; önce bu SQL, HEMEN ardından deploy.
 
 begin;
 

@@ -1,15 +1,15 @@
--- v79: kontroller tamamlanmadan vardiya devredilemez
+-- v83: kontroller tamamlanmadan vardiya devredilemez
 \i test/sql/kontrol_kur.sql
-\! bash test/sql/kontrol_hazirla.sh /tmp/kontrol_kapat_once.sql 77 78
+\! bash test/sql/kontrol_hazirla.sh /tmp/kontrol_kapat_once.sql 81 82
 \i /tmp/kontrol_kapat_once.sql
--- v55'in devir parçalarının yerine geçen kısa karşılıklar (v79 yalnızca devir_ver ve devir_onizleme'yi yeniden yazar)
+-- v55'in devir parçalarının yerine geçen kısa karşılıklar (v83 yalnızca devir_ver ve devir_onizleme'yi yeniden yazar)
 create table shift_closings (id uuid primary key default gen_random_uuid(), duty_date date, shift text, status text default 'bekliyor', giver uuid, cash_path text, snapshot jsonb);
 create function public.devir_durum(p_date date, p_shift text) returns jsonb language sql stable as $$ select '{"checklist":[],"tasks":[],"notes":[]}'::jsonb $$;
 create function public.devir_acik_checklist(d jsonb) returns int language sql immutable as $$ select 0 $$;
 create function public.devir_kimlik(p_user uuid) returns void language plpgsql as $$ begin perform set_config('request.jwt.claim.sub', p_user::text, true); end $$;
 -- Geçişten önceki kayıt: gün ve vardiya oluşturulma anından doldurulur
 insert into kb_sessions (id, created_by, created_at, status) values ('20000000-0000-0000-0000-0000000000aa', tests.uid('staff'), '2026-12-10 05:00+02', 'iptal');
-\! bash test/sql/kontrol_hazirla.sh /tmp/kontrol_kapat.sql 79
+\! bash test/sql/kontrol_hazirla.sh /tmp/kontrol_kapat.sql 83
 \i /tmp/kontrol_kapat.sql
 
 create function tests.an(p text) returns text language sql as $$ select gun::text || ' ' || vardiya from vardiya_an((p::timestamp) at time zone 'Europe/Nicosia') $$;

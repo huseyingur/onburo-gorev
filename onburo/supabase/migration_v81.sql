@@ -1,4 +1,4 @@
--- v77: Vardiya kontrollerinde elle silme kapatılır; üç kontrol türü için ortak iptal (sebep zorunlu).
+-- v81: Vardiya kontrollerinde elle silme kapatılır; üç kontrol türü için ortak iptal (sebep zorunlu).
 -- Sıra: önce bu SQL (Supabase > SQL Editor, bir kez), hemen ardından deploy. v73 ve v76'dan sonra.
 
 begin;
