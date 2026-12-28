@@ -8,14 +8,14 @@
      #egitim/test/<uuid>      bölüm testi (personel; 2. aşama); uuid = bölüm
      #egitim/mentor           mentor ekranı (mentor ve yazarlar; 2. aşama)
      #egitim/atama            atama (yazar; 2. aşama)
-     #egitim/rapor            ilerleme raporu (yazar; 3. aşama) */
+     #egitim/rapor            ilerleme raporu (yazarlar hepsini, mentor yalnızca kendi personelini; 3. aşama) */
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const KIMLIKSIZ = ['programlar', 'mentor', 'atama', 'rapor'];
 const KIMLIKLI = ['program', 'duzenle', 'bolum', 'ders', 'test'];
 // Yalnızca yazarların (Yönetici, Manager) açabildiği görünümler
-const YAZAR_GORUNUMLERI = ['programlar', 'program', 'duzenle', 'atama', 'rapor'];
+const YAZAR_GORUNUMLERI = ['programlar', 'program', 'duzenle', 'atama'];
 
 // "#egitim/" sonrası kısım → { view, id? }. Bilinmeyen veya bozuk adres ana sayfa olur; kimlik küçük harfe çevrilir.
 export function parseEgitimRoute(rest) {
@@ -33,7 +33,7 @@ export function parseEgitimRoute(rest) {
 export function routeAllowed(route, { isEditor = false, isMentor = false } = {}) {
   if (!route || typeof route.view !== 'string') return false;
   if (YAZAR_GORUNUMLERI.includes(route.view)) return !!isEditor;
-  if (route.view === 'mentor') return !!(isMentor || isEditor);
+  if (route.view === 'mentor' || route.view === 'rapor') return !!(isMentor || isEditor);
   return ['home', 'bolum', 'ders', 'test'].includes(route.view);
 }
 

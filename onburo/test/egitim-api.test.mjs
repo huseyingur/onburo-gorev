@@ -1,6 +1,6 @@
 // Çalıştırma: cd onburo && node --test test/egitim-api.test.mjs
-// Eğitim 2. aşama RPC sarmalayıcıları (lib/egitim/api.js): doğru işlev adı ve parametre adlarıyla çağrılır, hata fırlatılır,
-// ve sarmalayıcıların imzaları supabase/migration_v77.sql ile birebir uyumludur.
+// Eğitim RPC sarmalayıcıları (lib/egitim/api.js): doğru işlev adı ve parametre adlarıyla çağrılır, hata fırlatılır,
+// ve sarmalayıcıların imzaları supabase/migration_v77.sql ve migration_v84.sql ile birebir uyumludur.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -66,6 +66,18 @@ test('mentor ve atama çağrıları doğru işlev ve parametre adlarıyla gider'
   }
 });
 
+test('rapor ve rozet: parametresiz çağrılır; sonuç olduğu gibi döner', async () => {
+  const satirlar = [{ assignment_id: A, durum: 'geciken' }];
+  const r = await cagri(api.rapor, {}, satirlar);
+  assert.equal(r.call.name, 'egitim_rapor');
+  assert.deepEqual(r.call.args, {});
+  assert.deepEqual(r.sonuc, satirlar);
+  const z = await cagri(api.rozet, {}, 3);
+  assert.equal(z.call.name, 'egitim_rozet');
+  assert.deepEqual(z.call.args, {});
+  assert.equal(z.sonuc, 3);
+});
+
 test('ata: verilmeyen mentor ve yedek null olarak gider (undefined değil)', async () => {
   const { call } = await cagri(api.ata, { profileId: P, start: '2026-12-28' });
   assert.deepEqual(call.args, { p_profile: P, p_start: '2026-12-28', p_mentor: null, p_backup: null });
@@ -91,16 +103,16 @@ test('rpcHata: yetki, ağ ve teknik hatalarda genel Türkçe ileti; sunucu iç a
 });
 
 // ----- Sarmalayıcılar ile migration arasındaki sapmayı yakalar -----
-const SQL = readFileSync(new URL('../supabase/migration_v77.sql', import.meta.url), 'utf8');
+const SQL = ['migration_v77.sql', 'migration_v84.sql'].map((d) => readFileSync(new URL(`../supabase/${d}`, import.meta.url), 'utf8')).join('\n');
 function sqlParametreleri(ad) {
   const m = new RegExp(`create (?:or replace )?function public\\.${ad}\\(([^)]*)\\)`).exec(SQL);
-  assert.ok(m, `migration_v77.sql içinde ${ad} yok`);
+  assert.ok(m, `migration_v77/v84 içinde ${ad} yok`);
   return m[1].split(',').map((x) => x.trim().split(/\s+/)[0]).filter(Boolean);
 }
 
-test('RPC tablosu: her sarmalayıcının işlev adı ve parametre adları migration_v77.sql ile aynı', () => {
+test('RPC tablosu: her sarmalayıcının işlev adı ve parametre adları migration_v77 / v84 ile aynı', () => {
   const adlar = Object.keys(api.RPC);
-  assert.deepEqual(adlar.sort(), ['altBolumler', 'ata', 'atamaDegistir', 'atamaKapat', 'benim', 'ders', 'mentorListesi', 'mentorTamam', 'soruCevapla', 'soruSonraki', 'testBaslat', 'testGonder', 'topluAta']);
+  assert.deepEqual(adlar.sort(), ['altBolumler', 'ata', 'atamaDegistir', 'atamaKapat', 'benim', 'ders', 'mentorListesi', 'mentorTamam', 'rapor', 'rozet', 'soruCevapla', 'soruSonraki', 'testBaslat', 'testGonder', 'topluAta']);
   for (const k of adlar) assert.deepEqual(sqlParametreleri(api.RPC[k].ad), api.RPC[k].args, k);
 });
 

@@ -27,9 +27,8 @@ function MentorKarti({ x, busy, onTamam }) {
 }
 
 export function MentorEkrani({ c, sekmeler }) {
-  const [sayac, setSayac] = useState(0);
   const [busy, setBusy] = useState(false);
-  const s = useLoad(() => mentorListesi({ db: supabase }), c.ver + sayac, [], []);
+  const s = useLoad(() => mentorListesi({ db: supabase }), c.ver, [], []);
   const bugun = todayStr();
   const satirlar = (Array.isArray(s.data) ? s.data : []).map((x) => mentorSatiri(x, bugun));
   const bekleyen = satirlar.filter((x) => x.tamamVar).length;
@@ -50,7 +49,7 @@ export function MentorEkrani({ c, sekmeler }) {
       toast(rpcHata(e), { error: true });
     } finally {
       setBusy(false);
-      setSayac((n) => n + 1);
+      c.bump(); // liste ve menü rozeti yenilenir
     }
   }
 

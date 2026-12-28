@@ -8,6 +8,7 @@ import { teamOf } from '../lib/util';
 import { SHIFT_NAME } from './common';
 import { splitHash } from '../lib/hash';
 import { navBlocks, familyOf, membersOf, menuKeys } from '../lib/nav';
+import { rozetEtiketi } from '../lib/egitim/rapor';
 
 // Sayfa listesi tek yerde: ad, kısa ad (alt çubuk), bölüm ve gereken yetki
 export const PAGES = {
@@ -118,7 +119,7 @@ function useGroupState(activeGroup) {
   return [isClosed, toggle];
 }
 
-export function Shell({ page, isMgr, isAdmin, can, group, egitimVar, userName, roleName, unCount, annCount, leaveCount, wikiCount, onayCount, mineOpenCount, onSignOut, children }) {
+export function Shell({ page, isMgr, isAdmin, can, group, egitimVar, userName, roleName, unCount, annCount, leaveCount, wikiCount, onayCount, egitimCount = 0, mineOpenCount, onSignOut, children }) {
   const [menu, setMenu] = useState(false);
   const [seenPage, setSeenPage] = useState(page); // sayfa değişince menü kapanır
   if (seenPage !== page) { setSeenPage(page); setMenu(false); }
@@ -138,6 +139,7 @@ export function Shell({ page, isMgr, isAdmin, can, group, egitimVar, userName, r
     {k === 'leave' && leaveCount > 0 && <span className="count" aria-label={`${leaveCount} izin isteği bekliyor`}>{leaveCount}</span>}
     {k === 'wiki' && wikiCount > 0 && <span className="count" aria-label={`${wikiCount} açık bilgi bildirimi`}>{wikiCount}</span>}
     {k === 'checkin' && onayCount > 0 && <span className="count is-alert" aria-label={`${onayCount} kayıt onay bekliyor`}>{onayCount}</span>}
+    {k === 'egitim' && egitimCount > 0 && <span className="count is-alert" aria-label={rozetEtiketi(egitimCount)}>{egitimCount}</span>}
     {k === 'bilgi' && annCount > 0 && <span className="count is-alert" role="img" aria-label={`${annCount} duyuru onay bekliyor`}>!</span>}
   </>);
   const link = (k, short) => {
@@ -152,7 +154,7 @@ export function Shell({ page, isMgr, isAdmin, can, group, egitimVar, userName, r
     );
   };
   const family = familyOf(page); const siblings = membersOf(page, keys);
-  const waiting = (isMgr ? unCount : 0) + leaveCount + wikiCount + onayCount; // menü düğmesindeki toplam
+  const waiting = (isMgr ? unCount : 0) + leaveCount + wikiCount + onayCount + egitimCount; // menü düğmesindeki toplam
   const sections = [...new Set(keys.map(k => PAGES[k].group))].map(g => {
     const items = navBlocks(menu1, PAGES, g).map((b, i) => b.sub
       ? <div key={i} className="navsub" role="group" aria-label={b.sub}><span className="navsub-title">{b.sub}</span>{b.keys.map(k => link(k))}</div>

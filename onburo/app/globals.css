@@ -730,3 +730,16 @@ a.wk-arow-ana:hover b{text-decoration:underline}
 .eg-program-satiri{margin:0 0 var(--s4)}
 .eg-atlanan{margin:0 0 var(--s2);padding-left:var(--s5)}
 .eg-atlanan li{margin-bottom:var(--s1);overflow-wrap:anywhere}
+/* Eğitim (eg-): rapor */
+.eg-kutular{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2);margin:0 0 var(--s3)}
+.eg-kutu{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:64px;padding:var(--s2) var(--s3);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);text-align:left;cursor:pointer;font:inherit;color:inherit}
+.eg-kutu b{font-size:var(--fs-xl);line-height:1.2}
+.eg-kutu span{font-size:var(--fs-xs);color:var(--mute)}
+.eg-kutu.is-late b{color:var(--late)}
+.eg-kutu[aria-pressed="true"]{border-color:var(--sap);background:var(--sap-soft)}
+.eg-diger{margin:0 0 var(--s3)}
+.eg-pozisyonlar td.eg-gecikme{font-weight:650}
+.eg-rapor-satir.eg-geciken{border-color:var(--late-line)}
+.eg-rapor-satir.eg-mentor_bekliyor{border-color:var(--sap)}
+@media (min-width:720px){.eg-kutular{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:900px){.eg-rapor-liste{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -4,12 +4,14 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { todayStr } from '../lib/util';
 import { sira } from '../lib/onay';
+import { rozet } from '../lib/egitim/api';
 
-export function useBadges({ me, isMgr, isAdmin, ver, hashPage, catList }) {
+export function useBadges({ me, isMgr, isAdmin, ver, hashPage, catList, egitimAcik = false }) {
   const [unCount, setUnCount] = useState(0);
   const [leaveCount, setLeaveCount] = useState(0);
   const [wikiCount, setWikiCount] = useState(0); // Bilgi Merkezi: çözülmemiş "yanlış / anlamadım" bildirimleri (yalnız yönetici)
   const [onayCount, setOnayCount] = useState(0);
+  const [egitimCount, setEgitimCount] = useState(0); // Eğitim: personelde geciken bölüm, mentorda onay bekleyen bölüm (Yönetici / Manager için 0)
 
   useEffect(() => {
     if (!isMgr) return;
@@ -42,5 +44,13 @@ export function useBadges({ me, isMgr, isAdmin, ver, hashPage, catList }) {
     Promise.all([q('checkin_reports'), q('kb_sessions'), q('eb_sessions')]).then(([a, b, d]) => setOnayCount((a.count || 0) + (b.count || 0) + (d.count || 0)));
   }, [me?.id, ver, hashPage]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { unCount, leaveCount, wikiCount, onayCount };
+  useEffect(() => {
+    if (!egitimAcik) { setEgitimCount(0); return undefined; } // eslint-disable-line react-hooks/set-state-in-effect -- önizleme / yetki yok: sayaç sıfırlanır
+    let live = true;
+    rozet({ db: supabase }).then((n) => { if (live) setEgitimCount(Number.isInteger(n) && n > 0 ? n : 0); })
+      .catch(() => { if (live) setEgitimCount(0); }); // sayaç sorulamazsa rozet gösterilmez; menü ve sayfa etkilenmez
+    return () => { live = false; };
+  }, [egitimAcik, ver, hashPage]);
+
+  return { unCount, leaveCount, wikiCount, onayCount, egitimCount };
 }

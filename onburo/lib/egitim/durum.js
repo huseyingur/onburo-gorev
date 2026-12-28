@@ -12,6 +12,22 @@ export const BOLUM_DURUMU = {
   geciken: { etiket: 'Geciken', ton: 'is-late' },
 };
 
+// Rapor satırı durumları (egitim_rapor / egitim_durum_hesapla). Bölüm durumlarından farkı: "geciken" ayrı bir durumdur, "başlamadı" (bölüm tarihi gelmemiş)
+// vardır. Bilinmeyen durum "Başlamadı" gibi gösterilir.
+export const RAPOR_DURUMU = {
+  mentor_bekliyor: { etiket: 'Mentor onayı bekleniyor', ton: 'is-new' },
+  geciken: { etiket: 'Geciken', ton: 'is-late' },
+  devam: { etiket: 'Devam ediyor', ton: 'is-info' },
+  baslamadi: { etiket: 'Başlamadı', ton: '' },
+  hazirlaniyor: { etiket: 'Sonraki bölüm hazırlanıyor', ton: '' },
+  tamamlandi: { etiket: 'Tamamlandı', ton: 'is-ok' },
+};
+
+export function raporDurumu(durum) {
+  const anahtar = typeof durum === 'string' && Object.hasOwn(RAPOR_DURUMU, durum) ? durum : 'baslamadi';
+  return { anahtar, ...RAPOR_DURUMU[anahtar] };
+}
+
 // bolum: egitim_benim().bolumler öğesi → { anahtar, etiket, ton }. Bilinmeyen veya eksik durum "kilitli" gibi gösterilir.
 // Yalnızca devam eden bölüm geciken olur: testi geçmiş, mentor onayı bekleyen bölüm süresi geçse de geciken sayılmaz.
 export function bolumDurumu(bolum) {
