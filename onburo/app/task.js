@@ -77,7 +77,7 @@ export function Task({ t, c, who, showCat, inShift, fold }) {
         </button>}
         {c.isMgr && cancelled && <button type="button" className="btn ghost sm" onClick={() => c.reopen(t)}>Yeniden aç</button>}
         <Menu label={`İşlemler: ${t.title}`} items={[
-          !n && { label: c.isMgr || mine ? 'Not ekle' : 'Notlar', onClick: () => c.edit({ kind: 'notes', data: t }) },
+         !n && { label: c.isMgr || mine ? 'Not ekle' : 'Notlar', onClick: () => c.edit({ kind: 'notes', data: t }) },
           c.isMgr && { label: 'Düzenle', onClick: () => c.edit({ kind: 'task', data: t }) },
           (c.isMgr || mine || t.created_by === c.me.id) && t.status === 'open' && { label: 'Görevi iptal et', danger: true, onClick: () => c.edit({ kind: 'cancel', data: t }) },
         ]} />
@@ -100,7 +100,7 @@ function ByCategory({ list, c, who, inShift, fold }) {
     );
   });
 }
-/* Açılır/kapanır kategori: açık görevi olan açık, hepsi biten kapalı başlar */
+/* Açıılır/kapanır kategori: açık görevi olan açık, hepsi biten kapalı başlar */
 function FoldGroup({ title, color, list, force, children }) {
   const [own, setOpen] = useState(() => list.some(t => t.status === 'open'));
   const open = force || own;
@@ -129,19 +129,11 @@ export function GroupTasks({ g, base }) {
     </Loaded>
   );
 }
-/* Sıra: yeni (ilk 8 saat) elle görevler en üstte, Checklist kategorisi en altta */
+/* Kategoriye göre gruplanır; yeni eklenen görev (ilk 2 saat) kendi kategorisinde "Yeni" rozetiyle görünür, Checklist kategorisi en altta */
 export function Sections({ list, c, who, inShift, fold }) {
-  const fresh = list.filter(t => isFresh(t));
-  const rest = list.filter(t => !isFresh(t));
-  const other = rest.filter(t => !isChecklist(c, t));
-  const chk = rest.filter(t => isChecklist(c, t));
+  const other = list.filter(t => !isChecklist(c, t));
+  const chk = list.filter(t => isChecklist(c, t));
   return (<>
-    {fresh.length > 0 && (
-      <div className="grp">
-        <h3 className="grph is-new">Yeni görevler <span className="count-quiet">{fresh.length}</span></h3>
-        {[...fresh].sort(byDue).map(t => <Task key={t.id} t={t} c={c} who={who} inShift={inShift} fold={fold} />)}
-      </div>
-    )}
     <ByCategory list={other} c={c} who={who} inShift={inShift} fold={fold} />
     <ByCategory list={chk} c={c} who={who} inShift={inShift} fold={fold} />
   </>);
@@ -154,6 +146,6 @@ export function ShiftGroups({ list, c, who, now, fold }) {
         <h2><span className="shbadge" aria-hidden="true">{s}</span>{SHIFT_NAME(s)} <span className="meta">{s === 'C' ? 'gece: ertesi gün 00:01–08:00' : SHIFTS[s].split('(')[1].slice(0, -1)}</span>{now === s && <span className="shbadge now">Şu an</span>}</h2>
         <Sections list={l} c={c} who={who} inShift fold={fold} />
       </section>
-    );
+    </section>
   });
 }
