@@ -146,6 +146,6 @@ export function ShiftGroups({ list, c, who, now, fold }) {
         <h2><span className="shbadge" aria-hidden="true">{s}</span>{SHIFT_NAME(s)} <span className="meta">{s === 'C' ? 'gece: ertesi gün 00:01–08:00' : SHIFTS[s].split('(')[1].slice(0, -1)}</span>{now === s && <span className="shbadge now">Şu an</span>}</h2>
         <Sections list={l} c={c} who={who} inShift fold={fold} />
       </section>
-    </section>
+    );
   });
 }
