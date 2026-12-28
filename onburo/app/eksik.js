@@ -11,9 +11,9 @@ import { eksikReport } from '../lib/eksik/report';
 import { savePdf } from './pdfsave';
 import { eksikIlerleme } from '../lib/kontrol/durum';
 import { DEFAULT_EXCLUDED } from './kontrol-ayar';
-import { KontrolBaslik, KontrolGecmisi, BitirModal, Filtre, AyniTarih, VardiyaSec, TUR_ADI, iptalEt } from './kontrol-ortak';
+import { KontrolBaslik, KontrolGecmisi, BitirModal, Filtre, AyniTarih, ayniTarihKaydi, VardiyaSec, TUR_ADI, iptalEt } from './kontrol-ortak';
 import { OnayBar } from './onaybar';
-import { vardiyaSecenekleri } from '../lib/kontrol/vardiya';
+import { vardiyaListesi } from '../lib/kontrol/vardiya';
 import { toast, errText, Field, Msg, Loading, Empty } from './ui';
 
 const XLSX = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -24,16 +24,16 @@ const modeDate = rows => { const n = {}; rows.forEach(r => { if (r.arrival) n[r.
 const readRows = async file => parsePms(await readWorkbook(await file.arrayBuffer()), { required: ['room', 'guests'] }).rows;
 const count = o => Object.entries(o).map(([k, v]) => `${k || 'Market yok'} ${v}`).join(', ') || '—';
 
-export function EksikScreen({ c, initialId = null, onBack }) {
+export function EksikScreen({ c, initialId = null, istenen = null, onBack }) {
   const [active, setActive] = useState(initialId);
   if (active) return <Session c={c} id={active} onBack={onBack} />;
-  return <Start c={c} onOpen={setActive} onBack={onBack} />;
+  return <Start c={c} istenen={istenen} onOpen={setActive} onBack={onBack} />;
 }
 
-function Start({ c, onOpen, onBack }) {
+function Start({ c, istenen, onOpen, onBack }) {
   const [prev, setPrev] = useState(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const [excluded, setExcluded] = useState(DEFAULT_EXCLUDED); const [sor, setSor] = useState(null);
-  const [v, setV] = useState(() => vardiyaSecenekleri()[0]);
+  const [v, setV] = useState(() => vardiyaListesi(istenen).secili);
   useEffect(() => {
     supabase.from('checkin_settings').select('value').eq('key', 'excluded_markets').maybeSingle().then(({ data }) => { if (Array.isArray(data?.value)) setExcluded(data.value); });
   }, []);
@@ -52,8 +52,11 @@ function Start({ c, onOpen, onBack }) {
   };
   const create = async () => {
     const date = modeDate(prev.rows);
-    const { data } = await supabase.from('eb_sessions').select('id').eq('kontrol_tarihi', date).eq('status', 'acik').order('created_at', { ascending: false }).limit(1);
-    if (data?.length) setSor({ id: data[0].id, date }); else await insert();
+    setBusy(true); setErr(''); // çift tıklama iki oturum açmasın
+    try {
+      const onceki = await ayniTarihKaydi('eksik', date, v);
+      if (onceki) { setSor({ ...onceki, date }); setBusy(false); } else await insert();
+    } catch (e) { setErr(e.message || errText(e)); setBusy(false); }
   };
   return (<>
     <div className="toolbar"><button type="button" className="btn ghost sm" onClick={onBack}>← Kontroller</button><strong>{TUR_ADI.eksik}</strong></div>
@@ -66,7 +69,7 @@ function Start({ c, onOpen, onBack }) {
       <Msg>{err}</Msg>
       <button type="button" className="btn" disabled={!prev?.items.length || busy || !c.can('checkin', 'add')} onClick={create}>{busy ? 'Hazırlanıyor…' : 'Kontrolü başlat'}</button>
     </div>
-    {sor && <AyniTarih tarih={sor.date} onClose={() => setSor(null)} onKatil={() => onOpen(sor.id)} onYeni={() => { setSor(null); insert(); }} />}
+    {sor && <AyniTarih tarih={sor.date} kayit={sor.kayit} ayniVardiya={sor.ayniVardiya} ad={c.names[sor.kayit.created_by]} onClose={() => setSor(null)} onKatil={() => onOpen(sor.kayit.id)} onYeni={() => { setSor(null); insert(); }} />}
     <KontrolGecmisi tur="eksik" c={c} onOpen={onOpen} />
   </>);
 }

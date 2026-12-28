@@ -31,13 +31,14 @@ export function KontrolGiris({ c, pendingCount, onAc }) {
     </div>
     {err ? <Msg>{err}</Msg> : !kartlar ? <Loading /> : (
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))', gap: 'var(--s3)' }}>
-        {kartlar.map(({ tur, bugun, eskiAcik, il }) => (<div key={tur} className="card">
+        {kartlar.map(({ tur, bugun, yeni, eskiAcik, il }) => (<div key={tur} className="card">
           <h2 style={{ marginTop: 0 }}>{TUR_ADI[tur]}</h2>
           <p><span className={`badge ${bugun ? BADGE[bugun.status] || '' : ''}`}>{bugun ? DURUM[bugun.status] : 'Başlanmadı'}</span>{il && <span className="meta"> {il.tamam}/{il.toplam} tamam</span>}</p>
           <div className="inline">
             {bugun
               ? <button type="button" className="btn" onClick={() => onAc(tur, bugun.id)}>{bugun.status === 'acik' || bugun.status === 'geri' ? 'Devam et' : 'Görüntüle'}</button>
               : <button type="button" className="btn" onClick={() => onAc(tur)}>Yeni kontrol</button>}
+            {bugun && yeni && <button type="button" className="btn ghost sm" onClick={() => onAc(tur)}>Yeni kontrol</button>}
             <button type="button" className="btn ghost sm" onClick={() => onAc(tur)}>Geçmiş</button>
           </div>
           {eskiAcik > 0 && <p className="notice is-warn">{eskiAcik} eski açık kontrol var. <button type="button" className="btn ghost sm" onClick={() => onAc(tur)}>Göster</button></p>}

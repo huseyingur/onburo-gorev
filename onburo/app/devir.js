@@ -197,7 +197,7 @@ function Hand({ c, date, shift, prevReasons }) {
                 <div key={k.tur} className="hn">{TUR_ADI[k.tur]}
                   <div className="meta">{k.neden === 'acik' ? 'Başlatıldı, onaya gönderilmedi' : 'Bu vardiyada yapılmadı'}</div>
                   <div className="inline">
-                    <a className="btn sm" href={`#checkin/${k.tur}${k.id ? `/${k.id}` : ''}`}>{k.neden === 'acik' ? 'Devam et' : 'Kontrole git'}</a>
+                    <a className="btn sm" href={`#checkin/${k.tur}/${k.id || ''}/${date}/${shift}`}>{k.neden === 'acik' ? 'Devam et' : 'Kontrole git'}</a>
                     {!c.preview && sira(c.me) >= 2 && <button type="button" className="btn ghost sm" onClick={() => skip(k.tur)}>Sebep yazıp atla</button>}
                   </div>
                 </div>

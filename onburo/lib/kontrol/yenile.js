@@ -15,3 +15,6 @@ export function tasiTakip(eskiRows, eskiTrack, yeniRows) {
   }
   return out;
 }
+
+/* Takip güncellemesinde yalnız değişen sütun yazılır: ekrandaki eski kopya başkasının yazdığını ezmesin */
+export const takipKolonlari = p => ({ ...('s' in p && { takip_durumu: p.s || null }), ...('note' in p && { note: p.note || '' }) });

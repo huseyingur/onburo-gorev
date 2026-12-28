@@ -5891,8 +5891,8 @@ revoke insert on public.checkin_reports, public.checkin_report_rows from authent
 
 drop policy if exists crr_upd on public.checkin_report_rows;
 create policy crr_upd on public.checkin_report_rows for update to authenticated
-  using (has_perm('checkin','edit') and exists (select 1 from public.checkin_reports r where r.id = report_id and r.status in ('acik','geri')))
-  with check (has_perm('checkin','edit'));
+  using ((select has_perm('checkin','edit')) and exists (select 1 from public.checkin_reports r where r.id = report_id and r.status in ('acik','geri')))
+  with check ((select has_perm('checkin','edit')));
 
 create or replace function public.voucher_kaydet(p_id uuid, p_tarih date, p_ozet jsonb, p_rows jsonb) returns uuid
 language plpgsql security definer set search_path = public as $$
@@ -5996,6 +5996,11 @@ insert into public.checkin_settings (key, value) values
   ('zorunlu_kontroller', '{"kayit":["A","B"],"voucher":["A","B"],"eksik":["A","B"]}'),
   ('zorunlu_baslangic', to_jsonb(now()))
 on conflict (key) do nothing;
+-- Geçiş anı arayüzden değiştirilemez / silinemez: yoksa zorunlu kontroller iz bırakmadan kapanır
+drop policy if exists cs_write on public.checkin_settings;
+create policy cs_write on public.checkin_settings for all to authenticated
+  using ((select my_role()) in ('admin','supervisor') and key <> 'zorunlu_baslangic')
+  with check ((select my_role()) in ('admin','supervisor') and key <> 'zorunlu_baslangic');
 
 create table if not exists public.kontrol_atlama (
   duty_date date not null,
@@ -6012,7 +6017,7 @@ grant select on public.kontrol_atlama to authenticated;   -- yazma yalnızca kon
 grant all on public.kontrol_atlama to service_role;
 drop policy if exists kontrol_atlama_read on public.kontrol_atlama;
 create policy kontrol_atlama_read on public.kontrol_atlama for select to authenticated
-  using (has_perm('checkin','view') or has_perm('devir_takip','view') or has_perm('vardiya_kapat','view'));
+  using ((select has_perm('checkin','view')) or (select has_perm('devir_takip','view')) or (select has_perm('vardiya_kapat','view')));
 
 create or replace function public.kontrol_atla(p_date date, p_shift text, p_tur text, p_not text) returns void
 language plpgsql security definer set search_path = public as $$

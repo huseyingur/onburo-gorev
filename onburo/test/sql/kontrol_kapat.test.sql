@@ -76,3 +76,12 @@ select tests.check('atlayanın adı ve sebebi yazılır', (select (snapshot -> '
 select tests.as_user(tests.uid('admin'));
 select tests.check('önizlemede kontrol listesi var', jsonb_typeof(devir_onizleme('2026-12-20', 'A') -> 'kontroller'), 'array');
 select tests.reset();
+
+-- Geçiş anı arayüzden değiştirilemez / silinemez (yoksa zorunlu kontroller sessizce kapanır)
+select tests.as_user(tests.uid('supervisor'));
+delete from checkin_settings where key = 'zorunlu_baslangic';
+update checkin_settings set value = '"2099-01-01T00:00:00Z"' where key = 'zorunlu_baslangic';
+update checkin_settings set value = '{"kayit":["A"]}' where key = 'zorunlu_kontroller';
+select tests.reset();
+select tests.check('süpervizör geçiş anını silemez / değiştiremez', (select value #>> '{}' from checkin_settings where key = 'zorunlu_baslangic'), '2000-01-01T00:00:00Z');
+select tests.check('süpervizör zorunlu kontrolleri değiştirebilir', (select (value -> 'kayit')::text from checkin_settings where key = 'zorunlu_kontroller'), '["A"]');

@@ -1,7 +1,7 @@
 'use client';
 /* Check-in Kontrol (pilot): acenta voucher PDF'leri ile PMS (Elektraweb) Excel raporunu karşılaştırır.
    Dosyalar yalnızca tarayıcıda işlenir; sunucuya ham dosya gitmez, kaydedilen yalnızca sonuç satırlarıdır. */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { readWorkbook } from '../lib/shiftplan';
 import { fmtDT } from '../lib/util';
@@ -13,15 +13,15 @@ import { parseVoucher } from '../lib/checkin/vouchers';
 import { runCheck, summarize } from '../lib/checkin/compare';
 import { voucherReport } from '../lib/checkin/report';
 import { voucherAcik, voucherIlerleme } from '../lib/kontrol/durum';
-import { vardiyaSecenekleri } from '../lib/kontrol/vardiya';
-import { tasiTakip } from '../lib/kontrol/yenile';
+import { vardiyaListesi } from '../lib/kontrol/vardiya';
+import { tasiTakip, takipKolonlari } from '../lib/kontrol/yenile';
 import { savePdf } from './pdfsave';
 import { OnayBar } from './onaybar';
 import { OnayBekleyenler } from './checkin-onay';
 import { UnknownRooms } from './checkin-map';
 import { loadSettings, KontrolAyar } from './kontrol-ayar';
 import { KontrolGiris } from './kontrol-giris';
-import { KontrolBaslik, KontrolGecmisi, BitirModal, Filtre, AyniTarih, VardiyaSec, TUR_ADI, iptalEt } from './kontrol-ortak';
+import { KontrolBaslik, KontrolGecmisi, BitirModal, Filtre, AyniTarih, ayniTarihKaydi, VardiyaSec, TUR_ADI, iptalEt } from './kontrol-ortak';
 import { KayitScreen } from './kayit';
 import { EksikScreen } from './eksik';
 import { useHashRest } from './shell';
@@ -45,7 +45,7 @@ const satir = (r, i, t = {}) => ({
   farklar: r.diffs, detay: { fields: r.fields, nameRows: r.nameRows, template: r.template || null, ...(r.notInPms && { notInPms: true, giris: r.giris, cikis: r.cikis, oda: r.oda }) }, takip_durumu: t.s || null, note: t.note || ''
 });
 
-function VoucherScreen({ c, openId, onBack }) {
+function VoucherScreen({ c, openId, istenen, onBack }) {
   const [settings, setSettings] = useState(null);
   const [res, setRes] = useState(null); const [loading, setLoading] = useState(!!openId);
   const reloadSettings = () => loadSettings().then(setSettings);
@@ -63,7 +63,7 @@ function VoucherScreen({ c, openId, onBack }) {
   return (<>
     {settings.fallback && <div className="notice is-warn" role="alert">Ayar tabloları okunamadı (v57 çalıştırıldı mı?). Varsayılan ayarlar kullanılıyor.</div>}
     {!res && <div className="toolbar"><button type="button" className="btn ghost sm" onClick={onBack}>← Kontroller</button><strong>{TUR_ADI.voucher}</strong></div>}
-    <CheckTab c={c} settings={settings} res={res} setRes={setRes} open={open} onBack={onBack} />
+    <CheckTab c={c} settings={settings} res={res} setRes={setRes} open={open} istenen={istenen} onBack={onBack} />
     {res && <UnknownRooms rows={res.rows} map={settings.roomMap} edit={!!c.isMgr} reload={reloadSettings} />}
     {!res && <KontrolGecmisi tur="voucher" c={c} onOpen={id => { setLoading(true); open(id); }} />}
   </>);
@@ -77,12 +77,13 @@ function fromDb(rep, data) {
   return { rows, summary: summarize(rows), date: rep.kontrol_tarihi, track, saved, reportId: rep.id, meta: rep };
 }
 
-function CheckTab({ c, settings, res, setRes, open, onBack }) {
+function CheckTab({ c, settings, res, setRes, open, istenen, onBack }) {
   const [xl, setXl] = useState(null); const [pdfs, setPdfs] = useState([]);
   const [busy, setBusy] = useState(''); const [err, setErr] = useState('');
   const [sor, setSor] = useState(null); // aynı tarihte açık kontrol sorusu
-  const [v, setV] = useState(() => vardiyaSecenekleri()[0]);
-  const editable = !res || DUZENLENIR.includes(res.meta.status);
+  const [v, setV] = useState(() => vardiyaListesi(istenen).secili);
+  // dosyaları yalnız kaydın sahibi veya yönetici / süpervizör yeniden yükleyebilir (voucher_kaydet aynısını zorlar)
+  const editable = !res || (DUZENLENIR.includes(res.meta.status) && (c.isMgr || res.meta.created_by === c.me.id));
 
   const kaydet = async (out, date) => {
     setBusy('Kaydediliyor…');
@@ -118,15 +119,15 @@ function CheckTab({ c, settings, res, setRes, open, onBack }) {
       const out = runCheck({ pms, vouchers, settings, parse: t => parseVoucher(t, settings.concepts) });
       const date = modeDate(pms);
       if (!(res && DUZENLENIR.includes(res.meta.status))) {
-        const { data } = await supabase.from('checkin_reports').select('id').eq('kontrol_tarihi', date).eq('status', 'acik').order('created_at', { ascending: false }).limit(1);
-        if (data?.length) { setSor({ id: data[0].id, date, out }); return; }
+        const onceki = await ayniTarihKaydi('voucher', date, v);
+        if (onceki) { setSor({ ...onceki, date, out }); return; }
       }
       await kaydet(out, date);
     } catch (e) { setErr(e.message || errText(e)); } finally { setBusy(''); }
   };
 
   return (<>
-    {res && <Results c={c} res={res} setRes={setRes} onBack={onBack} />}
+    {res && <Results c={c} res={res} setRes={setRes} reload={() => open(res.reportId)} onBack={onBack} />}
     {editable && (<>{res && <h2>Dosyalar</h2>}
     <div className="card">
       <Field label="PMS Excel raporu (.xlsx)" hint="Sütunlar adına göre okunur; ilk sayfa kullanılır.">
@@ -141,12 +142,12 @@ function CheckTab({ c, settings, res, setRes, open, onBack }) {
         <button type="button" className="btn" disabled={!xl || !pdfs.length || !!busy} onClick={run}>{busy || (res && DUZENLENIR.includes(res.meta.status) ? 'Dosyaları yeniden yükle' : 'Karşılaştır')}</button>
       </div>
     </div></>)}
-    {sor && <AyniTarih tarih={sor.date} onClose={() => setSor(null)} onKatil={() => { setSor(null); open(sor.id); }}
+    {sor && <AyniTarih tarih={sor.date} kayit={sor.kayit} ayniVardiya={sor.ayniVardiya} ad={c.names[sor.kayit.created_by]} onClose={() => setSor(null)} onKatil={() => { setSor(null); open(sor.kayit.id); }}
       onYeni={async () => { const x = sor; setSor(null); setBusy('Kaydediliyor…'); try { await kaydet(x.out, x.date); } catch (e) { setErr(e.message || errText(e)); } finally { setBusy(''); } }} />}
   </>);
 }
 
-function Results({ c, res, setRes, onBack }) {
+function Results({ c, res, setRes, reload, onBack }) {
   const [q, setQ] = useState(''); const [show, setShow] = useState('open'); const [bitir, setBitir] = useState(false);
   const [open, setOpen] = useState(null); const [pm, setPm] = useState('issues');
   const s = res.summary;
@@ -164,11 +165,14 @@ function Results({ c, res, setRes, onBack }) {
     setRes({ ...res, track: { ...res.track, [r.id]: next } });
     return next;
   };
-  const persist = async (r, next) => {
+  const persist = async (r, patch) => {
     const dbId = res.saved?.[r.id];
     if (!dbId) return;
-    const { data, error } = await supabase.from('checkin_report_rows').update({ takip_durumu: next.s || null, note: next.note || '' }).eq('id', dbId).select('id');
-    if (error || !data?.length) toast(error ? errText(error) : 'Takip bilgisi kaydedilemedi (yetki).', { error: true });
+    const { data, error } = await supabase.from('checkin_report_rows').update(takipKolonlari(patch)).eq('id', dbId).select('id');
+    if (error || !data?.length) { // satır başkasının yeniden yüklemesiyle değişmiş olabilir
+      toast(error ? errText(error) : 'Takip bilgisi kaydedilemedi. Liste yenilendi, tekrar deneyin.', { error: true });
+      await reload();
+    }
   };
   const withTrack = rows => rows.map(r => ({ ...r, track: tr(r).s, note: tr(r).note }));
 
@@ -183,7 +187,7 @@ function Results({ c, res, setRes, onBack }) {
     const track = { ...res.track };
     for (const id of ids) {
       track[id] = { ...track[id], note };
-      await persist({ id }, track[id]);
+      await persist({ id }, { note });
     }
     setRes({ ...res, track });
   };
@@ -201,7 +205,8 @@ function Results({ c, res, setRes, onBack }) {
 
   return (<>
     <KontrolBaslik tur="voucher" tarih={res.date} status={meta.status} tamam={ilerleme.tamam} toplam={ilerleme.toplam} onBack={onBack}
-      onBitir={canSend ? () => setBitir(true) : null} onPdf={pdf}
+      onBitir={canSend ? async () => { await reload(); setBitir(true); } : null}
+      onPdf={pdf}
       onIptal={c.isMgr && !locked ? async sebep => { const ok = await iptalEt('voucher', res.reportId, sebep); if (ok) await refreshMeta(); return ok; } : null}
       ek={<Segmented label="Rapor kapsamı" value={pm} onChange={setPm} options={[['issues', 'Sadece uyuşmazlıklar'], ['all', 'Tümü']]} />} />
     <div className="notice">Sistem şüpheli durumu işaretler; son karar sizindir.</div>
@@ -240,9 +245,10 @@ function Results({ c, res, setRes, onBack }) {
 }
 
 function Track({ t, locked, onTrack, persist }) {
+  const ilk = useRef(''); // yalnız gerçekten değiştirilen not yazılır
   return (<span className="inline">
-    <select aria-label="Takip durumu" disabled={locked} value={t.s || ''} onChange={e => persist(onTrack({ s: e.target.value }))}>{TRACK.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-    <input type="text" aria-label="Not" disabled={locked} placeholder="Not" maxLength={300} value={t.note || ''} onChange={e => onTrack({ note: e.target.value })} onBlur={() => persist(t)} />
+    <select aria-label="Takip durumu" disabled={locked} value={t.s || ''} onChange={e => { const s = e.target.value; onTrack({ s }); persist({ s }); }}>{TRACK.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+    <input type="text" aria-label="Not" disabled={locked} placeholder="Not" maxLength={300} value={t.note || ''} onFocus={e => { ilk.current = e.target.value; }} onChange={e => onTrack({ note: e.target.value })} onBlur={e => { if (e.target.value !== ilk.current) persist({ note: e.target.value }); }} />
   </span>);
 }
 
@@ -278,19 +284,19 @@ function Detail({ r }) {
 /* Sayfa kabuğu: giriş kartları -> kontrol ekranı */
 export function CheckinPage({ c, pendingCount = 0 }) {
   const [view, setView] = useState({ mode: null, id: null, n: 0 });
-  const go = (mode, id = null) => setView(v => ({ mode, id, n: v.n + 1 }));
+  const go = (mode, id = null, istenen = null) => setView(v => ({ mode, id, istenen, n: v.n + 1 }));
   const back = () => go(null);
-  const rest = useHashRest(); // Vardiyayı Kapat kartından gelen #checkin/<kayit|voucher|eksik>/<id>
+  const rest = useHashRest(); // Vardiyayı Kapat kartından gelen #checkin/<kayit|voucher|eksik>/<id>/<gün>/<vardiya>
   const [seen, setSeen] = useState('');
   if (seen !== rest) { // bağlantı değişince ilgili kontrol açılır
     setSeen(rest);
-    const [m, id] = rest.split('/');
-    if (['kayit', 'voucher', 'eksik'].includes(m)) go(m, id || null);
+    const [m, id, gun, vardiya] = rest.split('/');
+    if (['kayit', 'voucher', 'eksik'].includes(m)) go(m, id || null, gun ? { gun, vardiya } : null);
   }
-  const { mode, id, n } = view;
-  if (mode === 'kayit') return <KayitScreen key={n} c={c} initialId={id} onBack={back} />;
-  if (mode === 'voucher') return <VoucherScreen key={n} c={c} openId={id} onBack={back} />;
-  if (mode === 'eksik') return <EksikScreen key={n} c={c} initialId={id} onBack={back} />;
+  const { mode, id, istenen, n } = view;
+  if (mode === 'kayit') return <KayitScreen key={n} c={c} initialId={id} istenen={istenen} onBack={back} />;
+  if (mode === 'voucher') return <VoucherScreen key={n} c={c} openId={id} istenen={istenen} onBack={back} />;
+  if (mode === 'eksik') return <EksikScreen key={n} c={c} initialId={id} istenen={istenen} onBack={back} />;
   if (mode === 'ayar') return <KontrolAyar c={c} onBack={back} />;
   if (mode === 'onay') return (<><div className="toolbar"><button type="button" className="btn ghost sm" onClick={back}>← Kontroller</button><strong>Onay bekleyenler</strong></div><OnayBekleyenler c={c} onOpen={go} /></>);
   return <KontrolGiris c={c} pendingCount={pendingCount} onAc={go} />;

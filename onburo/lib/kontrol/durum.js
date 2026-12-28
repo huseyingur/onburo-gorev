@@ -23,5 +23,6 @@ export function eksikIlerleme(items, entries, guncel) {
 export function kartDurumu(kayitlar, opGunu) {
   const canli = kayitlar.filter(k => k.status !== 'iptal');
   const bugun = canli.filter(k => k.kontrol_tarihi === opGunu).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0] || null;
-  return { bugun, eskiAcik: canli.filter(k => k.kontrol_tarihi < opGunu && (k.status === 'acik' || k.status === 'geri')).length };
+  const yeni = !bugun || (bugun.status !== 'acik' && bugun.status !== 'geri'); // gönderilmiş kayıt varken sonraki vardiya yenisini açar
+  return { bugun, yeni, eskiAcik: canli.filter(k => k.kontrol_tarihi < opGunu && (k.status === 'acik' || k.status === 'geri')).length };
 }

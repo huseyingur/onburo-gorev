@@ -1,8 +1,9 @@
-import { vardiyaSecenekleri } from '../lib/kontrol/vardiya.js';
+import { vardiyaSecenekleri, vardiyaListesi } from '../lib/kontrol/vardiya.js';
+import { ayniTarihSec } from '../lib/kontrol/katil.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { voucherAcik, voucherIlerleme, kayitIlerleme, eksikIlerleme, kartDurumu } from '../lib/kontrol/durum.js';
-import { tasiTakip } from '../lib/kontrol/yenile.js';
+import { tasiTakip, takipKolonlari } from '../lib/kontrol/yenile.js';
 
 test('voucher satırı: uyuşan tamam; diğerleri yalnız Düzeltildi / Sorun yok ile kapanır', () => {
   assert.equal(voucherAcik({ status: 'ok' }, {}), false);
@@ -50,7 +51,7 @@ test('giriş kartı: bugünün iptal olmayan en yeni kaydı ve eski açıklar', 
     k(4, '2026-12-26', 'geri', '2026-12-26T09'), k(5, '2026-12-25', 'onaylandi', '2026-12-25T09')], '2026-12-27');
   assert.equal(r.bugun.id, 2);
   assert.equal(r.eskiAcik, 1);
-  assert.deepEqual(kartDurumu([], '2026-12-27'), { bugun: null, eskiAcik: 0 });
+  assert.deepEqual(kartDurumu([], '2026-12-27'), { bugun: null, yeni: true, eskiAcik: 0 });
 });
 
 test('vardiya seçenekleri: saate göre içinde bulunulan ve önceki iki vardiya', () => {
@@ -60,4 +61,37 @@ test('vardiya seçenekleri: saate göre içinde bulunulan ve önceki iki vardiya
   assert.deepEqual(ad('2026-12-20T16:00:00+02:00'), ['2026-12-20 B', '2026-12-20 A', '2026-12-19 C']);
   assert.equal(ad('2026-12-21T00:00:00+02:00')[0], '2026-12-20 C');
   assert.equal(ad('2026-07-01T08:00:00+03:00')[0], '2026-07-01 A'); // yaz saati
+});
+
+test('devirden gelen vardiya seçili gelir; listede yoksa eklenir', () => {
+  const now = Date.parse('2026-12-20T16:10:00+02:00'); // saat B'yi gösterir
+  assert.deepEqual(vardiyaListesi({ gun: '2026-12-20', vardiya: 'A' }, now).secili, { gun: '2026-12-20', vardiya: 'A' });
+  assert.equal(vardiyaListesi({ gun: '2026-12-20', vardiya: 'A' }, now).list.length, 3);
+  const eski = vardiyaListesi({ gun: '2026-12-18', vardiya: 'B' }, now);
+  assert.deepEqual(eski.secili, { gun: '2026-12-18', vardiya: 'B' });
+  assert.deepEqual(eski.list[3], eski.secili);
+  assert.deepEqual(vardiyaListesi(null, now).secili, { gun: '2026-12-20', vardiya: 'B' });
+  assert.deepEqual(vardiyaListesi({ gun: 'x', vardiya: 'Z' }, now).secili, { gun: '2026-12-20', vardiya: 'B' });
+});
+
+test('aynı tarihteki kayıt: seçilen vardiyanınki önce gelir ve yalnız o "aynı vardiya" sayılır', () => {
+  const v = { gun: '2026-12-20', vardiya: 'B' };
+  const a = { id: 1, vardiya_gunu: '2026-12-20', vardiya: 'A' }, b = { id: 2, vardiya_gunu: '2026-12-20', vardiya: 'B' };
+  assert.equal(ayniTarihSec([], v), null);
+  assert.deepEqual(ayniTarihSec([a], v), { kayit: a, ayniVardiya: false });
+  assert.deepEqual(ayniTarihSec([a, b], v), { kayit: b, ayniVardiya: true });
+});
+
+test('kart: gönderilmiş kayıt varken yeni kontrol açılabilir, açık / geri varken açılmaz', () => {
+  const k = status => kartDurumu([{ id: 1, kontrol_tarihi: '2026-12-20', status, created_at: 'x' }], '2026-12-20').yeni;
+  assert.equal(k('bekliyor'), true);
+  assert.equal(k('onaylandi'), true);
+  assert.equal(k('acik'), false);
+  assert.equal(k('geri'), false);
+  assert.equal(kartDurumu([], '2026-12-20').yeni, true);
+});
+
+test('takip kaydı yalnız değişen sütunu yazar', () => {
+  assert.deepEqual(takipKolonlari({ s: '' }), { takip_durumu: null });
+  assert.deepEqual(takipKolonlari({ note: 'arandı' }), { note: 'arandı' });
 });

@@ -10,9 +10,9 @@ import { verifyEntry, reconcile } from '../lib/kayit/verify';
 import { noPhone, isCasino } from '../lib/kayit/phone';
 import { kayitReport } from '../lib/kayit/report';
 import { savePdf } from './pdfsave';
-import { vardiyaSecenekleri } from '../lib/kontrol/vardiya';
+import { vardiyaListesi } from '../lib/kontrol/vardiya';
 import { kayitIlerleme } from '../lib/kontrol/durum';
-import { KontrolBaslik, KontrolGecmisi, BitirModal, Filtre, AyniTarih, VardiyaSec, TUR_ADI, iptalEt } from './kontrol-ortak';
+import { KontrolBaslik, KontrolGecmisi, BitirModal, Filtre, AyniTarih, ayniTarihKaydi, VardiyaSec, TUR_ADI, iptalEt } from './kontrol-ortak';
 import { OnayBar } from './onaybar';
 import { toast, errText, Field, Msg, Loading, Empty } from './ui';
 
@@ -21,20 +21,20 @@ const COLOR = { uyumlu: 'var(--ok)', benzer: 'var(--sap)', farkli: 'var(--late)'
 const LABEL = { uyumlu: '✅ Uyumlu', benzer: '⚠️ Benzer / kısmi', farkli: '❌ Farklı kişi', listede_yok: '❌ Listede yok' };
 const modeDate = rows => { const n = {}; rows.forEach(r => { if (r.arrival) n[r.arrival] = (n[r.arrival] || 0) + 1; }); return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || null; };
 
-export function KayitScreen({ c, initialId = null, onBack }) {
+export function KayitScreen({ c, initialId = null, istenen = null, onBack }) {
   const [active, setActive] = useState(initialId);
   const [twoPerson, setTwoPerson] = useState(true);
   useEffect(() => {
     supabase.from('checkin_settings').select('value').eq('key', 'istisna_iki_kisi').maybeSingle().then(({ data }) => { if (data) setTwoPerson(data.value !== false); });
   }, []);
   if (active) return <Session c={c} id={active} twoPerson={twoPerson} onBack={onBack} />;
-  return <Start c={c} onOpen={setActive} onBack={onBack} />;
+  return <Start c={c} istenen={istenen} onOpen={setActive} onBack={onBack} />;
 }
 
-function Start({ c, onOpen, onBack }) {
+function Start({ c, istenen, onOpen, onBack }) {
   const [xl, setXl] = useState(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const [sor, setSor] = useState(null); // aynı tarihte açık kontrol sorusu
-  const [v, setV] = useState(() => vardiyaSecenekleri()[0]);
+  const [v, setV] = useState(() => vardiyaListesi(istenen).secili);
   const insert = async ({ date, pms }) => {
     const { data, error } = await supabase.from('kb_sessions').insert({ created_by: c.me.id, kontrol_tarihi: date, pms, vardiya_gunu: v.gun, vardiya: v.vardiya }).select('id').single();
     if (error) throw error;
@@ -45,8 +45,8 @@ function Start({ c, onOpen, onBack }) {
     const { rows } = parsePms(await readWorkbook(await xl.arrayBuffer()), { required: ['room', 'guests'] });
     const date = modeDate(rows);
     const pms = rows.map(r => ({ room_no: r.room_no, guests: r.guests, agency: r.agency, arrival: r.arrival, departure: r.departure, phone: r.phone }));
-    const { data } = await supabase.from('kb_sessions').select('id').eq('kontrol_tarihi', date).eq('status', 'acik').order('created_at', { ascending: false }).limit(1);
-    if (data?.length) setSor({ id: data[0].id, date, pms }); else await insert({ date, pms });
+    const onceki = await ayniTarihKaydi('kayit', date, v);
+    if (onceki) setSor({ ...onceki, date, pms }); else await insert({ date, pms });
   });
   return (<>
     <div className="toolbar"><button type="button" className="btn ghost sm" onClick={onBack}>← Kontroller</button><strong>{TUR_ADI.kayit}</strong></div>
@@ -57,7 +57,7 @@ function Start({ c, onOpen, onBack }) {
       <Msg>{err}</Msg>
       <button type="button" className="btn" disabled={!xl || busy || !c.can('checkin', 'add')} onClick={create}>{busy ? 'Hazırlanıyor…' : 'Kontrolü başlat'}</button>
     </div>
-    {sor && <AyniTarih tarih={sor.date} onClose={() => setSor(null)} onKatil={() => onOpen(sor.id)} onYeni={() => { const x = sor; setSor(null); run(() => insert(x)); }} />}
+    {sor && <AyniTarih tarih={sor.date} kayit={sor.kayit} ayniVardiya={sor.ayniVardiya} ad={c.names[sor.kayit.created_by]} onClose={() => setSor(null)} onKatil={() => onOpen(sor.kayit.id)} onYeni={() => { const x = sor; setSor(null); run(() => insert(x)); }} />}
     <KontrolGecmisi tur="kayit" c={c} onOpen={onOpen} />
   </>);
 }

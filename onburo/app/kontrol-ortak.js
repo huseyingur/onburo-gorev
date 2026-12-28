@@ -5,7 +5,8 @@ import { supabase } from '../lib/supabase';
 import { fmtDT } from '../lib/util';
 import { DURUM } from '../lib/onay';
 import { voucherIlerleme, kayitIlerleme, eksikIlerleme } from '../lib/kontrol/durum';
-import { vardiyaSecenekleri } from '../lib/kontrol/vardiya';
+import { vardiyaListesi } from '../lib/kontrol/vardiya';
+import { ayniTarihSec } from '../lib/kontrol/katil';
 import { reconcile } from '../lib/kayit/verify';
 import { fetchAll } from './data';
 import { toast, errText, Field, Modal, Segmented, SearchBox, Loading, Empty, DateInput } from './ui';
@@ -105,21 +106,29 @@ export function BitirModal({ tamam, acik, sebepZorunlu, onSebep, onGonder, onClo
 
 /* Kontrol hangi vardiyanın? Saate göre seçili gelir, değiştirilebilir. value: { gun, vardiya } */
 export function VardiyaSec({ value, onChange }) {
-  const [list] = useState(() => vardiyaSecenekleri());
+  const [list] = useState(() => vardiyaListesi(value).list);
   const k = x => `${x.gun}|${x.vardiya}`;
   return (<Field label="Vardiya" hint="Vardiya devrinde bu kontrol seçtiğiniz vardiyaya sayılır.">
     <select value={k(value)} onChange={e => onChange(list.find(x => k(x) === e.target.value))}>{list.map(x => <option key={k(x)} value={k(x)}>{trDate(x.gun)} · {x.vardiya} vardiyası</option>)}</select>
   </Field>);
 }
 
-export function AyniTarih({ tarih, onKatil, onYeni, onClose }) {
+export function AyniTarih({ tarih, kayit, ayniVardiya, ad, onKatil, onYeni, onClose }) {
+  const katil = <button type="button" className={ayniVardiya ? 'btn' : 'btn ghost'} onClick={onKatil}>Mevcut olana katıl</button>;
+  const yeni = <button type="button" className={ayniVardiya ? 'btn ghost' : 'btn'} onClick={onYeni}>Yeni aç</button>;
   return (<Modal title="Aynı tarihte açık kontrol var" subtitle={trDate(tarih)} onClose={onClose}>
-    <p>Yeni bir kontrol açmak yerine mevcut olana katılmanız önerilir.</p>
-    <div className="actions">
-      <button type="button" className="btn" data-autofocus onClick={onKatil}>Mevcut olana katıl</button>
-      <button type="button" className="btn ghost" onClick={onYeni}>Yeni aç</button>
-    </div>
+    <p className="meta">Başlatan: {ad || '—'} · {trDate(kayit.vardiya_gunu)} {kayit.vardiya} vardiyası</p>
+    <p>{ayniVardiya ? 'Yeni bir kontrol açmak yerine mevcut olana katılmanız önerilir.'
+      : `Katılırsanız bu kontrol ${kayit.vardiya} vardiyasına sayılır. Sizin vardiyanız için yeni açın.`}</p>
+    <div className="actions">{ayniVardiya ? <>{katil}{yeni}</> : <>{yeni}{katil}</>}</div>
   </Modal>);
+}
+
+/* Aynı kontrol tarihindeki açık / geri gönderilmiş kayıtlardan önerilecek olan (yoksa null) */
+export async function ayniTarihKaydi(tur, tarih, v) {
+  const { data, error } = await supabase.from(TABLO[tur]).select('id,created_by,vardiya_gunu,vardiya').eq('kontrol_tarihi', tarih).in('status', ['acik', 'geri']).order('created_at', { ascending: false });
+  if (error) throw error;
+  return ayniTarihSec(data, v);
 }
 
 /* Son 10 kayıt; tarih seçilirse o günün tüm kayıtları (iptaller dahil) */

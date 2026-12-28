@@ -16,8 +16,8 @@ revoke insert on public.checkin_reports, public.checkin_report_rows from authent
 
 drop policy if exists crr_upd on public.checkin_report_rows;
 create policy crr_upd on public.checkin_report_rows for update to authenticated
-  using (has_perm('checkin','edit') and exists (select 1 from public.checkin_reports r where r.id = report_id and r.status in ('acik','geri')))
-  with check (has_perm('checkin','edit'));
+  using ((select has_perm('checkin','edit')) and exists (select 1 from public.checkin_reports r where r.id = report_id and r.status in ('acik','geri')))
+  with check ((select has_perm('checkin','edit')));
 
 create or replace function public.voucher_kaydet(p_id uuid, p_tarih date, p_ozet jsonb, p_rows jsonb) returns uuid
 language plpgsql security definer set search_path = public as $$

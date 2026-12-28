@@ -22,3 +22,12 @@ export function vardiyaSecenekleri(now = Date.now()) {
   }
   return out;
 }
+
+/* Seçim listesi. istenen: Vardiyayı Kapat bağlantısından gelen { gun, vardiya }; seçili gelir, listede yoksa eklenir */
+export function vardiyaListesi(istenen, now = Date.now()) {
+  const list = vardiyaSecenekleri(now);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(istenen?.gun) || !SIRA.includes(istenen?.vardiya)) return { list, secili: list[0] };
+  let secili = list.find(x => x.gun === istenen.gun && x.vardiya === istenen.vardiya);
+  if (!secili) { secili = { gun: istenen.gun, vardiya: istenen.vardiya }; list.push(secili); }
+  return { list, secili };
+}
