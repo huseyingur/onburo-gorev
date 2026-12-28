@@ -73,6 +73,7 @@ onburo-gorev/
     │   ├── wiki.js, wikiadmin.js, wikiedit.js, wikifeedback.js, wikibackup.js, wikiblocks.js ← Bilgi Merkezi: reading and search, admin list, editor, feedback, ZIP backup, block renderer
     │   ├── egitim.js, egitimadmin.js, egitimedit.js, egitimbackup.js ← Eğitim (stage 1, content writing): route shell, positions and program tree, section editor, ZIP backup
     │   ├── egitimsoru.js, egitimortak.js, egitimvar.js, egitimmentor.js, egitimatama.js ← Eğitim (stage 2): lesson / question / test screens, shared bits, menu visibility hook, mentor list, assignment screen
+    │   ├── egitimrapor.js ← Eğitim (stage 3): report screen (`#egitim/rapor`); the menu number is fetched in `badges.js`
     │   ├── leave.js              ← off / leave requests; admin entry of approved leave, week / department filters, read-only team view (v58 / v59)
     │   ├── ops.js                ← "Haftalık Operasyon" board (day / week), weather, FX
     │   ├── setup.js              ← Weekly Setup: reservations, duty managers, VIP rules, events
@@ -99,7 +100,7 @@ onburo-gorev/
     │   ├── shiftgen.js           ← shift generator rules and defaults (pure)
     │   ├── staffcard.js, staffsort.js ← seniority / age helpers, staff ordering (pure)
     │   ├── wiki/                 ← Bilgi Merkezi pure logic: blocks (rules, mirrors SQL `wiki_valid_blocks`), draft, search, route, order, feedback, export + zip (backup), date, categories
-    │   ├── egitim/               ← Eğitim pure logic: route, draft rules (mirror SQL `egitim_valid_taslak`), summary, export (backup), db calls; stage 2: `api.js` (RPC wrappers), `durum.js` (status labels, menu rule), `atama.js` (mentor / assignment lists)
+    │   ├── egitim/               ← Eğitim pure logic: route, draft rules (mirror SQL `egitim_valid_taslak`), summary, export (backup), db calls; stage 2: `api.js` (RPC wrappers), `durum.js` (status labels, menu rule), `atama.js` (mentor / assignment lists); stage 3: `rapor.js` (report counts, position table, filters)
     │   ├── hotelimport.js        ← reservation list and duty manager Excel parsers (pure)
     │   ├── hotelstats.js         ← occupancy, density score, VIP rules, groups (pure)
     │   ├── beo.js                ← BEO PDF → group form fields
@@ -146,6 +147,7 @@ onburo-gorev/
 | Check-in Kontrol (v46, v47, v57, v69) | `kb_sessions`, `kb_entries` (registration forms), `eb_sessions`, `eb_entries` (missing ID / phone control, v69), `checkin_reports`, `checkin_report_rows`, `checkin_settings`, `concept_map`, `room_alias`, `checkin_room_map` |
 | Bilgi Merkezi (v66) | `wiki_pages` (published pages), `wiki_drafts` (one draft per page, optimistic lock), `wiki_page_versions` (replaced versions), `wiki_feedback` ("info wrong / did not understand") |
 | Eğitim stage 2 (v77) | `egitim_assignments` (one open per person, mentor, backup), `egitim_section_progress` (opened, `due_on`, test passed, mentor OK), `egitim_subsection_progress` (completed / excluded), `egitim_answers`, `egitim_tests` + `egitim_test_items` (drawn questions, score). Browser: select-only; writes only through `egitim_*` functions |
+| Eğitim stage 3 (v84) | no new table; functions `egitim_rapor()`, `egitim_rozet()` (browser) and `egitim_durum_hesapla()`, `egitim_geciken_mi()` (internal) |
 | Eğitim (v70) | `egitim_programs` (one active program per position), `egitim_sections` (main sections, `target_days`, `test_size`), `egitim_subsections` (lessons: blocks), `egitim_questions` (options, `correct_option`, `test_only`), `egitim_drafts` (one draft per section, optimistic lock) |
 | Court | `court_apartments`, `court_reservations`, `court_log` (v75) |
 | Other | `app_presence`, `handover_notes`, `announcements`, `announcement_reads`, `announcement_files`, `audit_log`, `login_attempts` (service role only) |
@@ -187,7 +189,7 @@ Module permissions (`role_permissions`, group × module → view / add / edit / 
 | Key | Label | Who |
 |---|---|---|
 | wiki | Bilgi Merkezi | everyone signed in (group Günlük, not a permission module); admin and manager (`role = 'admin'`) also get the admin list `#wiki/yonetim` (feedback, pages, archive, order, ZIP backup) and the editor `#wiki/duzenle/<draft>`; emergency pages `#wiki/acil` are never locked |
-| egitim | Eğitim | Yönetici / Manager (`role = 'admin'`): positions `#egitim`, program tree `#egitim/program/<id>`, section editor `#egitim/duzenle/<section>`, ZIP backup, `#egitim/atama`, `#egitim/mentor`. Staff with an assignment and mentors with mentees: `#egitim`, `#egitim/bolum|ders|test/<id>`, `#egitim/mentor` (group Günlük, not a permission module; the menu item shows only to them) |
+| egitim | Eğitim | Yönetici / Manager (`role = 'admin'`): positions `#egitim`, program tree `#egitim/program/<id>`, section editor `#egitim/duzenle/<section>`, ZIP backup, `#egitim/atama`, `#egitim/mentor`, `#egitim/rapor`. Staff with an assignment and mentors with mentees: `#egitim`, `#egitim/bolum|ders|test/<id>`, `#egitim/mentor`, `#egitim/rapor` (mentors only; their own mentees) (group Günlük, not a permission module; the menu item shows only to them) |
 | mine | Bugün | everyone; also tasks where only a sub-item is assigned, open follow-ups, day summary, channel duty, quick task |
 | ops | Haftalık Operasyon | per permission `operasyon` (data from Weekly Setup) |
 | bilgi | Duyuru Merkezi | per permission |
@@ -303,7 +305,7 @@ No code for either until its requirements are approved.
 
 ### 11.1 Onboarding, training and performance evaluation
 
-**Status (2026-12-19):** the first stage, the Knowledge Center (Bilgi Merkezi), is built (v66, §11.4). Stages 1 and 2 of onboarding (**Eğitim**: content writing, v70; assignment, learning, section tests and mentor approval, v77; §11.5) are built. The report and badge (stage 3, planned as v77), regular training and the quarterly performance evaluation are **not built yet**. v71 to v75 are the security, performance and unrelated migrations.
+**Status (2026-12-19):** the first stage, the Knowledge Center (Bilgi Merkezi), is built (v66, §11.4). Stages 1, 2 and 3 of onboarding (**Eğitim**: content writing, v70; assignment, learning, section tests and mentor approval, v77; progress report and menu badge, v84; §11.5) are built. Regular training (repeating sections, "tekrar okunmalı") and the quarterly performance evaluation are **not built yet**. v71 to v75 and v78 to v83 are the security, performance and unrelated migrations (v78–v79 were never used).
 
 Four parts: Knowledge Center, onboarding, continuous training, quarterly performance reviews with development plans. One hotel first, data model ready for about 100.
 
@@ -377,7 +379,7 @@ The Yönetici owns the backup: admin list → "Dışa aktar (yedek)" downloads a
 
 Metrics: `onburo/supabase/wiki_metrics.sql` (read-only queries, run by hand in the SQL Editor: open feedback and the age of the oldest, median time to resolve, pages not updated for 90 days, pages per category). One manual measure: once a month the Yönetici asks three staff members "Son ay Bilgi Merkezi'nde aradığınızı buldunuz mu?".
 
-### 11.5 Eğitim: content writing and learning (stage 1 v70, stage 2 v77)
+### 11.5 Eğitim: content writing, learning and report (stage 1 v70, stage 2 v77, stage 3 v84)
 
 Decided on 2026-12-20 (12 decisions; the design document and mockups are private pages held by the owner). Only the Yönetici and Manager (`role = 'admin'`, `wiki_is_editor()`) can open `#egitim`; staff, supervisors and mentors see nothing in this stage.
 
@@ -400,7 +402,7 @@ Decided on 2026-12-20 (12 decisions; the design document and mockups are private
 
 #### Stage 2 (v77): assignment and learning
 
-Same 12 decisions. The page `#egitim` now has three views by person: **Yönetici and Manager** see Programlar (stage 1), **Atama** and **Mentor**; **staff with an assignment** see "Eğitimim" (sections with status badge and days left, a section page, lessons, section test); **mentors** (Süpervizör, Shift Leader, Yönetici, Manager with at least one mentee) see the Mentor tab. The menu item shows only to those people (`menuGorunur` in `lib/egitim/durum.js`; the page itself stays closed to everyone else). There is no push or e-mail and no menu badge yet (the badge is stage 3).
+Same 12 decisions. The page `#egitim` now has three views by person: **Yönetici and Manager** see Programlar (stage 1), **Atama** and **Mentor**; **staff with an assignment** see "Eğitimim" (sections with status badge and days left, a section page, lessons, section test); **mentors** (Süpervizör, Shift Leader, Yönetici, Manager with at least one mentee) see the Mentor tab. The menu item shows only to those people (`menuGorunur` in `lib/egitim/durum.js`; the page itself stays closed to everyone else). There is no push or e-mail; the menu badge and the report are stage 3.
 
 **Assigning.** `egitim_ata(person, start, mentor, backup)` (Yönetici / Manager only): the program is the one of the person's position; its first non-archived section must be published; the start date cannot be before today (Europe/Nicosia); a person has at most one open assignment. Mentor and backup must be active Süpervizör, Shift Leader, Yönetici or Manager and not the person; a backup needs a mentor. `egitim_toplu_ata(position, start)` assigns a whole position without mentor; inactive people and people with an open assignment are skipped and listed with the reason. `egitim_atama_degistir` changes mentor and backup; `egitim_atama_kapat` closes an assignment (nothing is deleted; the person can be assigned again). A section someone is working in, or a program with an open assignment, cannot be archived.
 
@@ -415,10 +417,34 @@ Same 12 decisions. The page `#egitim` now has three views by person: **Yönetici
 **Applying.** `migration_v77.sql` after v76 (live order: … v72 → v73 → v74 → v75 → v76 → v77; v70 Eğitim stage 1 must be in). It creates six tables and the functions above, and **replaces** the three stage-1 placeholder hooks, the `wiki_feedback_add` policy (and makes `wiki_feedback.page_id` nullable) and the `egitim_foto_okuma` storage policy (staff read the photos of lessons they can open). Staff and mentor behaviour needs the sample program (`supabase/ornek/`, test branch only) published.
 
 **Known limits (stage 2).**
-- No report, badge, regular re-assignment ("tekrar okunmalı") or performance evaluation yet (v78 and later).
+- Report and badge came with stage 3 (v84, below); regular re-assignment ("tekrar okunmalı") and performance evaluation are not built yet.
 - A mentor cannot leave a note and cannot send a section back (by design: one "Tamam" only).
 - Test answers in progress are kept in the browser (`sessionStorage`) so a refresh does not lose them; the server holds the drawn questions.
 - Archiving an unpublished section that someone is waiting for does not open the next published section until the next publish.
+
+#### Stage 3 (v84): report and menu badge
+
+Same 12 decisions. The page `#egitim` gets a **Rapor** tab (`#egitim/rapor`).
+
+**Who sees what.** **Yönetici and Manager** see everyone. A **mentor or backup** (Süpervizör, Shift Leader, Yönetici, Manager) sees only their own mentees (the tab appears next to Eğitimim and Mentor). Staff without mentees cannot open it; the database returns an empty list to them as well (`egitim_rapor()` decides, the screen only hides the tab).
+
+**The screen.** Four boxes (Tamamlanan, Devam eden, Geciken, Mentor onayı bekleyen), a button for the people who have not started or whose next section is not ready ("Başlamamış veya sıradaki bölümü hazırlanan"), a table by position and a list of people. A box or the button filters the list; pressing it again clears the filter. Each person shows position, program, current section ("title · n / total"), target date and days left or late, last test score, mentor, and for people waiting for approval a link to the Mentor tab. If neither mentor nor backup can still approve, the row says that only Yönetici and Manager can. On a phone the position table turns into cards.
+
+**What counts.** One row per person: the open assignment, otherwise the latest finished one. Cancelled assignments and inactive people are not listed. The position is the person's **current** user group (see limits). Status: Tamamlandı, Mentor onayı bekleniyor, Geciken, Devam ediyor, Başlamadı, Sonraki bölüm hazırlanıyor. A section is "Geciken" only while the person is still working in it and its target date (`due_on`, calendar days, Europe/Nicosia) has passed; a section waiting for the mentor is not overdue. Nothing is scored or ranked automatically.
+
+**Menu badge.** The "Eğitim" menu item (and the total on the menu button) shows a number: for staff 1 when their own open assignment is overdue; for a mentor or backup the number of mentees waiting for "Tamam"; both added if both apply. Yönetici and Manager get no number. It refreshes when the page changes or data is reloaded (after a mentor approves, the number updates at once), not live. There is no push or e-mail.
+
+**Applying.** `migration_v84.sql` after v77 (live order: … v76 → v77 → v84; v78–v79 were never used and v80–v83 are unrelated and independent of it, so they can be applied before or after). It adds no tables. It adds `egitim_geciken_mi` and `egitim_durum_hesapla` (internal helpers, not callable by the browser), `egitim_rapor` and `egitim_rozet`, and **replaces** `egitim_benim` (one line: the overdue rule) and `egitim_mentor_listesi` (same output, now built on the helper). Do not run it on the live database before it has passed on the test branch.
+
+**Trying it (test branch, sample program published).** Assign the sample Resepsiyonist program to two people with different mentors. As Yönetici open Eğitim → Rapor: the counts, the table and the list. Move a start date into the past in the test database (or wait) to see "Geciken" and the number on the staff member's menu. As the mentor, finish a test as the staff member and see the mentor's menu number; approve with "Tamam" and see it disappear. A staff member cannot open `#egitim/rapor`.
+
+**Known limits (stage 3).**
+- The report shows the current section only, not the history of finished sections; it cannot be exported.
+- Target days are calendar days; weekends, leave and holidays are not deducted.
+- A person who changes position keeps the old program until Yönetici or Manager closes the assignment and assigns the new one; the report shows the new position next to the old program name.
+- The number on the menu is not live; it updates on navigation and reload.
+- A Yönetici or Manager who is also a mentor sees everything in the report but gets no menu number.
+- Regular re-assignment ("tekrar okunmalı", repeating intervals) and the quarterly performance evaluation are not built.
 
 ## 12. Open issues on GitHub (2026-12-14, not re-checked on 2026-12-18: no GitHub API access in that session)
 
