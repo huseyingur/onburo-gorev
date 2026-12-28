@@ -4,11 +4,11 @@ import { isFresh, splitToday, opDayStartIso } from '../lib/today.js';
 import { closingSoon } from '../lib/closing.js';
 
 const now = new Date('2026-12-22T12:00:00Z');
-const t = o => ({ status: 'open', created_at: '2026-12-22T09:00:00Z', ...o });
+const t = o => ({ status: 'open', created_at: '2026-12-22T11:00:00Z', ...o });
 
-test('Yeni işareti 8 saat', () => {
+test('Yeni işareti 2 saat', () => {
   assert.equal(isFresh(t({}), now), true);
-  assert.equal(isFresh(t({ created_at: '2026-12-22T03:59:00Z' }), now), false);
+  assert.equal(isFresh(t({ created_at: '2026-12-22T09:59:00Z' }), now), false);
   assert.equal(isFresh(t({ template_id: 1 }), now), false);
 });
 
