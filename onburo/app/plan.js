@@ -368,7 +368,7 @@ export function StaffPage({ c }) {
   const save = async (s, patch) => {
     const { data, error } = await supabase.from('staff').update(patch).eq('id', s.id).select('id');
     if (error || !data?.length) { toast('Kaydedilemedi: ' + (error ? errText(error) : 'yetkiniz yok.'), { error: true }); return; }
-    load(); c.bump();
+    load(); c.reloadPeople(); c.bump(); // veritabanı bağlı hesabı da açar / kapatır
     // Hesap eşleşmesi ya da aktiflik değişti: kişi görev atama sistemi havuzuna girer ya da çıkar
     const auto = await reassign();
     const text = autoText(auto);
@@ -398,7 +398,7 @@ export function StaffPage({ c }) {
                 <td>
                   {c.isAdmin && <button type="button" className="btn ghost sm" onClick={() => setCard(s)}>Kart</button>}{' '}
                   <button type="button" className="btn ghost sm" onClick={async () => {
-                    if (s.active && !(await ask({ title: `${s.full_name} ayrıldı olarak işaretlensin mi?`, body: 'Geçmiş planları kalır; yeni haftalarda listelenmez. Excel\'de tekrar görünürse otomatik aktif olur.', confirm: 'Ayrıldı yap', danger: true }))) return;
+                    if (s.active && !(await ask({ title: `${s.full_name} ayrıldı olarak işaretlensin mi?`, body: `Geçmiş planları kalır; yeni haftalarda listelenmez.${s.profile_id ? ' Bağlı kullanıcı hesabı pasife alınır, giriş yapamaz.' : ''} Excel'de tekrar görünürse kart aktif olur, giriş kapalı kalır.`, confirm: 'Ayrıldı yap', danger: true }))) return;
                     save(s, { active: !s.active });
                   }}>{s.active ? 'Ayrıldı' : 'Aktif et'}</button>
                 </td>
