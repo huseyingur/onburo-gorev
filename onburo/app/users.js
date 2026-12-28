@@ -121,6 +121,7 @@ function EditUser({ user, contacts, call, onDone, onCancel }) {
         <GroupFields v={ed} set={setEd} />
         <Field label="Hatırlatma e-postası" optional hint={known ? undefined : 'Mevcut adres yüklenemediği için değiştirilemez.'}><input type="email" value={ed.notify_email} disabled={!known} onChange={e => setEd({ ...ed, notify_email: e.target.value })} /></Field>
         <Field label="Durum"><select value={ed.active ? '1' : '0'} onChange={e => setEd({ ...ed, active: e.target.value === '1' })}><option value="1">Aktif</option><option value="0">Pasif (giriş yapamaz)</option></select></Field>
+        <p className="meta">Bağlı personel kartı varsa birlikte değişir: pasif = ayrıldı.</p>
       </div>
       <Msg>{msg}</Msg>
       <div className="actions"><button className="btn" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</button><button type="button" className="btn ghost" onClick={onCancel}>Vazgeç</button></div>

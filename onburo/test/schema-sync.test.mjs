@@ -71,3 +71,7 @@ test('schema.sql, migration_v84.sql gövdesini aynen içerir', () => {
 test('schema.sql v84 bölümü başlığı var', () => {
   assert.match(read('schema.sql'), /^-- ===== v84: Eğitim/m)
 })
+
+test('schema.sql, migration_v85.sql gövdesini aynen içerir', () => {
+  assert.ok(read('schema.sql').includes(govde(read('migration_v85.sql'))), 'migration_v85.sql gövdesi schema.sql içinde bulunamadı (sona ekleyin)')
+})

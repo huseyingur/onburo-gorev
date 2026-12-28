@@ -68,7 +68,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `TASK_GROUPS`, `canTake` |
 | `lib/presence.js`, `shiftplan.js`, `hotelimport.js`, `hotelstats.js`, `beo.js` | pure parsers / calculators (testable in Node) |
 | `lib/prefs.js`, `supabase.js`, `nostore.js`, `image.js` | prefs, client, server fetch, JPEG compression |
-| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v83; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
+| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v85; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
 
 ## Code conventions
 
@@ -87,7 +87,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v85**. `schema.sql` holds everything through v84 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v86**. `schema.sql` holds everything through v85 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
 
 ## Domain gotchas
 
@@ -110,6 +110,7 @@ Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migratio
 
 - Channel duty (v48–v53): `duty_assignments` is written only by `apply_channel_assignments()` / `claim_channel()` / `assign_channel()`; people come from `duty_pool()` (receptionist, santralist, supervisor, shift_leader; keep `DUTY_GROUPS` in `duty.js` in step); not tasks.
 - Shift closing (v55): `shift_closings` is written only by `devir_ver` / `devir_al` / `devir_iade`, callable by the service role after `/api/devir` verifies the signer's PIN. Resepsiyon only; tasks in the İletişim category are left out (v56, matched by name). `handover_notes` stay open until `closed_at` is set.
+- Personel ayrıldı <-> kullanıcı pasif (v85): triggers keep `staff.active` and `profiles.active` (and the auth ban) together. Excel import closes logins but never reopens them; only a browser update of `staff` or the Users page does. Admin accounts are changed only by admins.
 - `shift_leader` has `role = 'supervisor'`; wherever a `user_group` list names `supervisor`, include it too.
 - Shift generator: `shift_drafts` / `shift_gen_settings` are manager-only; `publish_shift_draft()` overwrites that week's `staff_plan` rows for the people in the draft. `staff_private` (phone, e-mail, housing, birth date) is readable by `role = 'admin'` only; never move those fields into `staff`.
 - Leave (v58): `leave_requests` rows carry `staff_id` (`user_id` may be null for staff without an account); managers enter approved leave only through `add_manual_leave()`; employees cannot request `R.I` (Resmi izin stays in `absence_types` for the Excel plan). Match leave to staff by `staff_id`, falling back to `user_id` = `staff.profile_id`. Read access (v59, `leave_read`): own rows; admin all rows; `user_group = 'supervisor'` (not shift_leader) all rows, read-only; `bellcaptain` only rows where `leave_team()` = `bellboy_buggy` (mirrors the default of `teamOf` in `lib/shiftgen.js`; keep both in step). Only admin decides or adds.
