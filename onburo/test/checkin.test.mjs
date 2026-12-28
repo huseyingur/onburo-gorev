@@ -324,3 +324,13 @@ test('comp formu: Organization = PMS voucher; oda sayısı ve tarih kontrol edil
   const one = run([compText('JONAS PETRAITIS', 'RS1+1', '2', 'E1-0-3KIRA')]);
   assert.equal(one.length, 1); assert.equal(one[0].room_no, '6'); assert.equal(one[0].status, 'ok'); // tarih, oda tipi (RS1+1) ve kişi sayısı uyumlu
 });
+
+test('PDF: takip durumu seçilmemiş satırın sebebi de yazılır; "Sorun yok" ekrandaki adıyla', () => {
+  const rows = [
+    { kind: 'match', status: 'err', room_no: '1', note: 'ACENTA ARANDI', diffs: [{ text: 'Giriş farklı' }] },
+    { kind: 'match', status: 'err', room_no: '2', track: 'onaylandi', diffs: [] }
+  ];
+  const s = voucherReport({ date: '2026-12-05', now: '', summary: { total: 2, ok: 0, warn: 0, err: 2 }, rows }).sections[0];
+  assert.equal(s.rows[0][5], 'Giriş farklı\nACENTA ARANDI');
+  assert.equal(s.rows[1][5], 'Sorun yok');
+});
