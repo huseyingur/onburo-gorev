@@ -2,23 +2,12 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { seesTask } from '../lib/util';
+import { fetchAll } from '../lib/fetchall';
+
+export { fetchAll };
 import { PAGES } from './shell';
 import { Loading, LoadError } from './ui';
 
-/* Supabase tek istekte en fazla 1000 satır döndürür; sayfa sayfa hepsini al.
-   Hata olursa fırlatılır: boş liste "görev yok" gibi görünmesin. */
-const PAGE = 1000;
-export async function fetchAll(make) {
-  let all = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await make().order('id').range(from, from + PAGE - 1);
-    if (error) throw error;
-    if (!data) break;
-    all = all.concat(data);
-    if (data.length < PAGE) break;
-  }
-  return all;
-}
 /* Yükleme / hata / veri durumu. deps değişince eski veri gösterilmez; yenilemede hata olursa eski veri ekranda kalır */
 export function useLoad(load, ver, deps, empty = []) {
   const key = JSON.stringify(deps);

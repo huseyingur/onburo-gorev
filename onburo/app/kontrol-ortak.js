@@ -4,40 +4,16 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { fmtDT } from '../lib/util';
 import { DURUM } from '../lib/onay';
-import { voucherIlerleme, kayitIlerleme, eksikIlerleme } from '../lib/kontrol/durum';
 import { vardiyaListesi } from '../lib/kontrol/vardiya';
 import { ayniTarihSec } from '../lib/kontrol/katil';
-import { reconcile } from '../lib/kayit/verify';
-import { fetchAll } from './data';
 import { toast, errText, Field, Modal, Segmented, SearchBox, Loading, Empty, DateInput } from './ui';
 
-export const TABLO = { kayit: 'kb_sessions', voucher: 'checkin_reports', eksik: 'eb_sessions' };
+import { TABLO, ilerlemeler } from '../lib/kontrol/oku';
+
+export { TABLO };
 export const TUR_ADI = { kayit: 'Kayıt belgesi kontrolü', voucher: 'Voucher kontrolü', eksik: 'Eksik bilgi kontrolü' };
 export const BADGE = { acik: 'is-info', bekliyor: 'is-new', geri: 'is-late', onaylandi: 'is-ok' };
 export const trDate = d => (d ? d.split('-').reverse().join('.') : '—');
-
-/* { kayıt id: { tamam, toplam } } */
-export async function ilerlemeler(tur, ids) {
-  if (!ids.length) return {};
-  const all = async q => { const { data, error } = await fetchAll(q); if (error) throw error; return data; };
-  const grup = (rows, k) => rows.reduce((m, r) => ((m[r[k]] ||= []).push(r), m), {});
-  const out = {};
-  if (tur === 'voucher') {
-    const rows = grup(await all(() => supabase.from('checkin_report_rows').select('id,report_id,durum,takip_durumu').in('report_id', ids).order('id')), 'report_id');
-    for (const id of ids) {
-      const r = (rows[id] || []).map(x => ({ id: x.id, status: x.durum }));
-      out[id] = voucherIlerleme(r, Object.fromEntries((rows[id] || []).map(x => [x.id, { s: x.takip_durumu }])));
-    }
-    return out;
-  }
-  const [sess, entries] = await Promise.all([
-    all(() => supabase.from(TABLO[tur]).select(tur === 'kayit' ? 'id,pms' : 'id,items,guncel').in('id', ids).order('id')),
-    all(() => supabase.from(tur === 'kayit' ? 'kb_entries' : 'eb_entries').select('*').in('session_id', ids).order('id'))
-  ]);
-  const by = grup(entries, 'session_id');
-  for (const s of sess) out[s.id] = tur === 'kayit' ? kayitIlerleme(reconcile(s.pms, by[s.id] || [])) : eksikIlerleme(s.items, by[s.id] || [], s.guncel);
-  return out;
-}
 
 export function KontrolBaslik({ tur, tarih, status, tamam, toplam, onBack, onBitir, bitirKapali, onPdf, onIptal, ek }) {
   const [why, setWhy] = useState(null); // iptal sebebi kutusu (null = kapalı)
@@ -140,7 +116,7 @@ export function KontrolGecmisi({ tur, c, onOpen }) {
       const q = supabase.from(TABLO[tur]).select('id,created_at,created_by,kontrol_tarihi,status').order('created_at', { ascending: false });
       const { data: list, error } = await (date ? q.eq('kontrol_tarihi', date) : q.neq('status', 'iptal').limit(10));
       if (error) throw error;
-      const il = await ilerlemeler(tur, list.map(x => x.id));
+      const il = await ilerlemeler(supabase, tur, list.map(x => x.id));
       if (live) setData({ date, list, il });
     })().catch(e => { if (live) { toast(errText(e), { error: true }); setData({ date, list: [], il: {} }); } });
     return () => { live = false; };

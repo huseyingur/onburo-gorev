@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { readWorkbook } from '../lib/shiftplan';
 import { fmtDT } from '../lib/util';
-import { fetchAll } from './data';
+import { voucherSatirlari } from '../lib/kontrol/oku';
 import { parsePms } from '../lib/checkin/pms';
 import { readPdfText } from '../lib/checkin/read';
 import { createOcr } from '../lib/checkin/ocr';
@@ -50,13 +50,11 @@ function VoucherScreen({ c, openId, istenen, onBack }) {
   const [res, setRes] = useState(null); const [loading, setLoading] = useState(!!openId);
   const reloadSettings = () => loadSettings().then(setSettings);
   const open = async id => {
-    const [rep, rows] = await Promise.all([
-      supabase.from('checkin_reports').select('*').eq('id', id).single(),
-      fetchAll(() => supabase.from('checkin_report_rows').select('*').eq('report_id', id).order('sira'))
-    ]);
-    setLoading(false);
-    if (rep.error || rows.error) { toast(errText(rep.error || rows.error), { error: true }); return; }
-    setRes(fromDb(rep.data, rows.data));
+    try {
+      const [rep, rows] = await Promise.all([supabase.from('checkin_reports').select('*').eq('id', id).single(), voucherSatirlari(supabase, id)]);
+      if (rep.error) throw rep.error;
+      setRes(fromDb(rep.data, rows));
+    } catch (e) { toast(errText(e), { error: true }); } finally { setLoading(false); }
   };
   useEffect(() => { reloadSettings(); if (openId) Promise.resolve().then(() => open(openId)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!settings || loading) return <Loading />;
@@ -90,9 +88,7 @@ function CheckTab({ c, settings, res, setRes, open, istenen, onBack }) {
     const yenile = res && DUZENLENIR.includes(res.meta.status); // aynı kaydın dosyaları yeniden yüklenir
     let track = {};
     if (yenile) { // dosyalar okunurken yazılan notlar ekrandaki eski kopyada yoktur: veritabanındaki son hali taşınır
-      const eski = await fetchAll(() => supabase.from('checkin_report_rows').select('*').eq('report_id', res.reportId).order('sira'));
-      if (eski.error) throw eski.error;
-      const son = fromDb(res.meta, eski.data);
+      const son = fromDb(res.meta, await voucherSatirlari(supabase, res.reportId));
       track = tasiTakip(son.rows, son.track, out.rows);
     }
     const { data: id, error } = await supabase.rpc('voucher_kaydet', { p_id: yenile ? res.reportId : null, p_tarih: date, p_ozet: out.summary, p_rows: out.rows.map((r, i) => satir(r, i, track[r.id])), p_gun: v.gun, p_vardiya: v.vardiya });

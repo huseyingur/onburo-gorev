@@ -5,7 +5,8 @@ import { supabase } from '../lib/supabase';
 import { opDayStr } from '../lib/util';
 import { DURUM, sira } from '../lib/onay';
 import { kartDurumu } from '../lib/kontrol/durum';
-import { TABLO, TUR_ADI, BADGE, trDate, ilerlemeler } from './kontrol-ortak';
+import { TABLO, TUR_ADI, BADGE, trDate } from './kontrol-ortak';
+import { ilerlemeler } from '../lib/kontrol/oku';
 import { Loading, Msg, errText } from './ui';
 
 export function KontrolGiris({ c, pendingCount, onAc }) {
@@ -18,7 +19,7 @@ export function KontrolGiris({ c, pendingCount, onAc }) {
       const [son, acik] = await Promise.all([q().eq('kontrol_tarihi', gun), q().in('status', ['acik', 'geri']).lt('kontrol_tarihi', gun)]);
       if (son.error || acik.error) throw son.error || acik.error;
       const d = kartDurumu([...son.data, ...acik.data], gun);
-      const il = d.bugun ? (await ilerlemeler(tur, [d.bugun.id]))[d.bugun.id] : null;
+      const il = d.bugun ? (await ilerlemeler(supabase, tur, [d.bugun.id]))[d.bugun.id] : null;
       return { tur, ...d, il };
     })).then(x => { if (live) setKartlar(x); }).catch(e => { if (live) setErr(errText(e)); });
     return () => { live = false; };
