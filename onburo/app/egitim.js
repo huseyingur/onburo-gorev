@@ -1,7 +1,7 @@
 'use client';
 /* Eğitim: adres yönlendirmesi ve personel ekranları (Eğitimim, bölüm sayfası). Yönetici ve Manager içerik yazımını görür
    (Programlar, program ağacı, bölüm düzenleyicisi); ataması olan personel kendi bölümlerini, dersleri ve testleri.
-   Ders, soru ve test akışı egitimsoru.js'tedir. Asıl yetki veritabanındadır (RLS ve işlevler); bu ekran yalnızca ekranı korur. */
+   Rapor egitimrapor.js'tedir. Ders, soru ve test akışı egitimsoru.js'tedir. Asıl yetki veritabanındadır (RLS ve işlevler); bu ekran yalnızca ekranı korur. */
 import { supabase } from '../lib/supabase';
 import { altBolumler, benim, mentorListesi } from '../lib/egitim/api';
 import { BOLUM_DURUMU, GECME_NOTU, bolumDurumu, kalanGunMetni, siradakiAdim } from '../lib/egitim/durum';
@@ -16,9 +16,10 @@ import { EgitimDers, EgitimTest } from './egitimsoru';
 import { atamamiGetir, EgitimSekmeleri, GeriBaglantisi } from './egitimortak';
 import { MentorEkrani } from './egitimmentor';
 import { AtamaEkrani } from './egitimatama';
+import { RaporEkrani } from './egitimrapor';
 
-// Yönetici ve Manager'ın gördüğü görünümler; öteki adresler (bölüm, ders, test, rapor) onlar için ana sayfaya düşer
-const YAZAR_ACIK = ['home', 'programlar', 'program', 'duzenle', 'atama', 'mentor'];
+// Yönetici ve Manager'ın gördüğü görünümler; öteki adresler (bölüm, ders, test) onlar için ana sayfaya düşer
+const YAZAR_ACIK = ['home', 'programlar', 'program', 'duzenle', 'atama', 'mentor', 'rapor'];
 
 function MentorKarti({ b }) {
   return (
@@ -173,17 +174,19 @@ export default function EgitimScreen({ c }) {
     const route = YAZAR_ACIK.includes(rota.view) ? rota : { view: 'home' };
     if (route.view === 'duzenle') return <EgitimEdit c={c} id={route.id} />;
     const sekmeler = (
-      <EgitimSekmeleri aktif={route.view === 'atama' || route.view === 'mentor' ? route.view : 'home'}
-        secenekler={[['home', 'Programlar'], ['atama', 'Atama'], ['mentor', 'Mentor']]} />
+      <EgitimSekmeleri aktif={['atama', 'mentor', 'rapor'].includes(route.view) ? route.view : 'home'}
+        secenekler={[['home', 'Programlar'], ['atama', 'Atama'], ['mentor', 'Mentor'], ['rapor', 'Rapor']]} />
     );
     if (route.view === 'atama') return <AtamaEkrani c={c} sekmeler={sekmeler} />;
     if (route.view === 'mentor') return <MentorEkrani c={c} sekmeler={sekmeler} />;
+    if (route.view === 'rapor') return <RaporEkrani c={c} sekmeler={sekmeler} />;
     return <EgitimAdmin programId={route.view === 'program' ? route.id : null} sekmeler={route.view === 'program' ? null : sekmeler} />;
   }
   const sekmeler = mentorVar
-    ? <EgitimSekmeleri aktif={rota.view === 'mentor' ? 'mentor' : 'home'} secenekler={[['home', 'Eğitimim'], ['mentor', 'Mentor']]} />
+    ? <EgitimSekmeleri aktif={rota.view === 'mentor' || rota.view === 'rapor' ? rota.view : 'home'} secenekler={[['home', 'Eğitimim'], ['mentor', 'Mentor'], ['rapor', 'Rapor']]} />
     : null;
   if (rota.view === 'mentor') return <MentorEkrani c={c} sekmeler={sekmeler} />;
+  if (rota.view === 'rapor') return <RaporEkrani c={c} sekmeler={sekmeler} />;
   if (rota.view === 'bolum') return <EgitimBolum c={c} id={rota.id} />;
   if (rota.view === 'ders') return <EgitimDers c={c} id={rota.id} />;
   if (rota.view === 'test') return <EgitimTest c={c} id={rota.id} />;

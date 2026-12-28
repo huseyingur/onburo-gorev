@@ -32,13 +32,20 @@ test('parseEgitimRoute: bozuk veya bilinmeyen adres ana sayfa olur', () => {
   }
 });
 
-test('routeAllowed: yalnızca yazarlar programlar, program, düzenleyici, atama ve rapor görünümlerini açar', () => {
-  for (const view of ['programlar', 'program', 'duzenle', 'atama', 'rapor']) {
+test('routeAllowed: yalnızca yazarlar programlar, program, düzenleyici ve atama görünümlerini açar', () => {
+  for (const view of ['programlar', 'program', 'duzenle', 'atama']) {
     assert.equal(routeAllowed({ view }, { isEditor: true, isMentor: false }), true, view + ' yazar');
     assert.equal(routeAllowed({ view }, { isEditor: false, isMentor: true }), false, view + ' mentor');
     assert.equal(routeAllowed({ view }, { isEditor: false, isMentor: false }), false, view + ' personel');
     assert.equal(routeAllowed({ view }, {}), false, view + ' boş yetki');
   }
+});
+
+test('routeAllowed: rapor yazarlara ve mentorlara açık (mentor yalnızca kendi personelini görür; bunu veritabanı sınırlar), personele kapalı', () => {
+  assert.equal(routeAllowed({ view: 'rapor' }, { isEditor: true, isMentor: false }), true);
+  assert.equal(routeAllowed({ view: 'rapor' }, { isEditor: false, isMentor: true }), true);
+  assert.equal(routeAllowed({ view: 'rapor' }, { isEditor: false, isMentor: false }), false);
+  assert.equal(routeAllowed({ view: 'rapor' }, {}), false);
 });
 
 test('routeAllowed: mentor sekmesi mentorlara ve yazarlara açık', () => {

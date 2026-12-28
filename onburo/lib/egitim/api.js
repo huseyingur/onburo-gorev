@@ -1,6 +1,6 @@
-/* Eğitim 2. aşama: veritabanı işlevlerinin (RPC) ince sarmalayıcıları. `db` Supabase istemcisidir; testlerde sahtesi verilir
+/* Eğitim 2. ve 3. aşama: veritabanı işlevlerinin (RPC) ince sarmalayıcıları. `db` Supabase istemcisidir; testlerde sahtesi verilir
    (test/helpers/fake-db.mjs). Doğru cevap, bölüm kilidi ve onay veritabanında denetlenir; burada yalnızca çağrı ve hata iletimi vardır.
-   RPC tablosu işlev adlarını ve parametre sırasını tutar; test/egitim-api.test.mjs bunu supabase/migration_v77.sql ile karşılaştırır. */
+   RPC tablosu işlev adlarını ve parametre sırasını tutar; test/egitim-api.test.mjs bunu supabase/migration_v77.sql ve migration_v84.sql ile karşılaştırır. */
 import { errText } from '../errtext.js';
 
 export const RPC = {
@@ -17,6 +17,8 @@ export const RPC = {
   topluAta: { ad: 'egitim_toplu_ata', args: ['p_group', 'p_start'] },
   atamaDegistir: { ad: 'egitim_atama_degistir', args: ['p_assignment', 'p_mentor', 'p_backup'] },
   atamaKapat: { ad: 'egitim_atama_kapat', args: ['p_assignment'] },
+  rapor: { ad: 'egitim_rapor', args: [] },
+  rozet: { ad: 'egitim_rozet', args: [] },
 };
 
 // Değerler RPC.args sırasıyla verilir; verilmeyen (undefined) null gider. Hata istemcinin nesnesiyle fırlatılır (rpcHata okur).
@@ -42,6 +44,8 @@ export const ata = ({ db, profileId, start, mentorId, backupId }) => cagir(db, '
 export const topluAta = ({ db, group, start }) => cagir(db, 'topluAta', group, start);
 export const atamaDegistir = ({ db, assignmentId, mentorId, backupId }) => cagir(db, 'atamaDegistir', assignmentId, mentorId, backupId);
 export const atamaKapat = ({ db, assignmentId }) => cagir(db, 'atamaKapat', assignmentId);
+export const rapor = ({ db }) => cagir(db, 'rapor');
+export const rozet = ({ db }) => cagir(db, 'rozet');
 
 // Ekrana gösterilecek hata metni. Sunucunun kendi Türkçe iletisi (P0001) aynen verilir; yetki, ağ ve teknik hatalar errText'in genel iletisidir.
 export function rpcHata(e) {

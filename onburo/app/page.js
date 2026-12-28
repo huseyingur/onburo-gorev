@@ -90,7 +90,7 @@ function Main() {
   const stopPreview = () => { setReadOnly(false); setEditing(null); setPreview(null); goto('roles'); };
 
   useLiveRefresh(session, hashPage, () => setVer(v => v + 1));
-  const { unCount, leaveCount, wikiCount, onayCount } = useBadges({ me, isMgr, isAdmin, ver, hashPage, catList });
+  const { unCount, leaveCount, wikiCount, onayCount, egitimCount } = useBadges({ me, isMgr, isAdmin, ver, hashPage, catList, egitimAcik: !pv && !isAdmin && !!me?.active });
   // Eğitim menüsü: ataması veya mentorluğu olanlara; önizlemede ve Yönetici / Manager için sorulmaz. Yenileme yalnızca Eğitim sayfası açıkken.
   const egitimVarRaw = useEgitimVar({ meId: me?.active ? me.id : null, skip: !!pv || isAdmin, ver: hashPage === 'egitim' ? ver : 0 });
   const egitimVar = pv ? false : egitimVarRaw;
@@ -152,7 +152,7 @@ function Main() {
 
   return (
     <>
-      <Shell page={page} isMgr={isMgr} isAdmin={isAdmin} can={can} group={view.user_group} egitimVar={egitimVar === true} userName={view.full_name || view.username} roleName={groupName(view)} unCount={unCount} annCount={c.pendingAnn} leaveCount={leaveCount} wikiCount={wikiCount} onayCount={onayCount} mineOpenCount={mineOpenCount} onSignOut={() => signOut()}>
+      <Shell page={page} isMgr={isMgr} isAdmin={isAdmin} can={can} group={view.user_group} egitimVar={egitimVar === true} userName={view.full_name || view.username} roleName={groupName(view)} unCount={unCount} annCount={c.pendingAnn} leaveCount={leaveCount} wikiCount={wikiCount} onayCount={onayCount} egitimCount={egitimVar === true ? egitimCount : 0} mineOpenCount={mineOpenCount} onSignOut={() => signOut()}>
         {!ok && PAGES[hashPage] && !(kortOnly(view.user_group) && hashPage === 'mine') && <div className="notice is-warn" role="alert">"{PAGES[hashPage].label}" sayfasını görme yetkiniz yok.</div>}
         {pv && <div className="notice is-warn previewbar" role="status"><b>Önizleme: {groupName(view)}</b><span>{view.full_name || view.username} · salt okunur</span><button type="button" className="btn sm push" onClick={stopPreview}>Önizlemeden çık</button></div>}
         {!pv && <NotifyPrompt />}
