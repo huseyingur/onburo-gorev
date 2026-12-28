@@ -50,7 +50,7 @@ run_sql "migration_v66.sql" "$ROOT/supabase/migration_v66.sql"
 run_sql "migration_v70.sql" "$ROOT/supabase/migration_v70.sql"
 run_sql "migration_v76.sql" "$ROOT/supabase/migration_v76.sql"
 run_sql "migration_v77.sql" "$ROOT/supabase/migration_v77.sql"
-run_sql "migration_v78.sql" "$ROOT/supabase/migration_v78.sql"
+run_sql "migration_v84.sql" "$ROOT/supabase/migration_v84.sql"
 
 node "$HERE/gen_block_cases.mjs" > "$WORK/blocks.sql"
 run_sql "wiki-blocks.json örnekleri" "$WORK/blocks.sql"

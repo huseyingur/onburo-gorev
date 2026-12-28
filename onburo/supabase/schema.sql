@@ -6938,7 +6938,7 @@ drop policy "egitim_foto_okuma" on storage.objects;
 create policy "egitim_foto_okuma" on storage.objects for select to authenticated
   using (bucket_id = 'egitim-foto' and ((select public.wiki_is_editor()) or (select public.egitim_foto_okunabilir(objects.name))));
 
--- ===== v78: Eğitim (onboarding) 3. aşama — rapor ve menü rozeti (migration_v78.sql ile aynı) =====
+-- ===== v84: Eğitim (onboarding) 3. aşama — rapor ve menü rozeti (migration_v84.sql ile aynı) =====
 -- ===== İç yardımcılar (tarayıcıya KAPALI) =====
 -- Gecikme kuralı TEK yerde: bölüm "devam" durumunda (test geçilmemiş) ve hedef tarihi bugünden (Europe/Nicosia) önceyse gecikmiştir.
 -- Testi geçip mentor onayı bekleyen, henüz başlamamış, hazırlanıyor ve tamamlanmış bölüm asla geciken sayılmaz. İzin günleri düşülmez.

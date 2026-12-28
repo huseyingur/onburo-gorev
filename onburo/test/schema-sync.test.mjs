@@ -1,5 +1,5 @@
 // schema.sql, migration dosyalarıyla aynı SQL'i içermeli (supabase/CLAUDE.md kuralı).
-// Yalnızca Bilgi Merkezi (v66) ve Eğitim (v70, v77, v78) migration'ları için denetlenir; eski dosyaların bir kısmı schema.sql'de yoktur.
+// Yalnızca Bilgi Merkezi (v66) ve Eğitim (v70, v77, v84) migration'ları için denetlenir; eski dosyaların bir kısmı schema.sql'de yoktur.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -47,11 +47,11 @@ test('schema.sql v77 bölümü başlığı var', () => {
   assert.match(read('schema.sql'), /^-- ===== v77: Eğitim/m)
 })
 
-test('schema.sql, migration_v78.sql gövdesini aynen içerir', () => {
+test('schema.sql, migration_v84.sql gövdesini aynen içerir', () => {
   const schema = read('schema.sql')
-  assert.ok(schema.includes(govde(read('migration_v78.sql'))), 'migration_v78.sql gövdesi schema.sql içinde bulunamadı (python3 ile sona yeniden yazın)')
+  assert.ok(schema.includes(govde(read('migration_v84.sql'))), 'migration_v84.sql gövdesi schema.sql içinde bulunamadı (python3 ile sona yeniden yazın)')
 })
 
-test('schema.sql v78 bölümü başlığı var', () => {
-  assert.match(read('schema.sql'), /^-- ===== v78: Eğitim/m)
+test('schema.sql v84 bölümü başlığı var', () => {
+  assert.match(read('schema.sql'), /^-- ===== v84: Eğitim/m)
 })

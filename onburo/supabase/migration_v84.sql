@@ -1,6 +1,6 @@
--- v78: Eğitim (onboarding) 3. aşama — rapor ve menü rozeti: egitim_rapor (Yönetici / Manager hepsini, mentor yalnızca kendi personelini görür),
+-- v84: Eğitim (onboarding) 3. aşama — rapor ve menü rozeti: egitim_rapor (Yönetici / Manager hepsini, mentor yalnızca kendi personelini görür),
 -- egitim_rozet (personelde geciken bölüm, mentorda onay bekleyen bölüm) ve durum / gecikme hesabının tek yerde toplanması.
--- UYGULAMA SIRASI: v77'den sonra (v70 ve v77 Eğitim aşamaları uygulanmış olmalı), Supabase > SQL Editor'de bir kez çalıştırın.
+-- UYGULAMA SIRASI: v77'den sonra (v70 ve v77 Eğitim aşamaları uygulanmış olmalı; v78–v83 arasındaki dosyalar bu işe bağlı değildir; v80 ve v81–v83 başka işlerdedir, v78–v79 hiç kullanılmadı), Supabase > SQL Editor'de bir kez çalıştırın.
 -- Kodu yayınlamadan ÖNCE çalıştırın (uygulama bu işlevlere dayanır).
 -- Yeni tablo yoktur. BU DOSYA İKİ MEVCUT İŞLEVİ DEĞİŞTİRİR (create or replace, imza ve çıktı aynı): public.egitim_benim() ve public.egitim_mentor_listesi()
 -- artık gecikme ve durum hesabını yeni yardımcılardan alır; çıktıları değişmez.
