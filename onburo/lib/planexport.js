@@ -1,7 +1,8 @@
 /* Haftalık planı .xlsx olarak yazar (ek bağımlılık yok). Saf fonksiyonlar.
    Düzen, yükleme okuyucusunun (shiftplan.js parsePlan) beklediği düzendir: indirilen dosya düzenlenip geri yüklenebilir.
-   Renklendirme: Rezidans bölümünde BLOK harfine göre (A/B/C), diğer bölümlerde Excel'in standart
-   İyi/Nötr/Kötü hücre stilleriyle (B=yeşil, A=sarı-kahve, OFF/izin=kırmızı); diğer kodlar (C, D, bileşik vb.) düz kalır. */
+   Renklendirme: izin/OFF her bölümde kırmızı. Rezidans bölümünde BLOK harfine göre (A/B/C), diğer bölümlerde Excel'in standart
+   İyi/Nötr hücre stilleriyle (A=sarı-kahve, B=yeşil) ve C=mor. Bileşik vardiyada sıra A, B, C (A + D, D + B);
+   diğer kodlar (tek başına D vb.) düz kalır. OFF günleri kalın, tüm hücreler ortalı. */
 import { zipStore } from './wiki/zip.js';
 import { addIso, rangeText } from './shiftplan.js';
 
@@ -10,6 +11,7 @@ const HEAD_FILL = 'D9E1F2';
 
 // styles.xml içindeki cellXfs sırası
 const BORDER = 1, HEAD = 2, DATE = 3, BOLD = 4, OFF = 5, A_STYLE = 6, B_STYLE = 7;
+const OFF_BOLD = 11, C_STYLE = 12;
 const BLOK_STYLE = { A: 8, B: 9, C: 10 };
 
 const esc = s => String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -24,14 +26,15 @@ const cellText = r => {
   return r.uncertain ? `${s} ?` : s;
 };
 
-// Rezidans'ta BLOK harfine göre; diğer bölümlerde yalnızca tek başına A/B vardiyasına ve izin/OFF'a renk; gerisi düz
+// İzin/OFF kırmızı; Rezidans'ta BLOK harfine göre; diğer bölümlerde A/B/C içeren vardiyaya renk (öncelik bu sırada); gerisi düz
 const styleFor = (r, residence) => {
   if (!r) return BORDER;
+  if (r.absence_code) return r.absence_code === 'OFF' ? OFF_BOLD : OFF;
   if (residence) return (r.block && BLOK_STYLE[r.block]) || BORDER;
-  if (r.absence_code) return OFF;
-  const single = !r.end_code || r.end_code === r.start_code;
-  if (single && r.start_code === 'A') return A_STYLE;
-  if (single && r.start_code === 'B') return B_STYLE;
+  const codes = [r.start_code, r.end_code];
+  if (codes.includes('A')) return A_STYLE;
+  if (codes.includes('B')) return B_STYLE;
+  if (codes.includes('C')) return C_STYLE;
   return BORDER;
 };
 
@@ -71,9 +74,9 @@ export function planXlsx({ weekStart, staff, rows, types = {}, stats = {}, notes
     }
   }
 
-  // Sağdaki vardiya saatleri (M, N): A/B kodları kendi renkleriyle, diğerleri düz
+  // Sağdaki vardiya saatleri (M, N): A/B/C kodları kendi renkleriyle, diğerleri düz
   Object.values(types).sort((a, b) => a.sort - b.sort).forEach((t, i) => {
-    put(3 + i, 13, t.code, t.code === 'A' ? A_STYLE : t.code === 'B' ? B_STYLE : BORDER);
+    put(3 + i, 13, t.code, t.code === 'A' ? A_STYLE : t.code === 'B' ? B_STYLE : t.code === 'C' ? C_STYLE : BORDER);
     put(3 + i, 14, rangeText(t, t), BORDER);
   });
   notes.split('\n').filter(x => x.trim()).forEach((line, i) => put(3 + i, 16, line.trim()));
@@ -89,13 +92,13 @@ export function planXlsx({ weekStart, staff, rows, types = {}, stats = {}, notes
   const ML = `${NS}/spreadsheetml/2006/main`;
   const side = n => `<${n} style="thin"/>`;
 
-  // fontId: 0 normal, 1 bold, 2 nötr(kahve) A, 3 iyi(yeşil) B, 4 kötü(kırmızı) OFF
-  const fontsXml = `<font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><color rgb="FF9C6500"/><sz val="11"/><name val="Calibri"/></font><font><color rgb="FF006100"/><sz val="11"/><name val="Calibri"/></font><font><color rgb="FF9C0006"/><sz val="11"/><name val="Calibri"/></font>`;
-  // fillId: 0 yok, 1 başlık mavisi, 2 OFF(kırmızı), 3 A(sarı-kahve), 4 B(yeşil), 5 BLOK-A(mavi), 6 BLOK-B(sarı), 7 BLOK-C(turuncu)
-  const fillHex = ['none', HEAD_FILL, 'FFC7CE', 'FFEB9C', 'C6EFCE', '00B0F0', 'FFFF00', 'FFC000'];
+  // fontId: 0 normal, 1 bold, 2 nötr(kahve) A, 3 iyi(yeşil) B, 4 kötü(kırmızı) OFF, 5 kalın kırmızı, 6 mor C
+  const fontsXml = `<font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><color rgb="FF9C6500"/><sz val="11"/><name val="Calibri"/></font><font><color rgb="FF006100"/><sz val="11"/><name val="Calibri"/></font><font><color rgb="FF9C0006"/><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FF9C0006"/><sz val="11"/><name val="Calibri"/></font><font><color rgb="FF3F3A9E"/><sz val="11"/><name val="Calibri"/></font>`;
+  // fillId: 0 yok, 1 başlık mavisi, 2 OFF(kırmızı), 3 A(sarı-kahve), 4 B(yeşil), 5 BLOK-A(mavi), 6 BLOK-B(sarı), 7 BLOK-C(turuncu), 8 C(mor)
+  const fillHex = ['none', HEAD_FILL, 'FFC7CE', 'FFEB9C', 'C6EFCE', '00B0F0', 'FFFF00', 'FFC000', 'DDD9F7'];
   const fillsXml = fillHex.map(f => f === 'none' ? '<fill><patternFill patternType="none"/></fill>' : `<fill><patternFill patternType="solid"><fgColor rgb="FF${f}"/></patternFill></fill>`).join('');
   const bordersXml = ['<border><left/><right/><top/><bottom/><diagonal/></border>', `<border>${['left', 'right', 'top', 'bottom'].map(side).join('')}<diagonal/></border>`].join('');
-  const xf = (font, fillId, borderId, fmt = 0) => `<xf numFmtId="${fmt}" fontId="${font}" fillId="${fillId}" borderId="${borderId}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>`;
+  const xf = (font, fillId, borderId, fmt = 0) => `<xf numFmtId="${fmt}" fontId="${font}" fillId="${fillId}" borderId="${borderId}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>`;
   const cellXfsList = [
     xf(0, 0, 0),       // 0 PLAIN
     xf(0, 0, 1),       // 1 BORDER
@@ -108,6 +111,8 @@ export function planXlsx({ weekStart, staff, rows, types = {}, stats = {}, notes
     xf(0, 5, 1),       // 8 BLOK A (mavi)
     xf(0, 6, 1),       // 9 BLOK B (sarı)
     xf(0, 7, 1),       // 10 BLOK C (turuncu)
+    xf(5, 2, 1),       // 11 OFF_BOLD (kalın kırmızı)
+    xf(6, 8, 1),       // 12 C_STYLE (mor)
   ];
 
   const files = {
@@ -115,7 +120,7 @@ export function planXlsx({ weekStart, staff, rows, types = {}, stats = {}, notes
     '_rels/.rels': `<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     'xl/workbook.xml': `<workbook xmlns="${ML}" xmlns:r="${NS}/officeDocument/2006/relationships"><sheets><sheet name="${sheetName}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
     'xl/_rels/workbook.xml.rels': `<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${NS}/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
-    'xl/styles.xml': `<styleSheet xmlns="${ML}"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd\\.mm\\.yyyy"/></numFmts><fonts count="5">${fontsXml}</fonts><fills count="${fillHex.length}">${fillsXml}</fills><borders count="2">${bordersXml}</borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="${cellXfsList.length}">${cellXfsList.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
+    'xl/styles.xml': `<styleSheet xmlns="${ML}"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd\\.mm\\.yyyy"/></numFmts><fonts count="7">${fontsXml}</fonts><fills count="${fillHex.length}">${fillsXml}</fills><borders count="2">${bordersXml}</borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="${cellXfsList.length}">${cellXfsList.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
     'xl/worksheets/sheet1.xml': `<worksheet xmlns="${ML}"><sheetViews><sheetView workbookViewId="0"><pane xSplit="3" ySplit="2" topLeftCell="D3" state="frozen"/></sheetView></sheetViews><cols>${width(1, 1, 3)}${width(2, 2, 26)}${width(3, 3, 22)}${width(4, 10, 16)}${width(11, 13, 5)}${width(14, 14, 13)}${width(16, 16, 50)}</cols><sheetData>${sheetData}</sheetData><pageSetup orientation="landscape" paperSize="9"/></worksheet>`
   };
   const enc = new TextEncoder();
