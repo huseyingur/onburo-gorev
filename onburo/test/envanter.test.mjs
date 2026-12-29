@@ -1,0 +1,67 @@
+// Envanter hesabı ve görev bağlantıları testleri: node --test test/*.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { envHafta, beklenenGiris, paketeYuvarla, paketKati, toplamEldeki, oneri, tuketim } from '../lib/envanter/hesap.js';
+import { LINKLER } from '../lib/envanter/link.js';
+
+const bileklik = { tur: 'yogunluk', paket: 50, minimum: 500, kisi_basi: 1 };
+const cakmak = { tur: 'sabit', paket: 50, minimum: 50, talep_miktari: 200 };
+
+test('envHafta: pazar gelecek haftaya, pazartesi ve sonrası aynı haftaya', () => {
+  assert.equal(envHafta('2027-01-03'), '2027-01-04');
+  assert.equal(envHafta('2027-01-04'), '2027-01-04');
+  assert.equal(envHafta('2027-01-09'), '2027-01-04');
+});
+
+test('beklenenGiris: liste yoksa null, yalnız haftanın girişleri (yetişkin + çocuk)', () => {
+  assert.equal(beklenenGiris([], '2027-01-04'), null);
+  assert.equal(beklenenGiris([
+    { arrival: '2027-01-03', adults: 5, children: 0 },
+    { arrival: '2027-01-04', adults: 2, children: 1 },
+    { arrival: '2027-01-10', adults: 1, children: null },
+    { arrival: '2027-01-11', adults: 7, children: 0 }
+  ], '2027-01-04'), 4);
+});
+
+test('paketeYuvarla ve paketKati', () => {
+  assert.equal(paketeYuvarla(75, 50), 100);
+  assert.equal(paketeYuvarla(100, 50), 100);
+  assert.equal(paketeYuvarla(0, 50), 0);
+  assert.equal(paketeYuvarla(-20, 50), 0);
+  assert.equal(paketKati(75, 50), false);
+  assert.equal(paketKati(100, 50), true);
+});
+
+test('toplamEldeki: departman sayımları ürün başına toplanır', () => {
+  assert.deepEqual([...toplamEldeki([{ urun_id: 1, adet: 30 }, { urun_id: 2, adet: 0 }, { urun_id: 1, adet: 20 }])], [[1, 50], [2, 0]]);
+});
+
+test('oneri: yoğunluk', () => {
+  assert.equal(oneri(bileklik, { eldeki: 500, giris: 1200, pay: 300 }), 1500);
+  assert.equal(oneri(bileklik, { eldeki: 500, giris: null, pay: 300 }), null);
+  assert.equal(oneri(bileklik, { eldeki: 5000, giris: 1200, pay: 300 }), 0);
+  assert.equal(oneri({ ...bileklik, kisi_basi: 2 }, { eldeki: 500, giris: 100, pay: 0 }), 200);
+});
+
+test('oneri: sabit (giriş listesi gerekmez)', () => {
+  assert.equal(oneri(cakmak, { eldeki: 50, giris: null, pay: 0 }), 200);
+  assert.equal(oneri(cakmak, { eldeki: 51, giris: null, pay: 0 }), 0);
+  assert.equal(oneri({ ...cakmak, talep_miktari: 75 }, { eldeki: 0, giris: null, pay: 0 }), 100);
+});
+
+test('tuketim: önceki + gelen - şimdiki; sayım eksikse null', () => {
+  assert.equal(tuketim(500, 1500, 700), 1300);
+  assert.equal(tuketim(null, 1500, 700), null);
+  assert.equal(tuketim(500, 1500, null), null);
+});
+
+test('LINKLER: görev bağlantıları', () => {
+  assert.deepEqual(Object.fromEntries(Object.entries(LINKLER).map(([k, v]) => [k, v.hash])), {
+    'sayim:resepsiyon': 'envanter/sayim/resepsiyon',
+    'sayim:bellboy_buggy': 'envanter/sayim/bellboy_buggy',
+    'sayim:rezidans': 'envanter/sayim/rezidans',
+    talep: 'envanter/talep',
+    teslim: 'envanter/teslim'
+  });
+  assert.ok(Object.values(LINKLER).every(v => v.label));
+});
