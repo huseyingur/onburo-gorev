@@ -13,7 +13,7 @@ export function beklenenGiris(rows, hafta) {
 }
 
 // Paket katına yukarı yuvarlar; sıfırın altı 0
-export const paketeYuvarla = (n, paket) => n > 0 ? Math.ceil(n / paket) * paket : 0;
+export const paketeYuvarla = (n, paket) => n > 0 ? Math.ceil(n / paket - 1e-9) * paket : 0; // 1e-9: ondalıklı kişi başı adedin kayan nokta fazlası
 export const paketKati = (n, paket) => n % paket === 0;
 
 // Departman sayımlarını ürün başına toplar
