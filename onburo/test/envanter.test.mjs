@@ -41,7 +41,7 @@ test('oneri: yoğunluk', () => {
   assert.equal(oneri(bileklik, { eldeki: 500, giris: null, pay: 300 }), null);
   assert.equal(oneri(bileklik, { eldeki: 5000, giris: 1200, pay: 300 }), 0);
   assert.equal(oneri({ ...bileklik, kisi_basi: 2 }, { eldeki: 500, giris: 100, pay: 0 }), 200);
-  assert.equal(oneri({ ...bileklik, kisi_basi: 1.1 }, { eldeki: 500, giris: 500, pay: 0 }), 550); // kayan nokta fazlası paket eklemez
+  assert.equal(oneri({ ...bileklik, minimum: 0, kisi_basi: 1.1 }, { eldeki: 0, giris: 500, pay: 0 }), 550); // kayan nokta fazlası paket eklemez
 });
 
 test('oneri: sabit (giriş listesi gerekmez)', () => {
