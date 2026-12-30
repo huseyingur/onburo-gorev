@@ -1,6 +1,7 @@
 /* Rezervasyon listesi ve nöbetçi müdür Excel okuyucu. Saf fonksiyonlar. */
 import { addIso, normName } from './shiftplan';
 import { monday } from './util';
+import { ratio } from './checkin/text';
 
 const text = v => (v === null || v === undefined ? '' : String(v).replace(/\s+/g, ' ').trim());
 const num = v => Math.max(0, Math.trunc(Number(v) || 0));
@@ -63,4 +64,19 @@ export function parseDuty(sheets) {
   }
   if (!byDate.size) throw new Error('Dosyada nöbet satırı bulunamadı.');
   return [...byDate.values()].sort((a, b) => a.duty_date.localeCompare(b.duty_date));
+}
+
+/* Excel'den okunan nöbet satırlarını Müdür Yönetimi roster'ı ile eşler. Excel'deki Görevi/Telefon
+   göz ardı edilir: unvan ve telefon her zaman roster'daki kayıttan gelir (tek yerden yönetim).
+   Tam eşleşme olmazsa en yakın 3 öneri (ratio() > 0.5) döner; admin ekranda seçer. */
+export function matchDutyRoster(rows, roster) {
+  const active = roster.filter(r => r.is_active);
+  const byKey = new Map(active.map(r => [normName(r.full_name), r]));
+  return rows.map(row => {
+    const exact = byKey.get(normName(row.full_name));
+    if (exact) return { duty_date: row.duty_date, full_name: row.full_name, manager_id: exact.id, suggestions: [] };
+    const suggestions = active.map(r => ({ r, score: ratio(normName(row.full_name), normName(r.full_name)) }))
+      .filter(x => x.score > 0.5).sort((a, b) => b.score - a.score).slice(0, 3).map(x => x.r);
+    return { duty_date: row.duty_date, full_name: row.full_name, manager_id: null, suggestions };
+  });
 }
