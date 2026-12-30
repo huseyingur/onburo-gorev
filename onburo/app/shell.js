@@ -18,6 +18,7 @@ export const PAGES = {
   ops: { label: 'Haftalık Durum', short: 'Haftalık', group: 'Operasyon' },
   groups: { label: 'Gruplar', short: 'Gruplar', group: 'Operasyon' },
   bilgi: { label: 'Duyuru Merkezi', short: 'Duyuru', group: 'Operasyon' },
+  envanter: { label: 'Envanter', short: 'Envanter', group: 'Operasyon', need: 'envanter' }, // MODULES'te yok: Rol yetkilerinden kapatılmaz; kurallar v86 RLS'te
   kort: { label: 'Kort Rezervasyon', short: 'Kort', group: 'Kort Rezervasyon', need: 'kort' },
   handover: { label: 'Vardiya Notları', short: 'Notlar', group: 'Vardiya' },
   kapat: { label: 'Vardiyayı Kapat', short: 'Devir', group: 'Vardiya' },
@@ -56,6 +57,7 @@ export const allowed = (key, isMgr, isAdmin, can, group, egitimVar = false) => {
   if (!p) return false;
   if (kortOnly(group)) return key === 'kort' || key === 'settings';
   if (p.need === 'kort') { if (!KORT_GROUPS.includes(group)) return false; }
+  else if (p.need === 'envanter') { if (group === 'gr' || (!isMgr && !teamOf(group))) return false; } // kort yukarıda elendi
   else if (p.need === 'egitim') { if (!(isAdmin || egitimVar)) return false; }
   else if (p.need === 'resepsiyon') { if (!isMgr && ['rezidans', 'bellboy_buggy'].includes(teamOf(group))) return false; }
   else if (p.need && !(p.need === 'mgr' ? isMgr : isAdmin)) return false;

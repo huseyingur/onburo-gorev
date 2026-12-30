@@ -1,0 +1,105 @@
+'use client';
+/* Envanter sayfası: #envanter/<sekme>/<ekip>. Sekmeler role göre; kurallar veritabanında da zorunlu (v86) */
+import { useState } from 'react';
+import { supabase } from '../lib/supabase';
+import { envHafta } from '../lib/envanter/hesap';
+import { todayStr, addDays, fmtD, fmtDT, teamOf } from '../lib/util';
+import { useLoad, Loaded } from './data';
+import { useHashRest } from './shell';
+import { Segmented, Empty, Msg, toast, errText } from './ui';
+import { UrunlerTab, EKIPLER } from './envanter-urun';
+
+// Talep, Teslim ve Geçmiş sekmeleri eklendikçe bu listeye girer (bellteam: Talep, Teslim; yönetim: hepsi)
+const SEKMELER = [
+  { key: 'sayim', label: 'Sayım', gorur: () => true },
+  { key: 'urunler', label: 'Ürünler', gorur: c => c.isMgr }
+];
+
+export function EnvanterPage({ c }) {
+  const [istenenSekme, istenenEkip] = useHashRest().split('/');
+  const sekmeler = SEKMELER.filter(x => x.gorur(c));
+  const sekme = sekmeler.some(x => x.key === istenenSekme) ? istenenSekme : 'sayim';
+  // Departman personeli adres ne derse desin yalnız kendi departmanını sayar; yönetim seçer
+  const kendi = teamOf(c.me.user_group);
+  const ekip = c.isMgr ? (Object.hasOwn(EKIPLER, istenenEkip) ? istenenEkip : kendi || 'resepsiyon') : kendi;
+  const hafta = envHafta(todayStr());
+  return (<>
+    {sekmeler.length > 1 && (
+      <div className="toolbar">
+        <Segmented label="Envanter bölümü" value={sekme} options={sekmeler.map(x => [x.key, x.label])} onChange={k => { window.location.hash = `envanter/${k}`; }} />
+      </div>)}
+    {sekme === 'urunler' ? <UrunlerTab c={c} /> : (<>
+      <div className="toolbar">
+        {c.isMgr
+          ? <Segmented label="Departman" value={ekip} options={Object.entries(EKIPLER)} onChange={k => { window.location.hash = `envanter/sayim/${k}`; }} />
+          : <b>{EKIPLER[ekip]}</b>}
+        <span className="meta">{fmtD(hafta)} – {fmtD(addDays(hafta, 6))} haftası</span>
+      </div>
+      <Sayim key={`${hafta}|${ekip}`} c={c} hafta={hafta} ekip={ekip} />
+    </>)}
+  </>);
+}
+
+async function loadSayim(hafta, ekip) {
+  const [urun, sayim, satir] = await Promise.all([
+    supabase.from('env_urun').select('id,ad,paket').eq('aktif', true).contains('ekipler', [ekip]).order('ad'),
+    supabase.from('env_sayim').select('created_by,created_at').eq('hafta', hafta).eq('ekip', ekip),
+    supabase.from('env_sayim_satir').select('urun_id,adet').eq('hafta', hafta).eq('ekip', ekip)
+  ]);
+  const error = urun.error || sayim.error || satir.error;
+  if (error) throw error;
+  return { urunler: urun.data, kayit: sayim.data[0] || null, adet: Object.fromEntries(satir.data.map(x => [x.urun_id, String(x.adet)])) };
+}
+
+function Sayim({ c, hafta, ekip }) {
+  const s = useLoad(() => loadSayim(hafta, ekip), c.ver, [hafta, ekip], { urunler: [], kayit: null, adet: {} });
+  const [yazilan, setYazilan] = useState({}); // yalnız elle değişen kutular; gerisi kayıtlı sayımdan gelir
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const { urunler, kayit, adet } = s.data;
+  const deger = id => yazilan[id] ?? adet[id] ?? '';
+
+  const kaydet = async e => {
+    e.preventDefault();
+    // Boş kutu 0 demek değildir
+    const bos = urunler.filter(u => !deger(u.id).trim());
+    if (bos.length) return setMsg(`${bos.length} ürün boş: ${bos.map(u => u.ad).join(', ')}. Elde yoksa 0 yazın.`);
+    const hatali = urunler.filter(u => !/^\d{1,9}$/.test(deger(u.id).trim()));
+    if (hatali.length) return setMsg(`Yalnız tam sayı yazın: ${hatali.map(u => u.ad).join(', ')}.`);
+    setBusy(true); setMsg('');
+    const { error } = await supabase.rpc('env_sayim_kaydet', {
+      p_hafta: hafta, p_ekip: ekip,
+      p_satirlar: urunler.map(u => ({ urun_id: u.id, adet: Number(deger(u.id)) }))
+    });
+    setBusy(false);
+    if (error) setMsg(errText(error));
+    else {
+      // Yazılanlar artık kayıtlı sayım: başkasının sonraki kaydı ekrana yansıyabilsin
+      s.setData(d => ({ ...d, adet: Object.fromEntries(urunler.map(u => [u.id, String(Number(deger(u.id)))])) }));
+      setYazilan({});
+      toast('Sayım kaydedildi.');
+    }
+    c.bump(); // hata "ürün listesi değişti" olabilir: liste her durumda yenilenir
+  };
+
+  return (
+    <Loaded s={s}>
+      {!urunler.length ? <Empty title="Sayılacak ürün yok">Ürün listesine bu departman için ürün eklenince burada görünür.</Empty> : (
+        <form onSubmit={kaydet} noValidate>
+          {kayit && <p className="meta">Kaydedildi: {fmtDT(kayit.created_at)}{c.names[kayit.created_by] ? ` · ${c.names[kayit.created_by]}` : ''}</p>}
+          <table className="rtable">
+            <thead><tr><th>Ürün</th><th>Eldeki adet</th></tr></thead>
+            <tbody>{urunler.map(u => (
+              <tr key={u.id}>
+                <td className="lead">{u.ad}{u.paket > 1 && <span className="meta"> · paket {u.paket}</span>}</td>
+                <td data-label="Eldeki adet"><input className="num" inputMode="numeric" autoComplete="off" maxLength={9} disabled={busy} aria-label={`${u.ad}: eldeki adet`}
+                  value={deger(u.id)} onChange={e => { setYazilan(x => ({ ...x, [u.id]: e.target.value })); setMsg(''); }} /></td>
+              </tr>))}
+            </tbody>
+          </table>
+          <Msg>{msg}</Msg>
+          <div className="actions"><button className="btn" disabled={busy}>Sayımı kaydet</button></div>
+        </form>)}
+    </Loaded>
+  );
+}
