@@ -19,7 +19,10 @@ export function DaySummary({ c }) {
     const events = d.events.filter(e => e.event_date === date);
     const s = d.rows.length ? dayStats(d.rows, date, events.length, d.rules, d.groupDefs) : null;
     const rows = s ? [['Doluluk', `%${s.occupancy}`], ['Giriş', s.arrivals.rooms], ['Çıkış', s.departures.rooms], ['VIP', s.vip.rooms], ['Balayı', s.honeymoon.rooms], ['Yoğunluk', `${s.score} · ${s.level}`]] : [];
-    rows.push(['Nöbetçi müdür', d.duty.find(x => x.duty_date === date)?.full_name || '—']);
+    const dutyMgr = d.duty.find(x => x.duty_date === date);
+    rows.push(['Nöbetçi müdür', dutyMgr
+      ? <>{dutyMgr.full_name}{dutyMgr.phone && <> · <a href={`tel:${dutyMgr.phone.replace(/\s/g, '')}`}>{dutyMgr.phone}</a></>}</>
+      : '—']);
     body = (<>
       {!s && <p className="meta">Bu hafta için rezervasyon listesi yok.</p>}
       <dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
