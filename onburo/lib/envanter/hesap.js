@@ -37,6 +37,9 @@ export const tuketim = (oncekiToplam, oncekiGelen, simdiToplam) =>
 // Ürünün sayım satırları; ürünü artık saymayan departmanınki alınmaz
 export const urunSatirlari = (satirlar, urun) => satirlar.filter(s => s.urun_id === urun.id && urun.ekipler.includes(s.ekip));
 
+// Ürün başına eldeki toplam: yalnız ürünü sayan departmanların satırları
+export const sayanEldeki = (urunler, satirlar) => toplamEldeki(urunler.flatMap(u => urunSatirlari(satirlar, u)));
+
 // Ürünün toplam sayımı; sayan departmanlardan birinin sayımı yoksa null
 export function tamToplam(satirlar, urun) {
   const kendi = urunSatirlari(satirlar, urun);

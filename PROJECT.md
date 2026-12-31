@@ -2,7 +2,7 @@
 
 - **Repo:** https://github.com/huseyingur/onburo-gorev (MIT license; moved from `hgfom2/onburo-gorev`)
 - **Live:** https://onburo-gorev.vercel.app
-- **Last updated:** 2026-12-19, latest migration `v68` (v68: İletişim tasks are not auto-assigned to supervisor / manager / admin; v67: task-assignment rules and automatic closing of İletişim tasks; v66: Bilgi Merkezi, §11.4; v65: Misafir&Takip category removed; v58 / v59: leave requests; v60: task levels and role power replaced by allowed groups). The repo was last fully rescanned on 2026-12-18 (files, migrations, `schema.sql`, tests). Of the review findings (§10) only the ones marked *re-checked 2026-12-18* were compared with the code again; the rest date from `v40` (2026-12-06)
+- **Last updated:** 2026-12-31, latest migration `v86` (Envanter, §11.6). Earlier note, 2026-12-19: (v68: İletişim tasks are not auto-assigned to supervisor / manager / admin; v67: task-assignment rules and automatic closing of İletişim tasks; v66: Bilgi Merkezi, §11.4; v65: Misafir&Takip category removed; v58 / v59: leave requests; v60: task levels and role power replaced by allowed groups). The repo was last fully rescanned on 2026-12-18 (files, migrations, `schema.sql`, tests). Of the review findings (§10) only the ones marked *re-checked 2026-12-18* were compared with the code again; the rest date from `v40` (2026-12-06)
 - **Scope:** source code, SQL and config in the repo only. The app was not run and the live Supabase / Vercel settings were not inspected, so anything marked *verify* depends on those.
 - **Database rules:** `onburo/supabase/CLAUDE.md`.
 - **Companion file:** `CLAUDE.md` holds the short working rules for AI assistants. This file is the long-form description.
@@ -66,6 +66,7 @@ onburo-gorev/
     │   ├── duty.js               ← channel duty card, channel editor, take-over notice
     │   ├── devir.js              ← "Vardiyayı Kapat" screen, carried-over banner, "Vardiya Devirleri" tracking
     │   ├── checkin.js, kayit.js, eksik.js  ← Vardiya Kontrolleri (voucher ↔ PMS, kayıt belgesi, eksik bilgi); checkin-onay.js pending list and Vardiyayı Kapat card; checkin-map.js room-type map; onaybar.js manager approval; pdfsave.js PDF download
+    │   ├── envanter.js, envanter-urun.js, envanter-talep.js, envanter-gecmis.js ← Envanter: weekly count, products, depot request / delivery, history
     │   ├── groups.js             ← BEO groups, PDF import, group task rules
     │   ├── plan.js               ← shift plan, Excel import, staff matching, staff list and card
     │   ├── planning.js           ← LeavePage, AutoPage (auto-assign settings), GenPage (shift generator page)
@@ -105,6 +106,7 @@ onburo-gorev/
     │   ├── hotelstats.js         ← occupancy, density score, VIP rules, groups (pure)
     │   ├── beo.js                ← BEO PDF → group form fields
     │   ├── checkin/, kayit/, eksik/, nav.js ← Check-in Kontrol engine (eksik/: missing-info detection and report; nav.js: sidebar blocks): name / voucher parsing, comparison, PMS Excel reader, report model (pure)
+    │   ├── envanter/             ← Envanter pure calculations (`hesap.js`) and task link targets (`link.js`)
     │   ├── onay.js               ← approver rank for report approval (mirrors SQL `onay_sira()`)
     │   ├── pdf.js                ← jsPDF report builder
     │   ├── presence.js           ← usage tracking calculations (pure)
@@ -149,9 +151,10 @@ onburo-gorev/
 | Eğitim stage 2 (v77) | `egitim_assignments` (one open per person, mentor, backup), `egitim_section_progress` (opened, `due_on`, test passed, mentor OK), `egitim_subsection_progress` (completed / excluded), `egitim_answers`, `egitim_tests` + `egitim_test_items` (drawn questions, score). Browser: select-only; writes only through `egitim_*` functions |
 | Eğitim stage 3 (v84) | no new table; functions `egitim_rapor()`, `egitim_rozet()` (browser) and `egitim_durum_hesapla()`, `egitim_geciken_mi()` (internal) |
 | Eğitim (v70) | `egitim_programs` (one active program per position), `egitim_sections` (main sections, `target_days`, `test_size`), `egitim_subsections` (lessons: blocks), `egitim_questions` (options, `correct_option`, `test_only`), `egitim_drafts` (one draft per section, optimistic lock) |
+| Envanter (v86) | `env_urun` (product list), `env_sayim` + `env_sayim_satir` (weekly count per team), `env_talep` + `env_talep_satir` (depot request and delivery); `tasks.link`, `templates.link` |
 | Court | `court_apartments`, `court_reservations`, `court_log` (v75) |
 | Other | `app_presence`, `handover_notes`, `announcements`, `announcement_reads`, `announcement_files`, `audit_log`, `login_attempts` (service role only) |
-| Storage | `kasa-raporlari` (JPEG, 2 MB), `bilgilendirme-ekleri` (JPG / PNG / PDF, 5 MB), `wiki-foto` (JPEG, 2 MB); all private |
+| Storage | `kasa-raporlari` (JPEG, 2 MB), `bilgilendirme-ekleri` (JPG / PNG / PDF, 5 MB), `wiki-foto` (JPEG, 2 MB), `envanter-belge` (JPEG / PDF, 5 MB); all private |
 
 Key functions and triggers: `my_role`, `my_user_group`, `group_ok`, `can_do`, `has_perm`, `leave_team`, `cat_visible`, `norm_name`; `guard_task_update`, `guard_task_others`, `guard_item_update`, `guard_group_update`, `guard_announcement`, `guard_leave`; `check_*_assignee`; `copy_template_items`; `sync_task_from_items`; `stamp_task_completion`, `stamp_announcement`, `flag_auto_assign`; `audit_row`; RPCs `generate_group_tasks`, `import_shift_plan`, `apply_plan_assignments`, `import_reservations`, `publish_shift_draft`, `add_manual_leave`; channel duty `apply_channel_assignments`, `claim_channel`, `duty_pool`; shift closing `devir_durum`, `devir_onizleme`, `devir_ver`, `devir_al`, `devir_iade`, `devir_notu_kapat`; check-in approval `onaya_gonder`, `onay_karar`, `onay_sira`, `kb_iptal`, `purge_checkin_reports`; `my_team`, `task_mine`; Bilgi Merkezi `wiki_publish`, `wiki_valid_blocks`, `wiki_is_editor`, `wiki_pages_audit`.
 
@@ -192,6 +195,7 @@ Module permissions (`role_permissions`, group × module → view / add / edit / 
 | egitim | Eğitim | Yönetici / Manager (`role = 'admin'`): positions `#egitim`, program tree `#egitim/program/<id>`, section editor `#egitim/duzenle/<section>`, ZIP backup, `#egitim/atama`, `#egitim/mentor`, `#egitim/rapor`. Staff with an assignment and mentors with mentees: `#egitim`, `#egitim/bolum|ders|test/<id>`, `#egitim/mentor`, `#egitim/rapor` (mentors only; their own mentees) (group Günlük, not a permission module; the menu item shows only to them) |
 | mine | Bugün | everyone; also tasks where only a sub-item is assigned, open follow-ups, day summary, channel duty, quick task |
 | ops | Haftalık Operasyon | per permission `operasyon` (data from Weekly Setup) |
+| envanter | Envanter | group Operasyon, not a permission module: management and the Resepsiyon / Bellteam / Rezidans teams (not `gr`, `kort`); tabs Sayım (all), Talep and Teslim (management, Bellteam), Ürünler and Geçmiş (management) |
 | bilgi | Duyuru Merkezi | per permission |
 | shift | Vardiya Görevleri | per permission `vardiya` |
 | plan | Shift | per permission `vardiya_plani`; managers import / configure |
@@ -227,6 +231,7 @@ The old `request` page (Misafir Talep ve Takip) is gone; guest requests are crea
 - **Eksik bilgi kontrolü (v69):** `eb_sessions` / `eb_entries`; status changes only via `onaya_gonder('eksik')`, `onay_karar`, `eb_iptal`; missing ID = TC and passport both empty, missing phone = contact phone empty (values are never stored, only empty / filled); markets in `checkin_settings.excluded_markets` are skipped; every Tamamlandı entry must appear in a fresh Excel check (`guncel`) before the session can go to approval, and a returned (`geri`) session loses `guncel`; entries stamp `updated_by` / `updated_at` by trigger.
 - **Check-in reports (v46, v47):** sessions go `acik` → `bekliyor` → `onaylandi` or `geri`; the approver must be supervisor rank or higher, must not be one of the preparers, and must outrank the highest-ranked preparer (an admin may approve an admin's report); ranks: supervisor 2, manager 3, admin 4 (`onay_sira`, mirrored in `lib/onay.js`). Raw PDF / Excel files are not stored; result rows are deleted after the retention period (default 30 days, approved reports 1 year; cron runs `purge_checkin_reports`).
 - **Shift generator:** drafts live in `shift_drafts`; `publish_shift_draft` replaces the week's `staff_plan` rows for the people in the draft and runs auto-assignment.
+- **Envanter (v86):** on Sunday each team counts its own products; on Monday management opens one weekly request (extra requests any day); Bellteam or management receive it once, with the signed delivery document (photo or PDF, required). Suggested amount: occupancy products = (expected arrivals + extra) × per person + minimum − on hand; fixed products = the set amount when on hand ≤ minimum; rounded up to whole packs. On hand counts only the teams that currently count the product. Expected arrivals come from the week's reservation list, otherwise typed by hand. Short deliveries are recorded, not re-ordered automatically. A task or recurring task can carry a link (count per team, request, delivery): open tasks show a button to the page and are completed when that work is saved (manual completion still works; tasks with sub-items are not auto-completed).
 - **Late:** open and `due_at` in the past.
 - **Cancel:** reason ≥ 3 characters (DB constraint).
 - **Completion stamp:** `completed_by` / `completed_at` are written by the database (`stamp_task_completion`).
@@ -247,7 +252,7 @@ The old `request` page (Misafir Talep ve Takip) is gone; guest requests are crea
 | `CRON_SECRET` | ✔ | Bearer token the cron endpoint checks |
 | `RESEND_API_KEY`, `MAIL_FROM`, `APP_URL` | optional | Morning reminder emails |
 
-**New install:** create a Supabase project → run `supabase/schema.sql` (it now contains everything through v75 and the shift generator / staff card; do not run v33–v39 and do not run old migration files on top) → load the apartment list into `court_apartments` (from a backup or CSV; without it no court reservation can be saved) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
+**New install:** create a Supabase project → run `supabase/schema.sql` (it now contains everything through v86 and the shift generator / staff card; do not run v33–v39 and do not run old migration files on top) → load the apartment list into `court_apartments` (from a backup or CSV; without it no court reservation can be saved) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
 
 **Schedule (`onburo/vercel.json`):** daily 07:00 Europe/Nicosia, `GET /api/cron`, checks `CRON_SECRET`. Generates today's tasks (with catch-up), runs auto-assignment and channel duty distribution, sends reminder emails, deletes old audit / login-attempt / presence rows and expired check-in reports.
 
@@ -445,6 +450,12 @@ Same 12 decisions. The page `#egitim` gets a **Rapor** tab (`#egitim/rapor`).
 - The number on the menu is not live; it updates on navigation and reload.
 - A Yönetici or Manager who is also a mentor sees everything in the report but gets no menu number.
 - Regular re-assignment ("tekrar okunmalı", repeating intervals) and the quarterly performance evaluation are not built.
+
+### 11.6 Envanter takibi (v86)
+
+Built: weekly inventory count, single depot request, delivery with signed document, history, task links (rules in §8). Out of scope: PMS integration, per-use records, prices / cost.
+
+**Release notes / applying.** Order matters: **first run `migration_v86.sql` in the Supabase SQL Editor, then deploy** right away (the deployed app and the cron write the new `link` column). It adds the `env_*` tables, functions and policies, the private `envanter-belge` bucket, `tasks.link` / `templates.link`, and replaces `guard_task_update`. After deploy: management adds the products (Envanter → Ürünler) and sets "Bağlantı" on the recurring count / request / delivery tasks.
 
 ## 12. Open issues on GitHub (2026-12-14, not re-checked on 2026-12-18: no GitHub API access in that session)
 

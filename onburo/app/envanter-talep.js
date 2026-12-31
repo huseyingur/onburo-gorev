@@ -3,7 +3,7 @@
    Talebi yalnız yönetim açar / iptal eder; bellteam görür ve teslim alır. Kurallar v86'da da zorunlu */
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { envHafta, beklenenGiris, toplamEldeki, oneri, paketKati, sayimdaEksik } from '../lib/envanter/hesap';
+import { envHafta, beklenenGiris, sayanEldeki, oneri, paketKati, sayimdaEksik } from '../lib/envanter/hesap';
 import { compressJpeg } from '../lib/image';
 import { todayStr, addDays, fmtD, fmtDT } from '../lib/util';
 import { useLoad, Loaded, fetchAll } from './data';
@@ -130,7 +130,7 @@ function HaftalikForm({ c, hafta, d }) {
   const giris = girisYazi ?? otomatikGiris;
   const girisSayi = tamSayi(giris) ? Number(giris) : null;
   const paySayi = tamSayi(payYazi) ? Number(payYazi) : 0;
-  const eldeki = toplamEldeki(d.satirlar);
+  const eldeki = sayanEldeki(d.urunler, d.satirlar);
   const oneriler = new Map(d.urunler.map(u => [u.id, oneri(u, { eldeki: eldeki.get(u.id) || 0, giris: girisSayi, pay: paySayi })]));
   const onerilen = u => String(oneriler.get(u.id) ?? '');
   const deger = u => yazilan[u.id] ?? onerilen(u);

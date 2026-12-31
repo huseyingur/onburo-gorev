@@ -1,7 +1,7 @@
 // Envanter hesabı ve görev bağlantıları testleri: node --test test/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { envHafta, beklenenGiris, paketeYuvarla, paketKati, toplamEldeki, oneri, tuketim, tamToplam, gelenToplam, urunSatirlari, haftaTuketimi, sayimdaEksik } from '../lib/envanter/hesap.js';
+import { envHafta, beklenenGiris, paketeYuvarla, paketKati, toplamEldeki, oneri, tuketim, tamToplam, gelenToplam, urunSatirlari, haftaTuketimi, sayimdaEksik, sayanEldeki } from '../lib/envanter/hesap.js';
 import { LINKLER } from '../lib/envanter/link.js';
 
 const bileklik = { tur: 'yogunluk', paket: 50, minimum: 500, kisi_basi: 1 };
@@ -103,4 +103,14 @@ test('sayimdaEksik: sayımını kaydetmiş departmanın saymadığı ürün', ()
   const urunler = [iki];
   assert.deepEqual(sayimdaEksik(urunler, [{ ekip: 'resepsiyon' }, { ekip: 'rezidans' }], [sat('resepsiyon', 1)]), [{ urun: iki, ekipler: ['rezidans'] }]);
   assert.deepEqual(sayimdaEksik(urunler, [{ ekip: 'resepsiyon' }], [sat('resepsiyon', 1)]), []); // hiç saymayan departman ayrı uyarıda
+});
+
+test('sayanEldeki: yalnız ürünü sayan departmanların satırları toplanır', () => {
+  const urunler = [{ id: 1, ekipler: ['resepsiyon'] }, { id: 2, ekipler: ['resepsiyon', 'rezidans'] }];
+  const satirlar = [
+    { urun_id: 1, ekip: 'resepsiyon', adet: 30 }, { urun_id: 1, ekip: 'rezidans', adet: 500 }, // rezidans artık saymıyor
+    { urun_id: 2, ekip: 'resepsiyon', adet: 5 }, { urun_id: 2, ekip: 'rezidans', adet: 7 },
+    { urun_id: 3, ekip: 'resepsiyon', adet: 9 }
+  ];
+  assert.deepEqual([...sayanEldeki(urunler, satirlar)], [[1, 30], [2, 12]]);
 });
