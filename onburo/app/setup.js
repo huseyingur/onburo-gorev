@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { todayStr, addDays, monday, fmtD, fmtDT } from '../lib/util';
 import { readWorkbook } from '../lib/shiftplan';
-import { parseReservations, parseDuty } from '../lib/hotelimport';
+import { parseReservations, parseDuty, matchDutyRoster } from '../lib/hotelimport';
 import { vipMatch, isHoneymoonValue } from '../lib/hotelstats';
 import { normName } from '../lib/shiftplan';
 import { allReservations } from './ops';
@@ -19,16 +19,17 @@ function useSetup(ws, ver) {
   const sira = useRef(0); // hafta hızlı değişirse eski haftanın cevabı yazılmasın
   const load = useCallback(async () => {
     const no = ++sira.current;
-    const [im, du, ev, vr, rz] = await Promise.all([
+    const [im, du, ev, vr, rz, ro] = await Promise.all([
       supabase.from('hotel_imports').select('*').eq('week_start', ws).maybeSingle(),
       supabase.from('duty_managers').select('*').gte('duty_date', todayStr()).order('duty_date').limit(7),
       supabase.from('hotel_events').select('*').gte('event_date', ws).lte('event_date', addDays(ws, 6)).order('event_date').order('start_time'),
       supabase.from('hotel_vip_rules').select('*').order('value'),
-      allReservations(ws, 'vip,special,voucher,rooms')
+      allReservations(ws, 'vip,special,voucher,rooms'),
+      supabase.from('duty_manager_roster').select('*').order('full_name')
     ]);
     if (no !== sira.current) return;
-    const error = im.error || du.error || ev.error || vr.error || rz.error;
-    setS(error ? { loading: false, error } : { loading: false, error: null, imp: im.data, duty: du.data, events: ev.data, rules: vr.data, rows: rz.data.filter(r => r.rooms > 0) });
+    const error = im.error || du.error || ev.error || vr.error || rz.error || ro.error;
+    setS(error ? { loading: false, error } : { loading: false, error: null, imp: im.data, duty: du.data, events: ev.data, rules: vr.data, rows: rz.data.filter(r => r.rooms > 0), roster: ro.data });
   }, [ws]);
   useEffect(() => { load(); }, [load, ver]);
   return [s, load];
@@ -44,7 +45,8 @@ export function SetupScreen({ c, Head }) {
     </Field>
     {d.loading ? <Loading rows={3} /> : d.error ? <LoadError error={d.error} onRetry={reload} /> : (<>
       <ReservationCard imp={d.imp} onDone={w => { setWs(w); reload(); }} />
-      <DutyCard duty={d.duty} onDone={reload} />
+      <RosterCard roster={d.roster} onDone={reload} />
+      <DutyCard duty={d.duty} roster={d.roster} onDone={reload} />
       <VipCard rules={d.rules} rows={d.rows} onDone={reload} />
       <EventsCard ws={ws} events={d.events} onDone={reload} />
     </>)}
@@ -92,26 +94,105 @@ function ReservationCard({ imp, onDone }) {
   );
 }
 
-function DutyCard({ duty, onDone }) {
+/* Excel'den sadece tarih + isim okunur; unvan ve telefon her zaman Müdür Yönetimi'ndeki
+   kayıttan (roster) gelir. İsim tam eşleşmezse en yakın önerilerden ya da tüm listeden seçilir. */
+function DutyCard({ duty, roster, onDone }) {
   const f = useFile(parseDuty);
-  const p = f.data;
+  const [resolved, setResolved] = useState(null);
+  useEffect(() => { setResolved(f.data ? matchDutyRoster(f.data, roster) : null); }, [f.data, roster]);
+  const pick = (i, manager_id) => setResolved(rs => rs.map((r, j) => (j === i ? { ...r, manager_id } : r)));
+  const allResolved = resolved?.every(r => r.manager_id) ?? false;
   const submit = () => f.save(
-    () => supabase.from('duty_managers').upsert(p, { onConflict: 'duty_date' }),
-    () => { toast('Nöbetçi müdür listesi yüklendi.'); onDone(); });
+    () => supabase.rpc('import_duty_assignments', { p: { rows: resolved.map(r => ({ duty_date: r.duty_date, manager_id: r.manager_id })) } }),
+    () => { setResolved(null); toast('Nöbetçi müdür listesi yüklendi.'); onDone(); });
   return (
     <div className="card">
       <h2>Nöbetçi müdür listesi (aylık)</h2>
       {duty.length
         ? <table><thead><tr><th>Tarih</th><th>Ad Soyad</th><th>Görevi</th></tr></thead><tbody>{duty.map(x => <tr key={x.duty_date}><td>{fmtD(x.duty_date)}</td><td>{x.full_name}</td><td>{x.title}</td></tr>)}</tbody></table>
         : <p className="meta">Bugünden sonrası için nöbet kaydı yok.</p>}
-      <Field label="Excel dosyası (.xlsx)" hint="Aynı tarihlerdeki kayıtlar güncellenir.">
+      <Field label="Excel dosyası (.xlsx)" hint="Sadece tarih ve isim okunur; unvan ve telefon Müdür Yönetimi'ndeki kayıttan alınır.">
         <input key={f.key} type="file" accept={XLSX} onChange={f.pick} disabled={f.busy} />
       </Field>
       <Msg>{f.err}</Msg>
-      {p && (<>
-        <div className="notice">{p.length} gün okundu: <b>{fmtD(p[0].duty_date)} – {fmtD(p[p.length - 1].duty_date)}</b></div>
-        <div className="actions"><button type="button" className="btn" onClick={submit} disabled={f.busy}>Listeyi kaydet</button></div>
+      {resolved && (<>
+        <div className="notice">
+          {resolved.length} gün okundu: <b>{fmtD(resolved[0].duty_date)} – {fmtD(resolved[resolved.length - 1].duty_date)}</b>
+          {!allResolved && ' · bazı isimler eşleştirilemedi, aşağıdan seçin'}
+        </div>
+        <table>
+          <thead><tr><th>Tarih</th><th>Excel'deki isim</th><th>Eşleşen müdür</th></tr></thead>
+          <tbody>{resolved.map((r, i) => (
+            <tr key={r.duty_date}>
+              <td>{fmtD(r.duty_date)}</td>
+              <td>{r.full_name}</td>
+              <td>
+                <select value={r.manager_id || ''} onChange={e => pick(i, e.target.value || null)}>
+                  <option value="">— seçin —</option>
+                  {r.suggestions.map(s => <option key={s.id} value={s.id}>{s.full_name} (öneri)</option>)}
+                  {roster.filter(m => m.is_active && !r.suggestions.some(s => s.id === m.id)).map(m => <option key={m.id} value={m.id}>{m.full_name}</option>)}
+                </select>
+              </td>
+            </tr>
+          ))}</tbody>
+        </table>
+        <div className="actions"><button type="button" className="btn" onClick={submit} disabled={f.busy || !allResolved}>Listeyi kaydet</button></div>
       </>)}
+    </div>
+  );
+}
+
+/* Müdür Yönetimi: ad soyad + görevi/unvanı + telefon tek yerden yönetilir (sadece Admin).
+   Bir müdürün bilgisi değiştirildiğinde, geçmiş ve gelecekteki tüm nöbet kayıtlarına
+   otomatik yansır (trigger: duty_manager_roster_cascade) — Excel'e tekrar girmeye gerek yoktur. */
+function RosterCard({ roster, onDone }) {
+  const blank = { id: null, full_name: '', title: '', phone: '', is_active: true };
+  const [v, setV] = useState(blank);
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const set = k => e => setV(x => ({ ...x, [k]: e.target.value }));
+  const submit = async e => {
+    e.preventDefault(); setErr('');
+    if (!v.full_name.trim()) { setErr('Ad soyad yazın.'); return; }
+    setBusy(true);
+    const row = { full_name: v.full_name.trim(), title: v.title.trim() || null, phone: v.phone.trim() || null };
+    const { error } = v.id ? await supabase.from('duty_manager_roster').update(row).eq('id', v.id) : await supabase.from('duty_manager_roster').insert(row);
+    setBusy(false);
+    if (error) { setErr(errText(error)); return; }
+    toast(v.id ? 'Müdür güncellendi.' : 'Müdür eklendi.'); setV(blank); onDone();
+  };
+  const toggleActive = async m => {
+    const { error } = await supabase.from('duty_manager_roster').update({ is_active: !m.is_active }).eq('id', m.id);
+    if (error) { toast('Güncellenemedi: ' + errText(error), { error: true }); return; }
+    onDone();
+  };
+  return (
+    <div className="card">
+      <h2>Müdür Yönetimi</h2>
+      <p className="meta">İsim, unvan ve telefon burada bir kez girilir. Değişiklik olursa sadece burayı güncelleyin; aylık liste yüklerken tekrar yazmanıza gerek kalmaz.</p>
+      <form onSubmit={submit}>
+        <Field label="Ad Soyad"><input value={v.full_name} onChange={set('full_name')} /></Field>
+        <Field label="Görevi / Unvanı" optional><input value={v.title} onChange={set('title')} /></Field>
+        <Field label="Telefon" optional><input value={v.phone} onChange={set('phone')} /></Field>
+        <Msg>{err}</Msg>
+        <div className="actions">
+          <button type="submit" className="btn" disabled={busy}>{v.id ? 'Değişikliği kaydet' : 'Müdür ekle'}</button>
+          {v.id && <button type="button" className="btn ghost" onClick={() => setV(blank)}>Vazgeç</button>}
+        </div>
+      </form>
+      {roster.length ? (
+        <table>
+          <thead><tr><th>Ad Soyad</th><th>Görevi</th><th>Telefon</th><th>Durum</th><th><span className="meta">İşlem</span></th></tr></thead>
+          <tbody>{roster.map(m => (
+            <tr key={m.id}>
+              <td>{m.full_name}</td><td>{m.title}</td><td>{m.phone}</td><td>{m.is_active ? 'Aktif' : 'Pasif'}</td>
+              <td>
+                <button type="button" className="btn ghost sm" onClick={() => setV({ id: m.id, full_name: m.full_name, title: m.title || '', phone: m.phone || '', is_active: m.is_active })}>Düzenle</button>{' '}
+                <button type="button" className="btn ghost sm" onClick={() => toggleActive(m)}>{m.is_active ? 'Pasif yap' : 'Aktif yap'}</button>
+              </td>
+            </tr>
+          ))}</tbody>
+        </table>
+      ) : <Empty title="Kayıtlı müdür yok">Yukarıdaki formdan ekleyin.</Empty>}
     </div>
   );
 }
