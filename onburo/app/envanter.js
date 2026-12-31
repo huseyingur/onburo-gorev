@@ -7,12 +7,18 @@ import { todayStr, addDays, fmtD, fmtDT, teamOf } from '../lib/util';
 import { useLoad, Loaded } from './data';
 import { useHashRest } from './shell';
 import { Segmented, Empty, Msg, toast, errText } from './ui';
-import { UrunlerTab, EKIPLER } from './envanter-urun';
+import { UrunlerTab, EKIPLER, useAyrilmaKorumasi } from './envanter-urun';
+import { TalepTab, TeslimTab } from './envanter-talep';
+import { GecmisTab } from './envanter-gecmis';
 
-// Talep, Teslim ve Geçmiş sekmeleri eklendikçe bu listeye girer (bellteam: Talep, Teslim; yönetim: hepsi)
+// Bellteam talebi yalnız görür, teslimi alır; ürün listesi ve geçmiş yalnız yönetimin
+const teslimEkibi = c => c.isMgr || teamOf(c.me.user_group) === 'bellboy_buggy';
 const SEKMELER = [
   { key: 'sayim', label: 'Sayım', gorur: () => true },
-  { key: 'urunler', label: 'Ürünler', gorur: c => c.isMgr }
+  { key: 'talep', label: 'Talep', gorur: teslimEkibi, Tab: TalepTab },
+  { key: 'teslim', label: 'Teslim', gorur: teslimEkibi, Tab: TeslimTab },
+  { key: 'urunler', label: 'Ürünler', gorur: c => c.isMgr, Tab: UrunlerTab },
+  { key: 'gecmis', label: 'Geçmiş', gorur: c => c.isMgr, Tab: GecmisTab }
 ];
 
 export function EnvanterPage({ c }) {
@@ -23,12 +29,13 @@ export function EnvanterPage({ c }) {
   const kendi = teamOf(c.me.user_group);
   const ekip = c.isMgr ? (Object.hasOwn(EKIPLER, istenenEkip) ? istenenEkip : kendi || 'resepsiyon') : kendi;
   const hafta = envHafta(todayStr());
+  const Tab = sekmeler.find(x => x.key === sekme).Tab;
   return (<>
     {sekmeler.length > 1 && (
       <div className="toolbar">
         <Segmented label="Envanter bölümü" value={sekme} options={sekmeler.map(x => [x.key, x.label])} onChange={k => { window.location.hash = `envanter/${k}`; }} />
       </div>)}
-    {sekme === 'urunler' ? <UrunlerTab c={c} /> : (<>
+    {Tab ? <Tab c={c} /> : (<>
       <div className="toolbar">
         {c.isMgr
           ? <Segmented label="Departman" value={ekip} options={Object.entries(EKIPLER)} onChange={k => { window.location.hash = `envanter/sayim/${k}`; }} />
@@ -58,6 +65,7 @@ function Sayim({ c, hafta, ekip }) {
   const [busy, setBusy] = useState(false);
   const { urunler, kayit, adet } = s.data;
   const deger = id => yazilan[id] ?? adet[id] ?? '';
+  useAyrilmaKorumasi(urunler.some(u => deger(u.id) !== (adet[u.id] ?? '')), () => setYazilan({}));
 
   const kaydet = async e => {
     e.preventDefault();

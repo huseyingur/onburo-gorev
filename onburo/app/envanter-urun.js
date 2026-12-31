@@ -1,12 +1,28 @@
 'use client';
 /* Envanter > Ürünler: tek ürün listesi (yalnız yönetim). Ürün silinmez, pasife alınır */
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { paketKati } from '../lib/envanter/hesap';
+import { guardLeave } from '../lib/navguard';
 import { useLoad, Loaded } from './data';
-import { Modal, Field, Empty, Msg, toast, errText } from './ui';
+import { Modal, Field, Empty, Msg, ask, toast, errText } from './ui';
 
 export const EKIPLER = { resepsiyon: 'Resepsiyon', bellboy_buggy: 'Bellteam', rezidans: 'Rezidans' };
+/* Yazılmış ama kaydedilmemiş bilgi varken sekme / departman / sayfa değiştirme ve yenileme sorulur.
+   vazgec: "ayrıl" denince yazılanları siler (aynı ekran açık kalırsa da koruma yeniden kurulabilsin) */
+export function useAyrilmaKorumasi(kirli, vazgec) {
+  const son = useRef(vazgec);
+  useLayoutEffect(() => { son.current = vazgec; });
+  useEffect(() => {
+    if (!kirli) return;
+    return guardLeave(window, () => true, async () => {
+      const ayril = await ask({ title: 'Kaydedilmemiş bilgi var', body: 'Ayrılırsanız yazdıklarınız silinir.', confirm: 'Kaydetmeden ayrıl', cancel: 'Düzenlemeye dön', danger: true });
+      if (ayril) son.current();
+      return ayril;
+    });
+  }, [kirli]);
+}
+
 const TURLER = { yogunluk: 'Yoğunluğa bağlı', sabit: 'Sabit' };
 const YENI = { ad: '', paket: 1, tur: 'yogunluk', ekipler: ['resepsiyon'], minimum: 0, talep_miktari: '', kisi_basi: 1 };
 
@@ -64,7 +80,8 @@ function UrunForm({ urun, onCancel, onSaved }) {
   const submit = async e => {
     e.preventDefault();
     const ad = f.ad.trim();
-    const paket = Number(f.paket), minimum = Number(f.minimum);
+    const paket = Number(f.paket);
+    const minimum = String(f.minimum).trim() ? Number(f.minimum) : NaN; // boş kutu 0 sayılmaz
     const talep = sabit ? Number(f.talep_miktari) : null;
     const kisi = Number(String(f.kisi_basi).replace(',', '.'));
     if (!ad) return setMsg('Ürün adını yazın.');

@@ -1,7 +1,7 @@
 // Envanter hesabı ve görev bağlantıları testleri: node --test test/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { envHafta, beklenenGiris, paketeYuvarla, paketKati, toplamEldeki, oneri, tuketim } from '../lib/envanter/hesap.js';
+import { envHafta, beklenenGiris, paketeYuvarla, paketKati, toplamEldeki, oneri, tuketim, tamToplam, gelenToplam } from '../lib/envanter/hesap.js';
 import { LINKLER } from '../lib/envanter/link.js';
 
 const bileklik = { tur: 'yogunluk', paket: 50, minimum: 500, kisi_basi: 1 };
@@ -65,4 +65,18 @@ test('LINKLER: görev bağlantıları', () => {
     teslim: 'envanter/teslim'
   });
   assert.ok(Object.values(LINKLER).every(v => v.label));
+});
+
+test('tamToplam: sayan departmanlardan biri eksikse null', () => {
+  const urun = { id: 'u', ekipler: ['resepsiyon', 'rezidans'] };
+  const r = { urun_id: 'u', ekip: 'resepsiyon', adet: 5 };
+  assert.equal(tamToplam([r], urun), null);
+  assert.equal(tamToplam([r, { urun_id: 'u', ekip: 'rezidans', adet: 0 }], urun), 5);
+  assert.equal(tamToplam([], urun), null);
+});
+
+test('gelenToplam: o haftanın teslim alınmış tüm talepleri', () => {
+  const t = (hafta, teslim_at, gelen) => ({ hafta, teslim_at, env_talep_satir: [{ urun_id: 'u', gelen }] });
+  const m = gelenToplam([t('2026-12-28', 'x', 10), t('2026-12-28', 'x', 5), t('2026-12-28', null, null), t('2026-12-21', 'x', 99)], '2026-12-28');
+  assert.deepEqual([...m], [['u', 15]]);
 });

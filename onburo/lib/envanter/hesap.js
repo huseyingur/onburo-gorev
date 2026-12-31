@@ -33,3 +33,16 @@ export function oneri(urun, { eldeki, giris, pay }) {
 // Tüketim = önceki sayım + arada teslim alınan - yeni sayım. Sayımlardan biri yoksa null
 export const tuketim = (oncekiToplam, oncekiGelen, simdiToplam) =>
   oncekiToplam === null || simdiToplam === null ? null : oncekiToplam + oncekiGelen - simdiToplam;
+
+// Ürünün toplam sayımı; sayan departmanlardan birinin sayımı yoksa null
+export function tamToplam(satirlar, urun) {
+  const kendi = satirlar.filter(s => s.urun_id === urun.id);
+  if (!urun.ekipler.every(e => kendi.some(s => s.ekip === e))) return null;
+  return toplamEldeki(kendi).get(urun.id);
+}
+
+// O haftanın teslim alınmış tüm taleplerinde (haftalık + ek) ürün başına gelen adet
+export function gelenToplam(talepler, hafta) {
+  return toplamEldeki(talepler.filter(t => t.hafta === hafta && t.teslim_at)
+    .flatMap(t => t.env_talep_satir.map(s => ({ urun_id: s.urun_id, adet: s.gelen || 0 }))));
+}
