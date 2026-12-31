@@ -2,7 +2,7 @@
 /* Envanter > Geçmiş (yalnız yönetim): hafta hafta sayım, talep, gelen, tüketim ve teslim belgeleri */
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { envHafta, tamToplam, toplamEldeki, gelenToplam, tuketim } from '../lib/envanter/hesap';
+import { envHafta, tamToplam, toplamEldeki, gelenToplam, urunSatirlari, haftaTuketimi } from '../lib/envanter/hesap';
 import { todayStr, addDays, fmtDT } from '../lib/util';
 import { useLoad, Loaded, fetchAll } from './data';
 import { Field, Empty, toast, errText } from './ui';
@@ -53,9 +53,8 @@ function Hafta({ c, hafta }) {
 function HaftaTablosu({ c, hafta, d }) {
   const talepler = d.talepler.filter(t => t.hafta === hafta);
   const istenen = toplamEldeki(talepler.flatMap(t => t.env_talep_satir.map(x => ({ urun_id: x.urun_id, adet: x.talep }))));
-  const sayilan = toplamEldeki(d.simdi);
+  const sayilan = toplamEldeki(d.urunler.flatMap(u => urunSatirlari(d.simdi, u)));
   const gelen = gelenToplam(d.talepler, hafta);
-  const oncekiGelen = gelenToplam(d.talepler, addDays(hafta, -7));
   const urunler = d.urunler.filter(u => u.aktif || sayilan.has(u.id) || istenen.has(u.id));
 
   const belgeAc = async yol => {
@@ -78,7 +77,7 @@ function HaftaTablosu({ c, hafta, d }) {
             <td data-label="Sayım">{tam ?? (sayilan.has(u.id) ? `${sayilan.get(u.id)} (eksik)` : '—')}</td>
             <td data-label="Talep">{istenen.get(u.id) ?? '—'}</td>
             <td data-label="Gelen">{gelen.get(u.id) ?? '—'}</td>
-            <td data-label="Tüketim (önceki hafta)">{tuketim(tamToplam(d.onceki, u), oncekiGelen.get(u.id) || 0, tam) ?? '—'}</td>
+            <td data-label="Tüketim (önceki hafta)">{haftaTuketimi(u, { hafta, ...d }) ?? '—'}</td>
           </tr>);
       })}
       </tbody>

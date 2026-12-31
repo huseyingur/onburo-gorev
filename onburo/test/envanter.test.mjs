@@ -1,7 +1,7 @@
 // Envanter hesabı ve görev bağlantıları testleri: node --test test/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { envHafta, beklenenGiris, paketeYuvarla, paketKati, toplamEldeki, oneri, tuketim, tamToplam, gelenToplam } from '../lib/envanter/hesap.js';
+import { envHafta, beklenenGiris, paketeYuvarla, paketKati, toplamEldeki, oneri, tuketim, tamToplam, gelenToplam, urunSatirlari, haftaTuketimi, sayimdaEksik } from '../lib/envanter/hesap.js';
 import { LINKLER } from '../lib/envanter/link.js';
 
 const bileklik = { tur: 'yogunluk', paket: 50, minimum: 500, kisi_basi: 1 };
@@ -79,4 +79,28 @@ test('gelenToplam: o haftanın teslim alınmış tüm talepleri', () => {
   const t = (hafta, teslim_at, gelen) => ({ hafta, teslim_at, env_talep_satir: [{ urun_id: 'u', gelen }] });
   const m = gelenToplam([t('2026-12-28', 'x', 10), t('2026-12-28', 'x', 5), t('2026-12-28', null, null), t('2026-12-21', 'x', 99)], '2026-12-28');
   assert.deepEqual([...m], [['u', 15]]);
+});
+
+const iki = { id: 'u', ekipler: ['resepsiyon', 'rezidans'] };
+const sat = (ekip, adet) => ({ urun_id: 'u', ekip, adet });
+
+test('urunSatirlari: ürünü artık saymayan departmanın satırı sayılmaz', () => {
+  const rows = [sat('resepsiyon', 5), sat('rezidans', 1), sat('bellboy_buggy', 100), { urun_id: 'x', ekip: 'resepsiyon', adet: 9 }];
+  assert.deepEqual(urunSatirlari(rows, iki), rows.slice(0, 2));
+  assert.equal(tamToplam(rows, iki), 6);
+});
+
+test('haftaTuketimi: önceki haftanın ürünü içeren talebi teslim alınmadıysa null', () => {
+  const t = (hafta, teslim_at, urun_id = 'u') => ({ hafta, teslim_at, env_talep_satir: [{ urun_id, gelen: teslim_at ? 10 : null }] });
+  const d = talepler => ({ hafta: '2026-12-28', onceki: [sat('resepsiyon', 20), sat('rezidans', 0)], simdi: [sat('resepsiyon', 5), sat('rezidans', 0)], talepler });
+  assert.equal(haftaTuketimi(iki, d([t('2026-12-21', 'x')])), 25);
+  assert.equal(haftaTuketimi(iki, d([t('2026-12-21', 'x'), t('2026-12-21', null)])), null);
+  assert.equal(haftaTuketimi(iki, d([t('2026-12-21', null, 'baska'), t('2026-12-28', null)])), 15); // başka ürün / bu haftanın talebi engellemez
+  assert.equal(haftaTuketimi(iki, { ...d([]), simdi: [sat('resepsiyon', 5)] }), null);
+});
+
+test('sayimdaEksik: sayımını kaydetmiş departmanın saymadığı ürün', () => {
+  const urunler = [iki];
+  assert.deepEqual(sayimdaEksik(urunler, [{ ekip: 'resepsiyon' }, { ekip: 'rezidans' }], [sat('resepsiyon', 1)]), [{ urun: iki, ekipler: ['rezidans'] }]);
+  assert.deepEqual(sayimdaEksik(urunler, [{ ekip: 'resepsiyon' }], [sat('resepsiyon', 1)]), []); // hiç saymayan departman ayrı uyarıda
 });

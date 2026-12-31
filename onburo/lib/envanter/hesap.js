@@ -34,9 +34,12 @@ export function oneri(urun, { eldeki, giris, pay }) {
 export const tuketim = (oncekiToplam, oncekiGelen, simdiToplam) =>
   oncekiToplam === null || simdiToplam === null ? null : oncekiToplam + oncekiGelen - simdiToplam;
 
+// Ürünün sayım satırları; ürünü artık saymayan departmanınki alınmaz
+export const urunSatirlari = (satirlar, urun) => satirlar.filter(s => s.urun_id === urun.id && urun.ekipler.includes(s.ekip));
+
 // Ürünün toplam sayımı; sayan departmanlardan birinin sayımı yoksa null
 export function tamToplam(satirlar, urun) {
-  const kendi = satirlar.filter(s => s.urun_id === urun.id);
+  const kendi = urunSatirlari(satirlar, urun);
   if (!urun.ekipler.every(e => kendi.some(s => s.ekip === e))) return null;
   return toplamEldeki(kendi).get(urun.id);
 }
@@ -46,3 +49,17 @@ export function gelenToplam(talepler, hafta) {
   return toplamEldeki(talepler.filter(t => t.hafta === hafta && t.teslim_at)
     .flatMap(t => t.env_talep_satir.map(s => ({ urun_id: s.urun_id, adet: s.gelen || 0 }))));
 }
+
+// W haftasının satırındaki tüketim = W-1 sayımı + W-1 haftasında gelen - W sayımı.
+// W-1'de ürünü içeren bir talep henüz teslim alınmadıysa veri eksiktir: null
+export function haftaTuketimi(urun, { hafta, onceki, simdi, talepler }) {
+  const once = addDays(hafta, -7);
+  if (talepler.some(t => t.hafta === once && !t.teslim_at && t.env_talep_satir.some(s => s.urun_id === urun.id))) return null;
+  return tuketim(tamToplam(onceki, urun), gelenToplam(talepler, once).get(urun.id) || 0, tamToplam(simdi, urun));
+}
+
+// Sayımını kaydetmiş bir departmanın, sayması gerektiği halde satırı olmayan ürünler (ürün sayımdan sonra eklenmiş olabilir)
+export const sayimdaEksik = (urunler, sayimlar, satirlar) => urunler.map(urun => ({
+  urun,
+  ekipler: urun.ekipler.filter(e => sayimlar.some(s => s.ekip === e) && !satirlar.some(s => s.urun_id === urun.id && s.ekip === e))
+})).filter(x => x.ekipler.length);

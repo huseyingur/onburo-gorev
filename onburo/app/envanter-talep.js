@@ -3,7 +3,7 @@
    Talebi yalnız yönetim açar / iptal eder; bellteam görür ve teslim alır. Kurallar v86'da da zorunlu */
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { envHafta, beklenenGiris, toplamEldeki, oneri, paketKati } from '../lib/envanter/hesap';
+import { envHafta, beklenenGiris, toplamEldeki, oneri, paketKati, sayimdaEksik } from '../lib/envanter/hesap';
 import { compressJpeg } from '../lib/image';
 import { todayStr, addDays, fmtD, fmtDT } from '../lib/util';
 import { useLoad, Loaded, fetchAll } from './data';
@@ -52,7 +52,7 @@ async function loadTalep(hafta, yonetim) {
   const [urun, sayim, satir, rez] = await Promise.all([
     supabase.from('env_urun').select('*').eq('aktif', true).order('ad'),
     supabase.from('env_sayim').select('ekip').eq('hafta', hafta),
-    supabase.from('env_sayim_satir').select('urun_id,adet').eq('hafta', hafta),
+    supabase.from('env_sayim_satir').select('urun_id,ekip,adet').eq('hafta', hafta),
     fetchAll(() => supabase.from('hotel_reservations').select('id,arrival,adults,children').eq('week_start', hafta))
   ]);
   const error = urun.error || sayim.error || satir.error;
@@ -137,6 +137,8 @@ function HaftalikForm({ c, hafta, d }) {
   useAyrilmaKorumasi(giris !== otomatikGiris || payYazi !== '' || d.urunler.some(u => deger(u) !== onerilen(u)), temizle);
   const saymayan = Object.keys(EKIPLER).filter(e => d.urunler.some(u => u.ekipler.includes(e)) && !d.sayimlar.some(x => x.ekip === e));
 
+  const eksikUrun = sayimdaEksik(d.urunler, d.sayimlar, d.satirlar);
+
   const hazirla = () => {
     if (giris.trim() && girisSayi === null) return { hata: 'Beklenen giriş tam sayı olmalı.' };
     if (payYazi.trim() && !tamSayi(payYazi)) return { hata: 'Pay tam sayı olmalı.' };
@@ -161,7 +163,8 @@ function HaftalikForm({ c, hafta, d }) {
     if (!onay) return setBusy(false);
     const { error } = await talepAc(hafta, 'haftalik', girisSayi, paySayi, satirlar);
     setBusy(false);
-    if (error) setMsg(errText(error));
+    // Başkası açtıysa bump formu kaldırır: hata toast ile de gösterilir, yoksa başarı gibi görünür
+    if (error) { setMsg(errText(error)); toast(errText(error), { error: true }); }
     else { temizle(); toast('Talep kaydedildi.'); }
     c.bump(); // hata "zaten açıldı" ya da "liste değişti" olabilir: ekran her durumda yenilenir
   };
@@ -171,6 +174,7 @@ function HaftalikForm({ c, hafta, d }) {
     <form className="card" onSubmit={ac} noValidate>
       <h3>Haftalık talep</h3>
       {saymayan.length > 0 && <div className="notice is-warn" role="alert">Sayımı eksik: {saymayan.map(e => EKIPLER[e]).join(', ')}. Bu departmanların eldeki adedi hesaba katılmadı; yine de devam edebilirsiniz.</div>}
+      {eksikUrun.length > 0 && <div className="notice is-warn" role="alert">Sayımda olmayan ürün: {eksikUrun.map(x => `${x.urun.ad} (${x.ekipler.map(e => EKIPLER[e]).join(', ')})`).join(', ')}. Departman saydı ama bu ürünün adedi yok; eldeki toplam eksik olabilir.</div>}
       <div className="grid">
         <Field label="Beklenen giriş" hint={d.giris === null ? 'Bu haftanın rezervasyon listesi yüklü değil. Beklenen girişi yazın.' : 'Rezervasyon listesinden (yetişkin + çocuk).'}>
           <input inputMode="numeric" autoComplete="off" maxLength={9} disabled={busy} value={giris} onChange={e => { setGiris(e.target.value); setMsg(''); }} />
@@ -265,7 +269,7 @@ export function TeslimTab({ c }) {
   const [yazilan, setYazilan] = useState({}); // `talep|urun` -> gelen
   const [dosyalar, setDosyalar] = useState({}); // talep id -> File
   const degisen = s.data.some(t => t.env_talep_satir.some(x => (yazilan[`${t.id}|${x.urun_id}`] ?? String(x.talep)) !== String(x.talep)));
-  useAyrilmaKorumasi(degisen || Object.values(dosyalar).some(Boolean), () => { setYazilan({}); setDosyalar({}); });
+  useAyrilmaKorumasi(degisen || s.data.some(t => dosyalar[t.id]), () => { setYazilan({}); setDosyalar({}); });
   const teslimEdildi = id => {
     setYazilan(x => Object.fromEntries(Object.entries(x).filter(([k]) => !k.startsWith(`${id}|`))));
     setDosyalar(x => ({ ...x, [id]: null }));
@@ -301,7 +305,8 @@ function TeslimKarti({ c, t, yazilan, setYazilan, dosya, setDosya, onDone }) {
       if (error) throw error;
       toast('Teslim alındı.'); onDone();
     } catch (err) {
-      setMsg(errText(err));
+      // Başkası teslim aldıysa bump kartı kaldırır: hata toast ile de gösterilir
+      setMsg(errText(err)); toast(errText(err), { error: true });
     }
     setBusy(false);
     c.bump(); // hata "zaten teslim alındı" olabilir: liste her durumda yenilenir
