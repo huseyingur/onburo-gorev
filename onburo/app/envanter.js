@@ -69,6 +69,7 @@ function Sayim({ c, hafta, ekip }) {
 
   const kaydet = async e => {
     e.preventDefault();
+    if (c.preview) return;
     // Boş kutu 0 demek değildir
     const bos = urunler.filter(u => !deger(u.id).trim());
     if (bos.length) return setMsg(`${bos.length} ürün boş: ${bos.map(u => u.ad).join(', ')}. Elde yoksa 0 yazın.`);
@@ -100,13 +101,13 @@ function Sayim({ c, hafta, ekip }) {
             <tbody>{urunler.map(u => (
               <tr key={u.id}>
                 <td className="lead">{u.ad}{u.paket > 1 && <span className="meta"> · paket {u.paket}</span>}</td>
-                <td data-label="Eldeki adet"><input className="num" inputMode="numeric" autoComplete="off" maxLength={9} disabled={busy} aria-label={`${u.ad}: eldeki adet`}
+                <td data-label="Eldeki adet"><input className="num" inputMode="numeric" autoComplete="off" maxLength={9} disabled={busy || c.preview} aria-label={`${u.ad}: eldeki adet`}
                   value={deger(u.id)} onChange={e => { setYazilan(x => ({ ...x, [u.id]: e.target.value })); setMsg(''); }} /></td>
               </tr>))}
             </tbody>
           </table>
           <Msg>{msg}</Msg>
-          <div className="actions"><button className="btn" disabled={busy}>Sayımı kaydet</button></div>
+          {!c.preview && <div className="actions"><button className="btn" disabled={busy}>Sayımı kaydet</button></div>}
         </form>)}
     </Loaded>
   );

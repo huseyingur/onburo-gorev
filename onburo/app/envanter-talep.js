@@ -77,16 +77,16 @@ export function TalepTab({ c }) {
   return (<>
     <div className="toolbar">
       <span className="meta">{haftaAdi(hafta)}</span>
-      {c.isMgr && <button type="button" className="btn ghost" disabled={!d?.urunler.length} onClick={() => setEk(true)}>Ek talep</button>}
+      {c.isMgr && !c.preview && <button type="button" className="btn ghost" disabled={!d?.urunler.length} onClick={() => setEk(true)}>Ek talep</button>}
     </div>
     <Loaded s={s}>
       {d && (<>
         {c.isMgr && !haftalik && <HaftalikForm key={hafta} c={c} hafta={hafta} d={d} />}
         {!c.isMgr && !d.talepler.length && <Empty title="Henüz talep yok">Yönetim talebi açınca burada görünür.</Empty>}
-        {d.talepler.map(t => <TalepKarti key={t.id} c={c} t={t} onIptal={c.isMgr && !t.teslim_at ? () => iptal(t) : null} />)}
+        {d.talepler.map(t => <TalepKarti key={t.id} c={c} t={t} onIptal={c.isMgr && !c.preview && !t.teslim_at ? () => iptal(t) : null} />)}
       </>)}
     </Loaded>
-    {ek && d && (
+    {ek && d && !c.preview && (
       <Modal title="Ek talep" subtitle={haftaAdi(hafta)} onClose={() => setEk(false)}>
         <EkForm hafta={hafta} urunler={d.urunler} onCancel={() => setEk(false)} onSaved={() => { setEk(false); toast('Ek talep açıldı.'); c.bump(); }} />
       </Modal>)}
@@ -151,6 +151,7 @@ function HaftalikForm({ c, hafta, d }) {
   };
   const ac = async e => {
     e.preventDefault();
+    if (c.preview) return;
     const { satirlar, hata } = hazirla();
     setMsg(hata || '');
     if (!satirlar) return;
@@ -177,10 +178,10 @@ function HaftalikForm({ c, hafta, d }) {
       {eksikUrun.length > 0 && <div className="notice is-warn" role="alert">Sayımda olmayan ürün: {eksikUrun.map(x => `${x.urun.ad} (${x.ekipler.map(e => EKIPLER[e]).join(', ')})`).join(', ')}. Departman saydı ama bu ürünün adedi yok; eldeki toplam eksik olabilir.</div>}
       <div className="grid">
         <Field label="Beklenen giriş" hint={d.giris === null ? 'Bu haftanın rezervasyon listesi yüklü değil. Beklenen girişi yazın.' : 'Rezervasyon listesinden (yetişkin + çocuk).'}>
-          <input inputMode="numeric" autoComplete="off" maxLength={9} disabled={busy} value={giris} onChange={e => { setGiris(e.target.value); setMsg(''); }} />
+          <input inputMode="numeric" autoComplete="off" maxLength={9} disabled={busy || c.preview} value={giris} onChange={e => { setGiris(e.target.value); setMsg(''); }} />
         </Field>
         <Field label="Pay" hint="Girişe eklenecek haftalık fazlalık.">
-          <input inputMode="numeric" autoComplete="off" maxLength={9} disabled={busy} value={payYazi} onChange={e => { setPay(e.target.value); setMsg(''); }} />
+          <input inputMode="numeric" autoComplete="off" maxLength={9} disabled={busy || c.preview} value={payYazi} onChange={e => { setPay(e.target.value); setMsg(''); }} />
         </Field>
       </div>
       <table className="rtable">
@@ -189,14 +190,14 @@ function HaftalikForm({ c, hafta, d }) {
           <tr key={u.id}>
             <td className="lead">{u.ad}{u.paket > 1 && <span className="meta"> · paket {u.paket}</span>}</td>
             <td data-label="Eldeki toplam">{eldeki.get(u.id) ?? '—'}</td>
-            <td data-label="Talep"><input className="num" inputMode="numeric" autoComplete="off" maxLength={9} disabled={busy} aria-label={`${u.ad}: talep miktarı`}
+            <td data-label="Talep"><input className="num" inputMode="numeric" autoComplete="off" maxLength={9} disabled={busy || c.preview} aria-label={`${u.ad}: talep miktarı`}
               value={deger(u)} onChange={e => { setYazilan(x => ({ ...x, [u.id]: e.target.value })); setMsg(''); }} /></td>
           </tr>))}
         </tbody>
       </table>
       <Msg>{msg}</Msg>
       <div className="actions">
-        <button className="btn" disabled={busy}>Talep açıldı</button>
+        {!c.preview && <button className="btn" disabled={busy}>Talep açıldı</button>}
         <button type="button" className="btn ghost" onClick={listele}>Listeyi kopyala</button>
       </div>
     </form>
@@ -292,6 +293,7 @@ function TeslimKarti({ c, t, yazilan, setYazilan, dosya, setDosya, onDone }) {
 
   const onayla = async e => {
     e.preventDefault();
+    if (c.preview) return;
     const hatali = satirlar.filter(x => !tamSayi(deger(x)));
     if (hatali.length) return setMsg(`Gelen adedi yazın (gelmediyse 0): ${hatali.map(x => x.env_urun.ad).join(', ')}.`);
     if (!dosya) return setMsg('İmzalı teslim belgesini seçin.');
@@ -324,17 +326,19 @@ function TeslimKarti({ c, t, yazilan, setYazilan, dosya, setDosya, onDone }) {
             <tr key={x.urun_id}>
               <td className="lead">{x.env_urun.ad}{az && <> <span className="badge is-late">Eksik {x.talep - Number(deger(x))}</span></>}</td>
               <td data-label="İstenen">{x.talep}</td>
-              <td data-label="Gelen"><input className="num" inputMode="numeric" autoComplete="off" maxLength={9} disabled={busy} aria-label={`${x.env_urun.ad}: gelen adet`}
+              <td data-label="Gelen"><input className="num" inputMode="numeric" autoComplete="off" maxLength={9} disabled={busy || c.preview} aria-label={`${x.env_urun.ad}: gelen adet`}
                 value={deger(x)} onChange={e => { setYazilan(y => ({ ...y, [`${t.id}|${x.urun_id}`]: e.target.value })); setMsg(''); }} /></td>
             </tr>);
         })}
         </tbody>
       </table>
-      <Field label="İmzalı teslim belgesi" hint="Fotoğraf ya da PDF." required>
-        <input type="file" accept="image/*,application/pdf" disabled={busy} onChange={e => { setDosya(e.target.files[0] || null); setMsg(''); }} />
-      </Field>
-      <Msg>{msg}</Msg>
-      <div className="actions"><button className="btn" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Teslim al'}</button></div>
+      {!c.preview && <>
+        <Field label="İmzalı teslim belgesi" hint="Fotoğraf ya da PDF." required>
+          <input type="file" accept="image/*,application/pdf" disabled={busy} onChange={e => { setDosya(e.target.files[0] || null); setMsg(''); }} />
+        </Field>
+        <Msg>{msg}</Msg>
+        <div className="actions"><button className="btn" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Teslim al'}</button></div>
+      </>}
     </form>
   );
 }

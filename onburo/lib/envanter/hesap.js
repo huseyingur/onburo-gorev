@@ -1,5 +1,5 @@
 // Envanter hesabı (saf modül, Node'da test edilir).
-import { addDays, monday } from '../util.js';
+import { addDays, monday, dateOf, zonedIso } from '../util.js';
 
 // Hafta = malların kullanılacağı haftanın pazartesisi: pazar sayımı gelecek haftaya, pazartesi aynı haftaya yazılır
 export const envHafta = today => monday(addDays(today, 1));
@@ -47,11 +47,19 @@ export function tamToplam(satirlar, urun) {
   return toplamEldeki(kendi).get(urun.id);
 }
 
-// O haftanın teslim alınmış tüm taleplerinde (haftalık + ek) ürün başına gelen adet
+// O hafta içinde (otel saatiyle, teslim tarihine göre) teslim alınan haftalık + ek taleplerde ürün başına gelen adet.
+// Talebin ait olduğu hafta değil teslim günü sayılır: geciken teslim, geldiği haftaya yazılır
 export function gelenToplam(talepler, hafta) {
-  return toplamEldeki(talepler.filter(t => t.hafta === hafta && t.teslim_at)
+  return toplamEldeki(talepler.filter(t => t.teslim_at && monday(dateOf(t.teslim_at)) === hafta)
     .flatMap(t => t.env_talep_satir.map(s => ({ urun_id: s.urun_id, adet: s.gelen || 0 }))));
 }
+
+// Geçmiş'te W haftası için okunacak talepler (PostgREST or filtresi): W-1 ve W haftasının talepleri
+// (teslim bekleyenler dahil) ile bu iki hafta içinde teslim alınan daha eski talepler
+export const talepFiltresi = hafta => {
+  const once = addDays(hafta, -7);
+  return `hafta.in.(${once},${hafta}),and(teslim_at.gte.${zonedIso(once, '00:00')},teslim_at.lt.${zonedIso(addDays(hafta, 7), '00:00')})`;
+};
 
 // W haftasının satırındaki tüketim = W-1 sayımı + W-1 haftasında gelen - W sayımı.
 // W-1'de ürünü içeren bir talep henüz teslim alınmadıysa veri eksiktir: null

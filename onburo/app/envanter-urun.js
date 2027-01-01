@@ -41,11 +41,11 @@ export function UrunlerTab({ c }) {
     toast(u.aktif ? 'Ürün pasife alındı.' : 'Ürün aktife alındı.'); c.bump();
   };
   return (<>
-    <div className="toolbar"><button type="button" className="btn" onClick={() => setEd(YENI)}>Yeni ürün</button></div>
+    {!c.preview && <div className="toolbar"><button type="button" className="btn" onClick={() => setEd(YENI)}>Yeni ürün</button></div>}
     <Loaded s={s}>
       {!s.data.length ? <Empty title="Henüz ürün yok">Sayım ve talep bu listedeki ürünlerle yapılır.</Empty> : (
         <table className="rtable">
-          <thead><tr><th>Ürün</th><th>Tür</th><th>Sayan</th><th>Paket</th><th>Minimum</th><th>Talep hesabı</th><th>Durum</th><th /></tr></thead>
+          <thead><tr><th>Ürün</th><th>Tür</th><th>Sayan</th><th>Paket</th><th>Minimum</th><th>Talep hesabı</th><th>Durum</th>{!c.preview && <th />}</tr></thead>
           <tbody>{s.data.map(u => (
             <tr key={u.id}>
               <td className="lead">{u.ad}</td>
@@ -55,15 +55,15 @@ export function UrunlerTab({ c }) {
               <td data-label="Minimum">{u.minimum}</td>
               <td data-label="Talep hesabı">{u.tur === 'sabit' ? `${u.talep_miktari} adet` : `Kişi başı ${Number(u.kisi_basi).toLocaleString('tr-TR')}`}</td>
               <td data-label="Durum"><span className={`badge ${u.aktif ? 'is-ok' : ''}`}>{u.aktif ? 'Aktif' : 'Pasif'}</span></td>
-              <td className="act">
+              {!c.preview && <td className="act">
                 <button type="button" className="btn ghost sm" aria-label={`Düzenle: ${u.ad}`} onClick={() => setEd(u)}>Düzenle</button>{' '}
                 <button type="button" className="btn ghost sm" aria-label={`${u.aktif ? 'Pasife al' : 'Aktife al'}: ${u.ad}`} onClick={() => setAktif(u)}>{u.aktif ? 'Pasife al' : 'Aktife al'}</button>
-              </td>
+              </td>}
             </tr>))}
           </tbody>
         </table>)}
     </Loaded>
-    {ed && (
+    {ed && !c.preview && (
       <Modal title={ed.id ? 'Ürünü düzenle' : 'Yeni ürün'} onClose={() => setEd(null)}>
         <UrunForm urun={ed} onCancel={() => setEd(null)} onSaved={() => { setEd(null); toast('Ürün kaydedildi.'); c.bump(); }} />
       </Modal>)}

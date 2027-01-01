@@ -2,7 +2,7 @@
 /* Envanter > Geçmiş (yalnız yönetim): hafta hafta sayım, talep, gelen, tüketim ve teslim belgeleri */
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { envHafta, tamToplam, toplamEldeki, gelenToplam, urunSatirlari, haftaTuketimi } from '../lib/envanter/hesap';
+import { envHafta, tamToplam, toplamEldeki, gelenToplam, urunSatirlari, haftaTuketimi, talepFiltresi } from '../lib/envanter/hesap';
 import { todayStr, addDays, fmtDT } from '../lib/util';
 import { useLoad, Loaded, fetchAll } from './data';
 import { Field, Empty, toast, errText } from './ui';
@@ -18,13 +18,13 @@ async function loadHaftalar() {
   return [...new Set([...sayim.data, ...talep].map(x => x.hafta))].sort().reverse();
 }
 
-// Seçilen hafta ve bir öncesi (tüketim: önceki sayım + önceki haftada gelen - bu sayım)
+// Seçilen hafta ve bir öncesi (tüketim: önceki sayım + önceki haftada teslim alınan - bu sayım)
 async function loadHafta(hafta) {
   const iki = [addDays(hafta, -7), hafta];
   const [urun, satir, talep] = await Promise.all([
     supabase.from('env_urun').select('id,ad,ekipler,aktif').order('ad'),
     Promise.all(iki.map(h => supabase.from('env_sayim_satir').select('urun_id,ekip,adet').eq('hafta', h))),
-    supabase.from('env_talep').select('*, env_talep_satir(urun_id, talep, gelen)').in('hafta', iki).order('created_at')
+    supabase.from('env_talep').select('*, env_talep_satir(urun_id, talep, gelen)').or(talepFiltresi(hafta)).order('created_at')
   ]);
   const error = urun.error || satir[0].error || satir[1].error || talep.error;
   if (error) throw error;

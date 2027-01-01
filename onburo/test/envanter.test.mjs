@@ -1,7 +1,7 @@
 // Envanter hesabı ve görev bağlantıları testleri: node --test test/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { envHafta, beklenenGiris, paketeYuvarla, paketKati, toplamEldeki, oneri, tuketim, tamToplam, gelenToplam, urunSatirlari, haftaTuketimi, sayimdaEksik, sayanEldeki } from '../lib/envanter/hesap.js';
+import { envHafta, beklenenGiris, paketeYuvarla, paketKati, toplamEldeki, oneri, tuketim, tamToplam, gelenToplam, urunSatirlari, haftaTuketimi, sayimdaEksik, sayanEldeki, talepFiltresi } from '../lib/envanter/hesap.js';
 import { LINKLER } from '../lib/envanter/link.js';
 
 const bileklik = { tur: 'yogunluk', paket: 50, minimum: 500, kisi_basi: 1 };
@@ -75,9 +75,10 @@ test('tamToplam: sayan departmanlardan biri eksikse null', () => {
   assert.equal(tamToplam([], urun), null);
 });
 
-test('gelenToplam: o haftanın teslim alınmış tüm talepleri', () => {
+test('gelenToplam: o hafta teslim alınan tüm talepler (teslim tarihine göre, otel saati)', () => {
   const t = (hafta, teslim_at, gelen) => ({ hafta, teslim_at, env_talep_satir: [{ urun_id: 'u', gelen }] });
-  const m = gelenToplam([t('2026-12-28', 'x', 10), t('2026-12-28', 'x', 5), t('2026-12-28', null, null), t('2026-12-21', 'x', 99)], '2026-12-28');
+  // 2026-12-27T22:30Z = Lefkoşa'da 28.12 Pazartesi 00:30
+  const m = gelenToplam([t('2026-12-28', '2026-12-27T22:30:00Z', 10), t('2026-12-28', '2027-01-03T12:00:00Z', 5), t('2026-12-28', null, null), t('2026-12-21', '2026-12-22T09:00:00Z', 99)], '2026-12-28');
   assert.deepEqual([...m], [['u', 15]]);
 });
 
@@ -91,12 +92,24 @@ test('urunSatirlari: ürünü artık saymayan departmanın satırı sayılmaz', 
 });
 
 test('haftaTuketimi: önceki haftanın ürünü içeren talebi teslim alınmadıysa null', () => {
-  const t = (hafta, teslim_at, urun_id = 'u') => ({ hafta, teslim_at, env_talep_satir: [{ urun_id, gelen: teslim_at ? 10 : null }] });
+  const t = (hafta, teslim, urun_id = 'u') => ({ hafta, teslim_at: teslim && '2026-12-22T09:00:00Z', env_talep_satir: [{ urun_id, gelen: teslim ? 10 : null }] });
   const d = talepler => ({ hafta: '2026-12-28', onceki: [sat('resepsiyon', 20), sat('rezidans', 0)], simdi: [sat('resepsiyon', 5), sat('rezidans', 0)], talepler });
   assert.equal(haftaTuketimi(iki, d([t('2026-12-21', 'x')])), 25);
   assert.equal(haftaTuketimi(iki, d([t('2026-12-21', 'x'), t('2026-12-21', null)])), null);
   assert.equal(haftaTuketimi(iki, d([t('2026-12-21', null, 'baska'), t('2026-12-28', null)])), 15); // başka ürün / bu haftanın talebi engellemez
   assert.equal(haftaTuketimi(iki, { ...d([]), simdi: [sat('resepsiyon', 5)] }), null);
+});
+
+test('geciken teslim: W-1 talebi, W sayımından sonraki pazartesi gelirse W+1 satırına yazılır', () => {
+  // W-1 = 21.12, W = 28.12; W sayımı 27.12 pazar, teslim 28.12 pazartesi
+  const talep = { hafta: '2026-12-21', teslim_at: '2026-12-28T08:00:00Z', env_talep_satir: [{ urun_id: 'u', gelen: 10 }] };
+  const say = n => [sat('resepsiyon', n), sat('rezidans', 0)];
+  assert.equal(haftaTuketimi(iki, { hafta: '2026-12-28', onceki: say(20), simdi: say(5), talepler: [talep] }), 15);
+  assert.equal(haftaTuketimi(iki, { hafta: '2027-01-04', onceki: say(5), simdi: say(3), talepler: [talep] }), 12);
+});
+
+test('talepFiltresi: iki haftanın talepleri (bekleyenler dahil) ve bu aralıkta teslim alınanlar', () => {
+  assert.equal(talepFiltresi('2027-01-04'), 'hafta.in.(2026-12-28,2027-01-04),and(teslim_at.gte.2026-12-27T22:00:00.000Z,teslim_at.lt.2027-01-10T22:00:00.000Z)');
 });
 
 test('sayimdaEksik: sayımını kaydetmiş departmanın saymadığı ürün', () => {
