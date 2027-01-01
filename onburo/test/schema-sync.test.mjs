@@ -76,6 +76,10 @@ test('schema.sql, migration_v85.sql gövdesini aynen içerir', () => {
   assert.ok(read('schema.sql').includes(govde(read('migration_v85.sql'))), 'migration_v85.sql gövdesi schema.sql içinde bulunamadı (sona ekleyin)')
 })
 
+test('schema.sql, migration_v87.sql gövdesini aynen içerir', () => {
+  assert.ok(read('schema.sql').includes(govde(read('migration_v87.sql'))), 'migration_v87.sql gövdesi schema.sql içinde bulunamadı (sona ekleyin)')
+})
+
 test('schema.sql, migration_v86.sql gövdesini aynen içerir', () => {
   assert.ok(read('schema.sql').includes(govde(read('migration_v86.sql'))), 'migration_v86.sql gövdesi schema.sql içinde bulunamadı (sona ekleyin)')
 })
