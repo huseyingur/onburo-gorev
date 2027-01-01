@@ -8,6 +8,7 @@ import { SHIFTS, SHIFT_NAME, nameOf, initials, isChecklist, catColor, byDue, low
 import { fetchAll, Loaded, useTaskScreen } from './data';
 import { AssignSelect } from './assignselect';
 import { isFresh } from '../lib/today';
+import { LINKLER } from '../lib/envanter/link';
 
 /* ---------- Görev kartı ve gruplar ---------- */
 export function Task({ t, c, who, showCat, inShift, fold }) {
@@ -17,6 +18,7 @@ export function Task({ t, c, who, showCat, inShift, fold }) {
   const items = itemsOf(t);
   const cash = t.kind === 'cash_handover'; const hasItems = items.length > 0;
   const fresh = isFresh(t);
+  const link = t.status === 'open' ? LINKLER[t.link] : null;
   const left = items.filter(i => !i.done).length;
   const pending = hasItems && t.status !== 'done' && left > 0; // alt maddeler bitmeden ana görev tamamlanamaz
   // Veritabanı kurallarıyla aynı: yetkisi olmayan kişide kutu kapalı görünür (kayıt zaten reddedilir)
@@ -68,6 +70,7 @@ export function Task({ t, c, who, showCat, inShift, fold }) {
         )}
         {cancelled && <div className="desc">İptal sebebi: {t.cancel_reason}{t.cancelled_by ? ` (${c.names[t.cancelled_by] || ''})` : ''}</div>}
         {pending && !cancelled && t.kind === 'normal' && <div className="hint">Tüm maddeler işaretlenince görev kendiliğinden tamamlanır.</div>}
+        {link && <div><a className="btn ghost sm" href={`#${link.hash}`}>{link.label}</a></div>}
         <ItemsList t={t} c={c} fold={fold} />
         {cash && <CashInfo t={t} c={c} />}
       </div>

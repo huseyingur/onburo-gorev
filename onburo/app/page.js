@@ -46,6 +46,7 @@ const LeavePage = lazy(() => import('./planning').then(m => m.LeavePage));
 const AutoPage = lazy(() => import('./planning').then(m => m.AutoPage));
 const GenPage = lazy(() => import('./planning').then(m => m.GenPage));
 const Users = lazy(() => import('./users').then(m => m.Users));
+const EnvanterPage = lazy(() => import('./envanter').then(m => m.EnvanterPage));
 
 function Main() {
   const [session, setSession] = useState(undefined);
@@ -158,6 +159,7 @@ function Main() {
         {!pv && <NotifyPrompt />}
         {page === 'mine' && <Mine key={view.id} c={c} />}
         {page === 'ops' && <OpsScreen c={c} Head={PageHead} />}
+        {page === 'envanter' && <><PageHead page="envanter" sub="Haftalık depo sayımı" /><EnvanterPage c={c} /></>}
         {page === 'bilgi' && <AnnouncementsScreen c={c} ann={ann} Head={PageHead} />}
         {page === 'wiki' && <WikiScreen c={c} />}
         {page === 'egitim' && <EgitimScreen c={c} />}

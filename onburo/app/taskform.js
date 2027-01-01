@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { todayStr, addDays, SHIFT_END, NIGHT_END, shiftDateOf, timeOf, fmtDT, toLocalInput, occursOn, zonedIso, visibleRoleGroups, canTake, TEAMS, GROUPS, SHIFT_START } from '../lib/util';
 import { taskFromTemplate } from '../lib/recurrence';
+import { LINKLER } from '../lib/envanter/link';
 import { nowShift } from './handover';
 import { ItemsEditor } from './checklist';
 import { Field, Msg, toast, ask, errText, Loading, LoadError, useModalClean, DateInput, TimeInput } from './ui';
@@ -43,6 +44,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
     repeat: isTpl ? i.recurrence : 'none', weekdays: i.weekdays || [1, 2, 3, 4, 5, 6, 7], due_time: (i.due_time || '').slice(0, 5),
     tmode: i.due_after_min ? 'after' : i.due_time ? 'time' : 'end', // tekrarlayan görevde bitiş: vardiya sonu / belirli saat / vardiya başladıktan sonra
     after_n: i.due_after_min ? (i.due_after_min % 60 === 0 ? i.due_after_min / 60 : i.due_after_min) : 1, after_unit: i.due_after_min && i.due_after_min % 60 !== 0 ? 'dakika' : 'saat',
+    link: i.link || '',
     kind: i.kind || 'normal', allowed: i.allowed_groups?.length ? i.allowed_groups : [], // boş = herkes yapabilir
     audience: i.audience?.length ? i.audience : [], // boş = hepsi (tüm gruplar görür)
     shifts: i.series?.length ? i.series.map(t => t.shift) : [startShift], // tekrarlayan görev: seçili vardiyalar ve her vardiyanın sorumlusu
@@ -95,7 +97,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
   };
   const persist = async () => {
     if (!f.title.trim()) { setMsg('Görev başlığını yazın.'); return; }
-    const mk = (s, who) => ({ title: f.title.trim(), description: f.description || null, category_id: f.category_id || null, shift: s, assignee: who || null, kind: f.kind, allowed_groups: f.allowed.length ? f.allowed : null, audience: f.audience.length ? f.audience : null });
+    const mk = (s, who) => ({ title: f.title.trim(), description: f.description || null, category_id: f.category_id || null, shift: s, assignee: who || null, kind: f.kind, allowed_groups: f.allowed.length ? f.allowed : null, audience: f.audience.length ? f.audience : null, link: f.link || null });
     const base = mk(f.shift, f.assignee);
     const wd = f.repeat === 'weekly' ? f.weekdays : [1, 2, 3, 4, 5, 6, 7];
     if (f.repeat === 'weekly' && !wd.length) { setMsg('En az bir gün seçin.'); return; }
@@ -182,6 +184,9 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
           <Field label="Kategori"><select value={f.category_id} onChange={e => set('category_id', e.target.value)}>{taskCats(c.catList).map(k => <option key={k.id} value={k.id}>{k.name}{k.mgr_only ? ' (yalnızca yönetim)' : ''}</option>)}</select></Field>
           {(isNew || isTpl) && <Field label="Tekrar"><select value={f.repeat} onChange={e => set('repeat', e.target.value)}>{Object.entries(REPEATS).filter(([k]) => !(isTpl && k === 'none')).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>}
         </div>
+        <Field label="Bağlantı" optional hint="Görev kartında ilgili sayfaya giden düğme görünür.">
+          <select value={f.link} onChange={e => set('link', e.target.value)}><option value="">Yok</option>{Object.entries(LINKLER).map(([k, l]) => <option key={k} value={k}>{l.label}</option>)}</select>
+        </Field>
         <div className="field">
           <span className="label">Görevi hangi gruplar görsün?</span>
           <div className="pills" role="group" aria-label="Görünürlük">

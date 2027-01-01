@@ -65,3 +65,30 @@ test('penceresiz kayda dönüş Next.js yönlendiricisine geçer, pencere kaydı
   push(() => {}); push(() => {});
   assert.equal(win.back().stopped, true);
 });
+
+// Next.js ekranı popstate'te değiştirir (hashchange'den önce): form kapanmadan orada da durdurulmalı
+test('popstate aşamasında da durdurulur; ardından gelen hashchange yeni bir şey yapmaz', async () => {
+  const win = fakeWin(); let soru = 0;
+  guardLeave(win, () => true, () => { soru++; return Promise.resolve(false); });
+  win.location.hash = '#mine';
+  assert.equal(win.fire('popstate').stopped, true);
+  assert.equal(win.location.hash, '#checkin');
+  assert.equal(win.fire('hashchange').stopped, false);
+  await null; await null;
+  assert.equal(soru, 1);
+});
+
+// Next.js history.replaceState'i sarar; damgasız yazılan kayda dönülünce sayfa yenilenir ve yazılanlar silinir
+test('adres geri alınırken tarayıcının kendi replaceState\'i ve korunan sayfanın kaydı kullanılır', () => {
+  const win = fakeWin(); const yazilan = [];
+  const native = win.history.replaceState;
+  win.History = { prototype: { replaceState: native } };
+  win.history.replaceState = s => yazilan.push(s); // Next.js sarmalı
+  win.history.pushState({ __NA: true });
+  guardLeave(win, () => true, () => Promise.resolve(false));
+  win.history.pushState(null); win.location.hash = '#mine';
+  win.fire('popstate');
+  assert.equal(win.location.hash, '#checkin');
+  assert.deepEqual(win.history.state, { __NA: true });
+  assert.equal(yazilan.length, 0);
+});

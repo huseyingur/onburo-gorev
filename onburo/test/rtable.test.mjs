@@ -12,7 +12,7 @@ test('kayıt belgesi tablolarında etiketsiz hücre yok', () => {
   }
 });
 
-for (const dosya of ['checkin.js', 'eksik.js', 'kontrol-ortak.js']) {
+for (const dosya of ['checkin.js', 'eksik.js', 'kontrol-ortak.js', 'envanter.js', 'envanter-urun.js', 'envanter-talep.js', 'envanter-gecmis.js']) {
   test(`${dosya} tablolarında etiketsiz hücre yok`, () => {
     const src = readFileSync(new URL(`../app/${dosya}`, import.meta.url), 'utf8');
     const tables = src.match(/<table className="rtable">[\s\S]*?<\/table>/g) || [];

@@ -33,19 +33,23 @@ export function createBackGuard(win, later = fn => win.setTimeout(fn, 0)) {
 /* Kaydedilmemiş sonuç varken yenileme / sekme kapama ve sayfa değiştirme sorulur.
    dirty(): korunacak bilgi var mı; confirmLeave(): "ayrılsın mı" (Promise<boolean>). Dönen işlev korumayı kaldırır. */
 export function guardLeave(win, dirty, confirmLeave) {
-  const at = win.location.hash; let asking = false; let allowed = false;
+  const at = win.location.hash; const kayit = win.history.state; let asking = false; let allowed = false;
   const unload = e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } };
   const changed = e => {
     const to = win.location.hash;
     if (allowed || to === at || !dirty()) return;
     if (!to) return; // oturum kapatma: adres boşaltılır, engellenmez
     e.stopImmediatePropagation(); // ekran değişmeden önce yakalanır
-    win.history.replaceState(win.history.state, '', at || win.location.pathname);
+    // Next.js'in sardığı replaceState damgasız kayıt yazar, o kayda dönülünce sayfa yenilenir: tarayıcınınki kullanılır
+    const yaz = win.History?.prototype.replaceState || win.history.replaceState;
+    yaz.call(win.history, kayit, '', at || win.location.pathname);
     if (asking) return;
     asking = true;
     confirmLeave().then(leave => { asking = false; if (leave) { allowed = true; win.location.hash = to; } });
   };
   win.addEventListener('beforeunload', unload);
+  // Next.js ekranı popstate'te değiştirir ve korunan form hashchange'den önce kapanır: iki olay da yakalanır
+  win.addEventListener('popstate', changed, true);
   win.addEventListener('hashchange', changed, true);
-  return () => { win.removeEventListener('beforeunload', unload); win.removeEventListener('hashchange', changed, true); };
+  return () => { win.removeEventListener('beforeunload', unload); win.removeEventListener('popstate', changed, true); win.removeEventListener('hashchange', changed, true); };
 }

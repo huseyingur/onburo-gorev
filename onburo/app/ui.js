@@ -24,6 +24,7 @@ const ICONS = {
   audit: 'M7 3h10v18l-5-3-5 3z M9.5 8h5 M9.5 11.5h5',
   usage: 'M3 12h4l3-8 4 16 3-8h4',
   ops: 'M4 4h7v7H4z M13 4h7v4h-7z M13 11h7v9h-7z M4 14h7v6H4z',
+  envanter: 'M3 8l9-5 9 5v9l-9 4-9-4z M3 8l9 4 9-4 M12 12v9',
   setup: 'M12 16V4 M7 9l5-5 5 5 M4 16v4h16v-4',
   roles: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   settings: 'M4 7h9 M19 7h1 M16 4.5v5 M4 17h1 M11 17h9 M8 14.5v5',

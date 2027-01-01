@@ -92,7 +92,7 @@ export const TASK_GROUPS = ROLE_GROUPS.flatMap(g => g.roles);
 // Tekrarlayan görevler vardiya başına bir şablon olarak saklanır; vardiya dışında tüm ayarları aynı olanlar tek görev sayılır
 const sorted = a => [...(a || [])].sort();
 export const templateKey = t => JSON.stringify([t.title, t.description || '', t.category_id, t.recurrence, sorted(t.weekdays), t.kind || 'normal',
-  (t.due_time || '').slice(0, 5), t.due_after_min || 0, sorted(t.allowed_groups), sorted(t.audience)]);
+  (t.due_time || '').slice(0, 5), t.due_after_min || 0, sorted(t.allowed_groups), sorted(t.audience), t.link || null]);
 export function groupTemplates(list) {
   const byKey = new Map();
   for (const t of list) {

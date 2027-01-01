@@ -7,7 +7,9 @@ import { taskFromTemplate } from '../lib/recurrence.js';
 test('operasyon tabloları yalnız ilgili sayfayı yeniler, diğerleri her sayfayı', () => {
   assert.equal(relevant('hotel_events', 'mine'), true);
   assert.equal(relevant('hotel_events', 'users'), false);
-  for (const t of LIVE_TABLES.filter(x => !x.startsWith('hotel_') && x !== 'duty_managers')) assert.equal(relevant(t, 'users'), true, t);
+  assert.equal(relevant('duty_manager_roster', 'setup'), true);
+  assert.equal(relevant('duty_manager_roster', 'users'), false);
+  for (const t of LIVE_TABLES.filter(x => !x.startsWith('hotel_') && x !== 'duty_managers' && x !== 'duty_manager_roster')) assert.equal(relevant(t, 'users'), true, t);
 });
 
 test('dağıtım tazeleme süre dolmadan yinelenmez; hata ve sıfırlama yeniden denetir', async () => {

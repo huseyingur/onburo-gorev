@@ -99,7 +99,11 @@ function ReservationCard({ imp, onDone }) {
 function DutyCard({ duty, roster, onDone }) {
   const f = useFile(parseDuty);
   const [resolved, setResolved] = useState(null);
-  useEffect(() => { setResolved(f.data ? matchDutyRoster(f.data, roster) : null); }, [f.data, roster]);
+  const [seen, setSeen] = useState({});
+  if (seen.data !== f.data || seen.roster !== roster) { // dosya ya da müdür listesi değişince yeniden eşleştir
+    setSeen({ data: f.data, roster });
+    setResolved(f.data ? matchDutyRoster(f.data, roster) : null);
+  }
   const pick = (i, manager_id) => setResolved(rs => rs.map((r, j) => (j === i ? { ...r, manager_id } : r)));
   const allResolved = resolved?.every(r => r.manager_id) ?? false;
   const submit = () => f.save(
