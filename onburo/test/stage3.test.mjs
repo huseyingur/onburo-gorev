@@ -9,7 +9,15 @@ test('operasyon tabloları yalnız ilgili sayfayı yeniler, diğerleri her sayfa
   assert.equal(relevant('hotel_events', 'users'), false);
   assert.equal(relevant('duty_manager_roster', 'setup'), true);
   assert.equal(relevant('duty_manager_roster', 'users'), false);
-  for (const t of LIVE_TABLES.filter(x => !x.startsWith('hotel_') && x !== 'duty_managers' && x !== 'duty_manager_roster')) assert.equal(relevant(t, 'users'), true, t);
+  for (const t of LIVE_TABLES.filter(x => !x.startsWith('hotel_') && !x.startsWith('env_') && x !== 'duty_managers' && x !== 'duty_manager_roster')) assert.equal(relevant(t, 'users'), true, t);
+});
+
+test('envanter tabloları yalnız envanter sayfasını yeniler', () => {
+  for (const t of ['env_urun', 'env_sayim', 'env_talep']) {
+    assert.ok(LIVE_TABLES.includes(t), t);
+    assert.equal(relevant(t, 'envanter'), true, t);
+    assert.equal(relevant(t, 'mine'), false, t);
+  }
 });
 
 test('dağıtım tazeleme süre dolmadan yinelenmez; hata ve sıfırlama yeniden denetir', async () => {

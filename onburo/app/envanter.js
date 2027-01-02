@@ -6,7 +6,7 @@ import { envHafta } from '../lib/envanter/hesap';
 import { todayStr, addDays, fmtD, fmtDT, teamOf } from '../lib/util';
 import { useLoad, Loaded } from './data';
 import { useHashRest } from './shell';
-import { Segmented, Empty, Msg, toast, errText } from './ui';
+import { Segmented, Empty, Msg, ask, toast, errText } from './ui';
 import { UrunlerTab, EKIPLER, useAyrilmaKorumasi } from './envanter-urun';
 import { TalepTab, TeslimTab } from './envanter-talep';
 import { GecmisTab } from './envanter-gecmis';
@@ -64,6 +64,7 @@ function Sayim({ c, hafta, ekip }) {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const { urunler, kayit, adet } = s.data;
+  const [temel, setTemel] = useState(null); // yazmaya başlarken ekrandaki kaydın zamanı
   const deger = id => yazilan[id] ?? adet[id] ?? '';
   useAyrilmaKorumasi(urunler.some(u => deger(u.id) !== (adet[u.id] ?? '')), () => setYazilan({}));
 
@@ -76,15 +77,26 @@ function Sayim({ c, hafta, ekip }) {
     const hatali = urunler.filter(u => !/^\d{1,9}$/.test(deger(u.id).trim()));
     if (hatali.length) return setMsg(`Yalnız tam sayı yazın: ${hatali.map(u => u.ad).join(', ')}.`);
     setBusy(true); setMsg('');
-    const { error } = await supabase.rpc('env_sayim_kaydet', {
+    const gonder = kontrol => supabase.rpc('env_sayim_kaydet', {
       p_hafta: hafta, p_ekip: ekip,
-      p_satirlar: urunler.map(u => ({ urun_id: u.id, adet: Number(deger(u.id)) }))
+      p_satirlar: urunler.map(u => ({ urun_id: u.id, adet: Number(deger(u.id)) })),
+      p_kontrol: kontrol, p_onceki: Object.keys(yazilan).length ? temel : kayit?.created_at ?? null
     });
+    let { data, error } = await gonder(true);
+    if (error?.code === 'EN409') {
+      const onay = await ask({
+        title: 'Bu sayım siz yazarken kaydedildi',
+        body: 'Başka biri aynı departmanın sayımını kaydetti. Ekrandaki adetler onun üzerine yazılsın mı?',
+        confirm: 'Üzerine yaz', cancel: 'Vazgeç', danger: true
+      });
+      if (!onay) { setBusy(false); c.bump(); return; } // yazılanlar kutularda kalır
+      ({ data, error } = await gonder(false));
+    }
     setBusy(false);
     if (error) setMsg(errText(error));
     else {
       // Yazılanlar artık kayıtlı sayım: başkasının sonraki kaydı ekrana yansıyabilsin
-      s.setData(d => ({ ...d, adet: Object.fromEntries(urunler.map(u => [u.id, String(Number(deger(u.id)))])) }));
+      s.setData(d => ({ ...d, kayit: { created_by: c.me.id, created_at: data }, adet: Object.fromEntries(urunler.map(u => [u.id, String(Number(deger(u.id)))])) }));
       setYazilan({});
       toast('Sayım kaydedildi.');
     }
@@ -102,7 +114,7 @@ function Sayim({ c, hafta, ekip }) {
               <tr key={u.id}>
                 <td className="lead">{u.ad}{u.paket > 1 && <span className="meta"> · paket {u.paket}</span>}</td>
                 <td data-label="Eldeki adet"><input className="num" inputMode="numeric" autoComplete="off" maxLength={9} disabled={busy || c.preview} aria-label={`${u.ad}: eldeki adet`}
-                  value={deger(u.id)} onChange={e => { setYazilan(x => ({ ...x, [u.id]: e.target.value })); setMsg(''); }} /></td>
+                  value={deger(u.id)} onChange={e => { if (!Object.keys(yazilan).length) setTemel(kayit?.created_at ?? null); setYazilan(x => ({ ...x, [u.id]: e.target.value })); setMsg(''); }} /></td>
               </tr>))}
             </tbody>
           </table>
