@@ -1,15 +1,15 @@
 'use client';
 /* Envanter sayfası: #envanter/<sekme>/<ekip>. Sekmeler role göre; kurallar veritabanında da zorunlu (v86) */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { envHafta } from '../lib/envanter/hesap';
+import { haftaSecenekleri } from '../lib/envanter/hesap';
 import { todayStr, addDays, fmtD, fmtDT, teamOf } from '../lib/util';
 import { useLoad, Loaded } from './data';
 import { useHashRest } from './shell';
 import { Segmented, Empty, Msg, ask, toast, errText } from './ui';
 import { UrunlerTab, EKIPLER } from './envanter-urun';
 import { useAyrilmaKorumasi } from './ayrilma';
-import { TalepTab, TeslimTab } from './envanter-talep';
+import { TalepTab, TeslimTab, HaftaSecimi, useKirliBildir } from './envanter-talep';
 import { GecmisTab } from './envanter-gecmis';
 
 // Bellteam talebi yalnız görür, teslimi alır; ürün listesi ve geçmiş yalnız yönetimin
@@ -29,21 +29,26 @@ export function EnvanterPage({ c }) {
   // Departman personeli adres ne derse desin yalnız kendi departmanını sayar; yönetim seçer
   const kendi = teamOf(c.me.user_group);
   const ekip = c.isMgr ? (Object.hasOwn(EKIPLER, istenenEkip) ? istenenEkip : kendi || 'resepsiyon') : kendi;
-  const hafta = envHafta(todayStr());
+  // Hafta kendiliğinden seçilmez; Sayım ve Talep aynı seçimi paylaşır
+  const [secilen, setSecilen] = useState('');
+  const hafta = haftaSecenekleri(todayStr()).includes(secilen) ? secilen : '';
+  const kirliRef = useRef(false);
   const Tab = sekmeler.find(x => x.key === sekme).Tab;
   return (<>
     {sekmeler.length > 1 && (
       <div className="toolbar">
         <Segmented label="Envanter bölümü" value={sekme} options={sekmeler.map(x => [x.key, x.label])} onChange={k => { window.location.hash = `envanter/${k}`; }} />
       </div>)}
-    {Tab ? <Tab c={c} /> : (<>
+    {Tab ? <Tab c={c} hafta={hafta} haftaSec={setSecilen} kirliRef={kirliRef} /> : (<>
       <div className="toolbar">
         {c.isMgr
           ? <Segmented label="Departman" value={ekip} options={Object.entries(EKIPLER)} onChange={k => { window.location.hash = `envanter/sayim/${k}`; }} />
           : <b>{EKIPLER[ekip]}</b>}
-        <span className="meta">{fmtD(hafta)} – {fmtD(addDays(hafta, 6))} haftası</span>
+        <HaftaSecimi value={hafta} onChange={setSecilen} kirliRef={kirliRef} />
+        {hafta && <span className="meta">{fmtD(hafta)} – {fmtD(addDays(hafta, 6))} haftası</span>}
       </div>
-      <Sayim key={`${hafta}|${ekip}`} c={c} hafta={hafta} ekip={ekip} />
+      {hafta ? <Sayim key={`${hafta}|${ekip}`} c={c} hafta={hafta} ekip={ekip} kirliRef={kirliRef} />
+        : <Empty title="Haftayı seçin">Sayım hangi hafta için yapılıyorsa yukarıdan seçin.</Empty>}
     </>)}
   </>);
 }
@@ -61,7 +66,7 @@ async function loadSayim(hafta, ekip) {
     once: Object.fromEntries(once.data.map(x => [x.urun_id, x.adet])) };
 }
 
-function Sayim({ c, hafta, ekip }) {
+function Sayim({ c, hafta, ekip, kirliRef }) {
   const s = useLoad(() => loadSayim(hafta, ekip), c.ver, [hafta, ekip], { urunler: [], kayit: null, adet: {}, once: {} });
   const [yazilan, setYazilan] = useState({}); // yalnız elle değişen kutular; gerisi kayıtlı sayımdan gelir
   const [msg, setMsg] = useState('');
@@ -69,7 +74,9 @@ function Sayim({ c, hafta, ekip }) {
   const { urunler, kayit, adet, once } = s.data;
   const [temel, setTemel] = useState(null); // yazmaya başlarken ekrandaki kaydın zamanı
   const deger = id => yazilan[id] ?? adet[id] ?? '';
-  useAyrilmaKorumasi(urunler.some(u => deger(u.id) !== (adet[u.id] ?? '')), () => setYazilan({}));
+  const degisti = urunler.some(u => deger(u.id) !== (adet[u.id] ?? ''));
+  useAyrilmaKorumasi(degisti, () => setYazilan({}));
+  useKirliBildir(kirliRef, degisti);
 
   const kaydet = async e => {
     e.preventDefault();
@@ -112,11 +119,11 @@ function Sayim({ c, hafta, ekip }) {
         <form onSubmit={kaydet} noValidate>
           {kayit && <p className="meta">Kaydedildi: {fmtDT(kayit.created_at)}{c.names[kayit.created_by] ? ` · ${c.names[kayit.created_by]}` : ''}</p>}
           <table className="rtable">
-            <thead><tr><th>Ürün</th><th>Geçen hafta</th><th>Eldeki adet</th></tr></thead>
+            <thead><tr><th>Ürün</th><th>Önceki hafta</th><th>Eldeki adet</th></tr></thead>
             <tbody>{urunler.map(u => (
               <tr key={u.id}>
                 <td className="lead">{u.ad}{u.paket > 1 && <span className="meta"> · paket {u.paket}</span>}</td>
-                <td data-label="Geçen hafta">{once[u.id] ?? '—'}</td>
+                <td data-label="Önceki hafta">{once[u.id] ?? '—'}</td>
                 <td data-label="Eldeki adet"><input className="num" inputMode="numeric" autoComplete="off" maxLength={9} disabled={busy || c.preview} aria-label={`${u.ad}: eldeki adet`}
                   value={deger(u.id)} onChange={e => { if (!Object.keys(yazilan).length) setTemel(kayit?.created_at ?? null); setYazilan(x => ({ ...x, [u.id]: e.target.value })); setMsg(''); }} /></td>
               </tr>))}

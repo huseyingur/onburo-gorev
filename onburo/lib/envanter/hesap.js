@@ -1,8 +1,8 @@
 // Envanter hesabı (saf modül, Node'da test edilir).
 import { addDays, monday, dateOf, zonedIso } from '../util.js';
 
-// Hafta = malların kullanılacağı haftanın pazartesisi: pazar sayımı gelecek haftaya, pazartesi aynı haftaya yazılır
-export const envHafta = today => monday(addDays(today, 1));
+// Hafta = malların kullanılacağı haftanın pazartesisi. Otomatik seçilmez: kullanıcı bu haftayı ya da sonrakini seçer
+export const haftaSecenekleri = today => [monday(today), addDays(monday(today), 7)];
 
 // Haftanın beklenen girişi (yetişkin + çocuk). Liste yoksa null: 0 sayılmaz, elle istenir
 export function beklenenGiris(rows, hafta) {
