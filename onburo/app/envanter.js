@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { haftaSecenekleri } from '../lib/envanter/hesap';
-import { todayStr, addDays, fmtD, fmtDT, teamOf } from '../lib/util';
+import { todayStr, addDays, fmtDT, teamOf } from '../lib/util';
 import { useLoad, Loaded } from './data';
 import { useHashRest } from './shell';
 import { Segmented, Empty, Msg, ask, toast, errText } from './ui';
@@ -31,7 +31,7 @@ export function EnvanterPage({ c }) {
   const ekip = c.isMgr ? (Object.hasOwn(EKIPLER, istenenEkip) ? istenenEkip : kendi || 'resepsiyon') : kendi;
   // Hafta kendiliğinden seçilmez; Sayım ve Talep aynı seçimi paylaşır
   const [secilen, setSecilen] = useState('');
-  const hafta = haftaSecenekleri(todayStr()).includes(secilen) ? secilen : '';
+  const hafta = haftaSecenekleri(todayStr()).includes(secilen) ? secilen : ''; // sayım yalnız bu ya da sonraki haftaya
   const kirliRef = useRef(false);
   const Tab = sekmeler.find(x => x.key === sekme).Tab;
   return (<>
@@ -39,13 +39,12 @@ export function EnvanterPage({ c }) {
       <div className="toolbar">
         <Segmented label="Envanter bölümü" value={sekme} options={sekmeler.map(x => [x.key, x.label])} onChange={k => { window.location.hash = `envanter/${k}`; }} />
       </div>)}
-    {Tab ? <Tab c={c} hafta={hafta} haftaSec={setSecilen} kirliRef={kirliRef} /> : (<>
+    {Tab ? <Tab c={c} secilen={secilen} haftaSec={setSecilen} kirliRef={kirliRef} /> : (<>
       <div className="toolbar">
         {c.isMgr
           ? <Segmented label="Departman" value={ekip} options={Object.entries(EKIPLER)} onChange={k => { window.location.hash = `envanter/sayim/${k}`; }} />
           : <b>{EKIPLER[ekip]}</b>}
         <HaftaSecimi value={hafta} onChange={setSecilen} kirliRef={kirliRef} />
-        {hafta && <span className="meta">{fmtD(hafta)} – {fmtD(addDays(hafta, 6))} haftası</span>}
       </div>
       {hafta ? <Sayim key={`${hafta}|${ekip}`} c={c} hafta={hafta} ekip={ekip} kirliRef={kirliRef} />
         : <Empty title="Haftayı seçin">Sayım hangi hafta için yapılıyorsa yukarıdan seçin.</Empty>}

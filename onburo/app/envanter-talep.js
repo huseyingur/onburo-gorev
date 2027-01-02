@@ -3,11 +3,11 @@
    Talebi yalnız yönetim açar / iptal eder; bellteam görür ve teslim alır. Kurallar v86'da da zorunlu */
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { haftaSecenekleri, beklenenGiris, sayanEldeki, oneri, paketKati, sayimdaEksik } from '../lib/envanter/hesap';
+import { haftaSecenekleri, eskiBekleyenHaftalar, beklenenGiris, sayanEldeki, oneri, paketKati, sayimdaEksik } from '../lib/envanter/hesap';
 import { compressJpeg } from '../lib/image';
 import { todayStr, addDays, fmtD, fmtDT } from '../lib/util';
 import { useLoad, Loaded, fetchAll } from './data';
-import { Modal, Field, Empty, Msg, ask, toast, errText, Segmented } from './ui';
+import { Modal, Field, Empty, Msg, ask, toast, errText } from './ui';
 import { EKIPLER } from './envanter-urun';
 import { useAyrilmaKorumasi } from './ayrilma';
 
@@ -45,15 +45,25 @@ const talepAc = (hafta, tur, giris, pay, satirlar) => supabase.rpc('env_talep_ac
 
 /* ---------- Talep ---------- */
 // Sayım ve talebin haftası elle seçilir. kirliRef: yazılıp kaydedilmemiş bilgi varsa hafta değişmeden önce sorulur
-export function HaftaSecimi({ value, onChange, kirliRef }) {
+export function HaftaSecimi({ value, onChange, kirliRef, talepler = [] }) {
   const sec = async h => {
     if (h === value) return;
     if (kirliRef.current && !(await ask({ title: 'Kaydedilmemiş bilgi var', body: 'Hafta değişirse yazdıklarınız silinir.', confirm: 'Haftayı değiştir', cancel: 'Düzenlemeye dön', danger: true }))) return;
     onChange(h);
   };
-  const [bu, sonraki] = haftaSecenekleri(todayStr());
-  return <Segmented label="Hafta" value={value} onChange={sec}
-    options={[[bu, `Bu hafta (${fmtD(bu)})`], [sonraki, `Sonraki hafta (${fmtD(sonraki)})`]]} />;
+  const secenekler = haftaSecenekleri(todayStr());
+  const bekliyor = h => talepler.some(t => t.hafta === h && !t.teslim_at) ? ' · teslim bekliyor' : '';
+  const ad = h => `${fmtD(h)} – ${fmtD(addDays(h, 6))}${bekliyor(h)}`;
+  return (
+    <Field label="Hafta">
+      <select value={value} onChange={e => sec(e.target.value)}>
+        <option value="">Hafta seçin</option>
+        <option value={secenekler[0]}>Bu hafta · {ad(secenekler[0])}</option>
+        <option value={secenekler[1]}>Sonraki hafta · {ad(secenekler[1])}</option>
+        {eskiBekleyenHaftalar(talepler, secenekler).map(h => <option key={h} value={h}>{ad(h)}</option>)}
+      </select>
+    </Field>
+  );
 }
 
 // Yazılmış bilgi var mı bilgisini hafta seçicisine bildirir
@@ -64,12 +74,17 @@ export function useKirliBildir(kirliRef, deger) {
   }, [kirliRef, deger]);
 }
 
-// Bu ve sonraki haftanın talepleri + hâlâ teslim bekleyenler. Sayım ve rezervasyon yalnız talebi açan yönetime yüklenir
-// (bellteam RLS gereği başka departmanın sayımını okuyamaz; öneri hesaplayamaz)
-async function loadTalep(hafta, yonetim) {
+// Bu ve sonraki haftanın talepleri + hâlâ teslim bekleyenler (hafta listesi de bundan kurulur)
+async function loadTalepler() {
   const talep = await supabase.from('env_talep').select(TALEP_SELECT).or(`hafta.in.(${haftaSecenekleri(todayStr()).join(',')}),teslim_at.is.null`).order('created_at');
   if (talep.error) throw talep.error;
-  if (!yonetim || !hafta) return { talepler: talep.data, urunler: [], sayimlar: [], satirlar: [], giris: null };
+  return talep.data;
+}
+
+// Seçili haftanın sayımı ve rezervasyonu yalnız talebi açan yönetime yüklenir
+// (bellteam RLS gereği başka departmanın sayımını okuyamaz; öneri hesaplayamaz)
+async function loadOneri(hafta) {
+  if (!hafta) return null;
   const [urun, sayim, satir, rez] = await Promise.all([
     supabase.from('env_urun').select('*').eq('aktif', true).order('ad'),
     supabase.from('env_sayim').select('ekip').eq('hafta', hafta),
@@ -78,14 +93,20 @@ async function loadTalep(hafta, yonetim) {
   ]);
   const error = urun.error || sayim.error || satir.error;
   if (error) throw error;
-  return { talepler: talep.data, urunler: urun.data, sayimlar: sayim.data, satirlar: satir.data, giris: beklenenGiris(rez, hafta) };
+  return { urunler: urun.data, sayimlar: sayim.data, satirlar: satir.data, giris: beklenenGiris(rez, hafta) };
 }
 
-export function TalepTab({ c, hafta, haftaSec, kirliRef }) {
-  const s = useLoad(() => loadTalep(hafta, c.isMgr), c.ver, [hafta, c.isMgr], null);
+export function TalepTab({ c, secilen, haftaSec, kirliRef }) {
+  const liste = useLoad(loadTalepler, c.ver, [], []);
+  // Yeni talep yalnız bu ya da sonraki hafta için açılır; eski haftalar görüntüleme / iptal içindir
+  const secenekler = haftaSecenekleri(todayStr());
+  const hafta = [...secenekler, ...eskiBekleyenHaftalar(liste.data, secenekler)].includes(secilen) ? secilen : '';
+  const acilir = secenekler.includes(hafta);
+  const s = useLoad(() => loadOneri(c.isMgr && acilir ? hafta : ''), c.ver, [hafta, c.isMgr], null);
   const [ek, setEk] = useState(false);
   const d = s.data;
-  const haftalik = d?.talepler.find(t => t.hafta === hafta && t.tur === 'haftalik');
+  const talepler = liste.data.filter(t => t.hafta === hafta);
+  const haftalik = talepler.find(t => t.tur === 'haftalik');
 
   const iptal = async t => {
     if (!(await ask({ title: `${talepAdi(t)} iptal edilsin mi?`, body: `${haftaAdi(t.hafta)} talebi silinir.`, confirm: 'İptal et', cancel: 'Vazgeç', danger: true }))) return;
@@ -96,16 +117,14 @@ export function TalepTab({ c, hafta, haftaSec, kirliRef }) {
 
   return (<>
     <div className="toolbar">
-      {c.isMgr && <HaftaSecimi value={hafta} onChange={haftaSec} kirliRef={kirliRef} />}
-      {c.isMgr && hafta && <span className="meta">{haftaAdi(hafta)}</span>}
-      {c.isMgr && !c.preview && <button type="button" className="btn ghost" disabled={!hafta || !d?.urunler.length} onClick={() => setEk(true)}>Ek talep</button>}
+      <HaftaSecimi value={hafta} onChange={haftaSec} kirliRef={kirliRef} talepler={liste.data} />
+      {c.isMgr && !c.preview && <button type="button" className="btn ghost" disabled={!d?.urunler.length} onClick={() => setEk(true)}>Ek talep</button>}
     </div>
-    <Loaded s={s}>
-      {d && (<>
-        {c.isMgr && !hafta && <Empty title="Haftayı seçin">Talep seçtiğiniz haftanın sayımından ve rezervasyonlarından hesaplanır.</Empty>}
-        {c.isMgr && hafta && !haftalik && <HaftalikForm key={hafta} c={c} hafta={hafta} d={d} kirliRef={kirliRef} />}
-        {!c.isMgr && !d.talepler.length && <Empty title="Henüz talep yok">Yönetim talebi açınca burada görünür.</Empty>}
-        {d.talepler.map(t => <TalepKarti key={t.id} c={c} t={t} onIptal={c.isMgr && !c.preview && !t.teslim_at ? () => iptal(t) : null} />)}
+    <Loaded s={liste}>
+      {!hafta ? <Empty title="Haftayı seçin">Talepleri görmek için yukarıdan hafta seçin.</Empty> : (<>
+        {c.isMgr && acilir && <Loaded s={s}>{d && !haftalik && <HaftalikForm key={hafta} c={c} hafta={hafta} d={d} kirliRef={kirliRef} />}</Loaded>}
+        {!c.isMgr && !talepler.length && <Empty title="Henüz talep yok">Yönetim talebi açınca burada görünür.</Empty>}
+        {talepler.map(t => <TalepKarti key={t.id} c={c} t={t} onIptal={c.isMgr && !c.preview && !t.teslim_at ? () => iptal(t) : null} />)}
       </>)}
     </Loaded>
     {ek && hafta && d && !c.preview && (

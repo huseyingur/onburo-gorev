@@ -1,7 +1,7 @@
 // Envanter hesabı ve görev bağlantıları testleri: node --test test/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { haftaSecenekleri, beklenenGiris, paketeYuvarla, paketKati, toplamEldeki, oneri, tuketim, tamToplam, gelenToplam, urunSatirlari, haftaTuketimi, sayimdaEksik, sayanEldeki, talepFiltresi } from '../lib/envanter/hesap.js';
+import { eskiBekleyenHaftalar, haftaSecenekleri, beklenenGiris, paketeYuvarla, paketKati, toplamEldeki, oneri, tuketim, tamToplam, gelenToplam, urunSatirlari, haftaTuketimi, sayimdaEksik, sayanEldeki, talepFiltresi } from '../lib/envanter/hesap.js';
 import { LINKLER, linkAcik } from '../lib/envanter/link.js';
 
 const bileklik = { tur: 'yogunluk', paket: 50, minimum: 500, kisi_basi: 1 };
@@ -142,4 +142,10 @@ test('görev bağlantısı yalnız hedefi açabilene görünür', () => {
   assert.equal(gorur('sayim:rezidans', 'manager', true), true);
   assert.equal(gorur('sayim:resepsiyon', 'gr'), false);
   assert.equal(gorur('yok', 'manager', true), false);
+});
+
+test('eskiBekleyenHaftalar: seçenek dışındaki teslim bekleyen haftalar, yeniden eskiye', () => {
+  const t = (hafta, teslim_at = null) => ({ hafta, teslim_at });
+  const talepler = [t('2026-12-14'), t('2026-12-21'), t('2026-12-21'), t('2026-12-07', 'x'), t('2026-12-28'), t('2027-01-04')];
+  assert.deepEqual(eskiBekleyenHaftalar(talepler, ['2026-12-28', '2027-01-04']), ['2026-12-21', '2026-12-14']);
 });
