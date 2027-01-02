@@ -8,7 +8,8 @@ import { compressJpeg } from '../lib/image';
 import { todayStr, addDays, fmtD, fmtDT } from '../lib/util';
 import { useLoad, Loaded, fetchAll } from './data';
 import { Modal, Field, Empty, Msg, ask, toast, errText } from './ui';
-import { EKIPLER, useAyrilmaKorumasi } from './envanter-urun';
+import { EKIPLER } from './envanter-urun';
+import { useAyrilmaKorumasi } from './ayrilma';
 
 export const haftaAdi = h => `${fmtD(h)} – ${fmtD(addDays(h, 6))} haftası`;
 export const talepAdi = t => t.tur === 'ek' ? 'Ek talep' : 'Haftalık talep';
@@ -164,8 +165,8 @@ function HaftalikForm({ c, hafta, d }) {
     if (!onay) return setBusy(false);
     const { error } = await talepAc(hafta, 'haftalik', girisSayi, paySayi, satirlar);
     setBusy(false);
-    // Başkası açtıysa bump formu kaldırır: hata toast ile de gösterilir, yoksa başarı gibi görünür
-    if (error) { setMsg(errText(error)); toast(errText(error), { error: true }); }
+    // Başkası açtıysa bump formu kaldırır: hata bu yüzden yalnız toast ile gösterilir
+    if (error) toast(errText(error), { error: true });
     else { temizle(); toast('Talep kaydedildi.'); }
     c.bump(); // hata "zaten açıldı" ya da "liste değişti" olabilir: ekran her durumda yenilenir
   };
@@ -209,6 +210,7 @@ function EkForm({ hafta, urunler, onCancel, onSaved }) {
   const [yazilan, setYazilan] = useState({});
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  useAyrilmaKorumasi(Object.values(yazilan).some(v => v.trim()), () => setYazilan({}));
   const submit = async e => {
     e.preventDefault();
     const secilen = urunler.filter(u => yazilan[u.id]?.trim());
@@ -307,8 +309,8 @@ function TeslimKarti({ c, t, yazilan, setYazilan, dosya, setDosya, onDone }) {
       if (error) throw error;
       toast('Teslim alındı.'); onDone();
     } catch (err) {
-      // Başkası teslim aldıysa bump kartı kaldırır: hata toast ile de gösterilir
-      setMsg(errText(err)); toast(errText(err), { error: true });
+      // Başkası teslim aldıysa bump kartı kaldırır: hata bu yüzden yalnız toast ile gösterilir
+      toast(errText(err), { error: true });
     }
     setBusy(false);
     c.bump(); // hata "zaten teslim alındı" olabilir: liste her durumda yenilenir

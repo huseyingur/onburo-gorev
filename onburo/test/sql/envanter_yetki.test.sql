@@ -63,3 +63,18 @@ select tests.check('açık talebe yükleme', tests.affected($$insert into storag
 select tests.reset();
 select tests.check('şablon linki saklanır', tests.affected($$insert into task_presets (name, link) values ('a', 'talep')$$), 1);
 select tests.fails('bilinmeyen şablon linki', $$insert into task_presets (name, link) values ('a', 'x')$$, '23514');
+
+-- Bellteam ürün, talep ve sayımı doğrudan değiştiremez / silemez
+insert into profiles (id, full_name, role, user_group) values ('aaaaaaaa-0000-0000-0000-000000000016', 'Bell Yetki', 'receptionist', 'bellboy') on conflict (id) do nothing;
+create temp table once_say as select (select count(*) from env_urun) u, (select count(*) from env_talep) t, (select ad from env_urun limit 1) ad;
+select tests.as_user('aaaaaaaa-0000-0000-0000-000000000016');
+do $$ declare q text; begin
+  foreach q in array array['update env_urun set ad = ''x''', 'delete from env_urun', 'update env_talep set teslim_at = now()',
+      'delete from env_talep', 'delete from env_talep_satir', 'delete from env_sayim', 'update env_sayim_satir set adet = 0'] loop
+    begin execute q; exception when insufficient_privilege then null; end;
+  end loop;
+end $$;
+select tests.reset();
+select tests.check('bellteam hiçbir şeyi değiştiremedi',
+  (select (select count(*) from env_urun) = u and (select count(*) from env_talep) = t and exists (select 1 from env_urun e where e.ad = o.ad)
+     and not exists (select 1 from env_talep where teslim_at is not null) from once_say o), true);
