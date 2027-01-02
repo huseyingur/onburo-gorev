@@ -29,9 +29,9 @@ function girdi() {
       { id: PROG2, user_group: 'bellboy', name: `Bellboy ${SCRIPT}`, created_at: '2026-12-02T08:00:00+00:00', archived_at: '2026-12-10T08:00:00+00:00' },
     ],
     sections: [
-      { id: SEC2, program_id: PROG1, title: 'Yangın', sort_order: 2, target_days: 3, test_size: 10, published_at: null, created_at: '2026-12-03T08:00:00+00:00', archived_at: null },
-      { id: SEC1, program_id: PROG1, title: `Karşılama ${SCRIPT}`, sort_order: 1, target_days: 7, test_size: 12, published_at: '2026-12-05T08:00:00+00:00', created_at: '2026-12-03T08:00:00+00:00', archived_at: null },
-      { id: SEC3, program_id: PROG2, title: 'Eski bölüm', sort_order: 1, target_days: 5, test_size: 10, published_at: '2026-12-05T08:00:00+00:00', created_at: '2026-12-03T08:00:00+00:00', archived_at: '2026-12-10T08:00:00+00:00' },
+      { id: SEC2, program_id: PROG1, title: 'Yangın', sort_order: 2, target_days: 3, test_size: 10, repeat_months: null, published_at: null, created_at: '2026-12-03T08:00:00+00:00', archived_at: null },
+      { id: SEC1, program_id: PROG1, title: `Karşılama ${SCRIPT}`, sort_order: 1, target_days: 7, test_size: 12, repeat_months: 12, published_at: '2026-12-05T08:00:00+00:00', created_at: '2026-12-03T08:00:00+00:00', archived_at: null },
+      { id: SEC3, program_id: PROG2, title: 'Eski bölüm', sort_order: 1, target_days: 5, test_size: 10, repeat_months: 6, published_at: '2026-12-05T08:00:00+00:00', created_at: '2026-12-03T08:00:00+00:00', archived_at: '2026-12-10T08:00:00+00:00' },
     ],
     subsections: [
       { id: SUB2, section_id: SEC1, title: 'Eski ders', sort_order: 2, blocks: [{ type: 'text', text: 'Eski metin' }], published_at: '2026-12-05T08:00:00+00:00', archived_at: '2026-12-08T08:00:00+00:00' },
@@ -163,6 +163,30 @@ test('bölüm sayfası: hedef süre, test soru sayısı ve durum', () => {
   assert.match(taslak, /Yayınlanmış içerik yok/);
   const arsiv = metin(dosyalar, `bolumler/${SEC3}.html`);
   assert.match(arsiv, /Durum: Arşivde/);
+});
+
+test('bölüm sayfası: tekrar aralığı doluysa "Tekrar aralığı: N ay", boşsa satır yok', () => {
+  const dosyalar = buildEgitimExportFiles(girdi());
+  assert.match(metin(dosyalar, `bolumler/${SEC1}.html`), /Hedef süre: 7 gün · Test: 12 soru · Tekrar aralığı: 12 ay/);
+  assert.match(metin(dosyalar, `bolumler/${SEC3}.html`), /Tekrar aralığı: 6 ay/);
+  assert.doesNotMatch(metin(dosyalar, `bolumler/${SEC2}.html`), /Tekrar aralığı/);
+  assert.match(metin(dosyalar, `bolumler/${SEC2}.html`), /Hedef süre: 3 gün · Test: 10 soru<\/p>/);
+});
+
+test('bölüm sayfası: repeat_months alanı hiç yoksa (eski satır) satır yok ve hata yok', () => {
+  const g = girdi();
+  for (const b of g.sections) delete b.repeat_months;
+  const dosyalar = buildEgitimExportFiles(g);
+  for (const id of [SEC1, SEC2, SEC3]) assert.doesNotMatch(metin(dosyalar, `bolumler/${id}.html`), /Tekrar aralığı/);
+});
+
+test('veri.json: bölüm kayıtlarında repeat_months değeriyle (12 / null) bulunur; taslak sayfasında tekrar aralığı yok', () => {
+  const dosyalar = buildEgitimExportFiles(girdi());
+  const v = JSON.parse(metin(dosyalar, 'veri.json'));
+  assert.equal(v.bolumler.find((x) => x.id === SEC1).repeat_months, 12);
+  assert.equal(v.bolumler.find((x) => x.id === SEC2).repeat_months, null);
+  assert.ok('repeat_months' in v.bolumler.find((x) => x.id === SEC2));
+  assert.doesNotMatch(metin(dosyalar, `taslaklar/${SEC1}.html`), /Tekrar aralığı/);
 });
 
 test('taslak sayfası: taslağın içeriği, doğru cevabı ve eksik soru', () => {

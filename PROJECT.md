@@ -2,7 +2,7 @@
 
 - **Repo:** https://github.com/huseyingur/onburo-gorev (MIT license; moved from `hgfom2/onburo-gorev`)
 - **Live:** https://onburo-gorev.vercel.app
-- **Last updated:** 2026-12-31, latest migration `v86` (Envanter, §11.6). Earlier note, 2026-12-19: (v68: İletişim tasks are not auto-assigned to supervisor / manager / admin; v67: task-assignment rules and automatic closing of İletişim tasks; v66: Bilgi Merkezi, §11.4; v65: Misafir&Takip category removed; v58 / v59: leave requests; v60: task levels and role power replaced by allowed groups). The repo was last fully rescanned on 2026-12-18 (files, migrations, `schema.sql`, tests). Of the review findings (§10) only the ones marked *re-checked 2026-12-18* were compared with the code again; the rest date from `v40` (2026-12-06)
+- **Last updated:** 2027-01-02, latest migration `v90` (Eğitim stage 4, regular training, §11.5; v86, v88 and v89 are Envanter, §11.6; v87 is the group task generation guard). Earlier note, 2026-12-19: (v68: İletişim tasks are not auto-assigned to supervisor / manager / admin; v67: task-assignment rules and automatic closing of İletişim tasks; v66: Bilgi Merkezi, §11.4; v65: Misafir&Takip category removed; v58 / v59: leave requests; v60: task levels and role power replaced by allowed groups). The repo was last fully rescanned on 2026-12-18 (files, migrations, `schema.sql`, tests). Of the review findings (§10) only the ones marked *re-checked 2026-12-18* were compared with the code again; the rest date from `v40` (2026-12-06)
 - **Scope:** source code, SQL and config in the repo only. The app was not run and the live Supabase / Vercel settings were not inspected, so anything marked *verify* depends on those.
 - **Database rules:** `onburo/supabase/CLAUDE.md`.
 - **Companion file:** `CLAUDE.md` holds the short working rules for AI assistants. This file is the long-form description.
@@ -75,6 +75,7 @@ onburo-gorev/
     │   ├── egitim.js, egitimadmin.js, egitimedit.js, egitimbackup.js ← Eğitim (stage 1, content writing): route shell, positions and program tree, section editor, ZIP backup
     │   ├── egitimsoru.js, egitimortak.js, egitimvar.js, egitimmentor.js, egitimatama.js ← Eğitim (stage 2): lesson / question / test screens, shared bits, menu visibility hook, mentor list, assignment screen
     │   ├── egitimrapor.js ← Eğitim (stage 3): report screen (`#egitim/rapor`); the menu number is fetched in `badges.js`
+    │   ├── egitimbolum.js, egitimtekrar.js, egitimtekraryonet.js ← Eğitim (stage 4): the section screen shared by program and repeat mode (moved out of `egitim.js`), the "Tekrar eğitimleri" card and repeat screens, the editor card for the repeat interval and "Tekrar okunmalı", the Düzenli eğitim part of the report
     │   ├── leave.js              ← off / leave requests; admin entry of approved leave, week / department filters, read-only team view (v58 / v59)
     │   ├── ops.js                ← "Haftalık Operasyon" board (day / week), weather, FX
     │   ├── setup.js              ← Weekly Setup: reservations, duty managers, VIP rules, events
@@ -101,7 +102,7 @@ onburo-gorev/
     │   ├── shiftgen.js           ← shift generator rules and defaults (pure)
     │   ├── staffcard.js, staffsort.js ← seniority / age helpers, staff ordering (pure)
     │   ├── wiki/                 ← Bilgi Merkezi pure logic: blocks (rules, mirrors SQL `wiki_valid_blocks`), draft, search, route, order, feedback, export + zip (backup), date, categories
-    │   ├── egitim/               ← Eğitim pure logic: route, draft rules (mirror SQL `egitim_valid_taslak`), summary, export (backup), db calls; stage 2: `api.js` (RPC wrappers), `durum.js` (status labels, menu rule), `atama.js` (mentor / assignment lists); stage 3: `rapor.js` (report counts, position table, filters)
+    │   ├── egitim/               ← Eğitim pure logic: route, draft rules (mirror SQL `egitim_valid_taslak`), summary, export (backup), db calls; stage 2: `api.js` (RPC wrappers), `durum.js` (status labels, menu rule), `atama.js` (mentor / assignment lists); stage 3: `rapor.js` (report counts, position table, filters); stage 4: `tekrar.js` (status labels, due text, interval check, preview / confirm texts, report rows)
     │   ├── hotelimport.js        ← reservation list and duty manager Excel parsers (pure)
     │   ├── hotelstats.js         ← occupancy, density score, VIP rules, groups (pure)
     │   ├── beo.js                ← BEO PDF → group form fields
@@ -150,6 +151,7 @@ onburo-gorev/
 | Bilgi Merkezi (v66) | `wiki_pages` (published pages), `wiki_drafts` (one draft per page, optimistic lock), `wiki_page_versions` (replaced versions), `wiki_feedback` ("info wrong / did not understand") |
 | Eğitim stage 2 (v77) | `egitim_assignments` (one open per person, mentor, backup), `egitim_section_progress` (opened, `due_on`, test passed, mentor OK), `egitim_subsection_progress` (completed / excluded), `egitim_answers`, `egitim_tests` + `egitim_test_items` (drawn questions, score). Browser: select-only; writes only through `egitim_*` functions |
 | Eğitim stage 3 (v84) | no new table; functions `egitim_rapor()`, `egitim_rozet()` (browser) and `egitim_durum_hesapla()`, `egitim_geciken_mi()` (internal) |
+| Eğitim stage 4 (v90) | new `egitim_tekrar_isaretleri` ("tekrar okunmalı" marks: note, `due_on`, cancel fields; select for Yönetici + Manager only); new columns `egitim_sections.repeat_months`, `egitim_assignments.kind` (`program` / `tekrar`), `.section_id`, `.reason` (`periyot` / `okunmali`); functions `egitim_tekrar_ayarla`, `_onizle`, `_isaretle`, `_isareti_iptal`, `egitim_tekrar_raporu()` (editors), `egitim_tekrarlarim()`, `egitim_tekrar_basla()` (person), `egitim_tekrar_durumlari()` (internal); 15 stage 2–3 functions recreated with a `kind = 'program'` filter, `egitim_test_gonder`, `egitim_rozet`, `egitim_program_kopyala` extended |
 | Eğitim (v70) | `egitim_programs` (one active program per position), `egitim_sections` (main sections, `target_days`, `test_size`), `egitim_subsections` (lessons: blocks), `egitim_questions` (options, `correct_option`, `test_only`), `egitim_drafts` (one draft per section, optimistic lock) |
 | Envanter (v86) | `env_urun` (product list), `env_sayim` + `env_sayim_satir` (weekly count per team), `env_talep` + `env_talep_satir` (depot request and delivery); `tasks.link`, `templates.link` |
 | Court | `court_apartments`, `court_reservations`, `court_log` (v75) |
@@ -192,7 +194,7 @@ Module permissions (`role_permissions`, group × module → view / add / edit / 
 | Key | Label | Who |
 |---|---|---|
 | wiki | Bilgi Merkezi | everyone signed in (group Günlük, not a permission module); admin and manager (`role = 'admin'`) also get the admin list `#wiki/yonetim` (feedback, pages, archive, order, ZIP backup) and the editor `#wiki/duzenle/<draft>`; emergency pages `#wiki/acil` are never locked |
-| egitim | Eğitim | Yönetici / Manager (`role = 'admin'`): positions `#egitim`, program tree `#egitim/program/<id>`, section editor `#egitim/duzenle/<section>`, ZIP backup, `#egitim/atama`, `#egitim/mentor`, `#egitim/rapor`. Staff with an assignment and mentors with mentees: `#egitim`, `#egitim/bolum|ders|test/<id>`, `#egitim/mentor`, `#egitim/rapor` (mentors only; their own mentees) (group Günlük, not a permission module; the menu item shows only to them) |
+| egitim | Eğitim | Yönetici / Manager (`role = 'admin'`): positions `#egitim`, program tree `#egitim/program/<id>`, section editor `#egitim/duzenle/<section>`, ZIP backup, `#egitim/atama`, `#egitim/mentor`, `#egitim/rapor`. Staff with an assignment and mentors with mentees: `#egitim`, `#egitim/bolum|ders|test/<id>`, `#egitim/tekrar/<assignment>` (+ `/ders/<lesson>`, `/test`), `#egitim/mentor`, `#egitim/rapor` (mentors only; their own mentees) (group Günlük, not a permission module; the menu item shows only to them) |
 | mine | Bugün | everyone; also tasks where only a sub-item is assigned, open follow-ups, day summary, channel duty, quick task |
 | ops | Haftalık Operasyon | per permission `operasyon` (data from Weekly Setup) |
 | envanter | Envanter | group Operasyon, not a permission module: management and the Resepsiyon / Bellteam / Rezidans teams (not `gr`, `kort`); tabs Sayım (all), Talep and Teslim (management, Bellteam), Ürünler and Geçmiş (management) |
@@ -252,7 +254,7 @@ The old `request` page (Misafir Talep ve Takip) is gone; guest requests are crea
 | `CRON_SECRET` | ✔ | Bearer token the cron endpoint checks |
 | `RESEND_API_KEY`, `MAIL_FROM`, `APP_URL` | optional | Morning reminder emails |
 
-**New install:** create a Supabase project → run `supabase/schema.sql` (it now contains everything through v86 and the shift generator / staff card; do not run v33–v39 and do not run old migration files on top) → load the apartment list into `court_apartments` (from a backup or CSV; without it no court reservation can be saved) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
+**New install:** create a Supabase project → run `supabase/schema.sql` (it now contains everything through v90 and the shift generator / staff card; do not run v33–v39 and do not run old migration files on top) → load the apartment list into `court_apartments` (from a backup or CSV; without it no court reservation can be saved) → turn **off** "Allow new users to sign up" (Authentication settings) → add the first user under Authentication → promote it with `update profiles set role='admin', user_group='admin' …` → set env vars in Vercel (Root Directory `onburo`) → deploy → log in with the email fallback and give yourself a username and PIN.
 
 **Schedule (`onburo/vercel.json`):** daily 07:00 Europe/Nicosia, `GET /api/cron`, checks `CRON_SECRET`. Generates today's tasks (with catch-up), runs auto-assignment and channel duty distribution, sends reminder emails, deletes old audit / login-attempt / presence rows and expired check-in reports.
 
@@ -310,7 +312,7 @@ No code for either until its requirements are approved.
 
 ### 11.1 Onboarding, training and performance evaluation
 
-**Status (2026-12-19):** the first stage, the Knowledge Center (Bilgi Merkezi), is built (v66, §11.4). Stages 1, 2 and 3 of onboarding (**Eğitim**: content writing, v70; assignment, learning, section tests and mentor approval, v77; progress report and menu badge, v84; §11.5) are built. Regular training (repeating sections, "tekrar okunmalı") and the quarterly performance evaluation are **not built yet**. v71 to v75 and v78 to v83 are the security, performance and unrelated migrations (v78–v79 were never used).
+**Status (2027-01-02):** the first stage, the Knowledge Center (Bilgi Merkezi), is built (v66, §11.4). Stages 1, 2 and 3 of onboarding (**Eğitim**: content writing, v70; assignment, learning, section tests and mentor approval, v77; progress report and menu badge, v84; §11.5) are built. Stage 4 (**Düzenli eğitim**, v90: repeating sections and "tekrar okunmalı", §11.5) is built; the quarterly performance evaluation is **not built yet**. v71 to v75 and v78 to v83 are the security, performance and unrelated migrations (v78–v79 were never used).
 
 Four parts: Knowledge Center, onboarding, continuous training, quarterly performance reviews with development plans. One hotel first, data model ready for about 100.
 
@@ -384,7 +386,7 @@ The Yönetici owns the backup: admin list → "Dışa aktar (yedek)" downloads a
 
 Metrics: `onburo/supabase/wiki_metrics.sql` (read-only queries, run by hand in the SQL Editor: open feedback and the age of the oldest, median time to resolve, pages not updated for 90 days, pages per category). One manual measure: once a month the Yönetici asks three staff members "Son ay Bilgi Merkezi'nde aradığınızı buldunuz mu?".
 
-### 11.5 Eğitim: content writing, learning and report (stage 1 v70, stage 2 v77, stage 3 v84)
+### 11.5 Eğitim: content writing, learning, report and regular training (stage 1 v70, stage 2 v77, stage 3 v84, stage 4 v90)
 
 Decided on 2026-12-20 (12 decisions; the design document and mockups are private pages held by the owner). Only the Yönetici and Manager (`role = 'admin'`, `wiki_is_editor()`) can open `#egitim`; staff, supervisors and mentors see nothing in this stage.
 
@@ -422,7 +424,7 @@ Same 12 decisions. The page `#egitim` now has three views by person: **Yönetici
 **Applying.** `migration_v77.sql` after v76 (live order: … v72 → v73 → v74 → v75 → v76 → v77; v70 Eğitim stage 1 must be in). It creates six tables and the functions above, and **replaces** the three stage-1 placeholder hooks, the `wiki_feedback_add` policy (and makes `wiki_feedback.page_id` nullable) and the `egitim_foto_okuma` storage policy (staff read the photos of lessons they can open). Staff and mentor behaviour needs the sample program (`supabase/ornek/`, test branch only) published.
 
 **Known limits (stage 2).**
-- Report and badge came with stage 3 (v84, below); regular re-assignment ("tekrar okunmalı") and performance evaluation are not built yet.
+- Report and badge came with stage 3 (v84, below); regular re-assignment ("tekrar okunmalı") came with stage 4 (v90, below); performance evaluation is not built yet.
 - A mentor cannot leave a note and cannot send a section back (by design: one "Tamam" only).
 - Test answers in progress are kept in the browser (`sessionStorage`) so a refresh does not lose them; the server holds the drawn questions.
 - Archiving an unpublished section that someone is waiting for does not open the next published section until the next publish.
@@ -449,7 +451,33 @@ Same 12 decisions. The page `#egitim` gets a **Rapor** tab (`#egitim/rapor`).
 - A person who changes position keeps the old program until Yönetici or Manager closes the assignment and assigns the new one; the report shows the new position next to the old program name.
 - The number on the menu is not live; it updates on navigation and reload.
 - A Yönetici or Manager who is also a mentor sees everything in the report but gets no menu number.
-- Regular re-assignment ("tekrar okunmalı", repeating intervals) and the quarterly performance evaluation are not built.
+- Regular re-assignment ("tekrar okunmalı", repeating intervals) came with stage 4 (v90, below); the quarterly performance evaluation is not built.
+
+#### Stage 4 (v90): regular training (Düzenli eğitim)
+
+Decided on 2026-12-29 (design) and 2026-12-30 (implementation plan); both documents are private pages held by the owner. **Only Eğitim sections repeat** (Bilgi Merkezi pages do not).
+
+**Setting it.** In the section editor a "Düzenli tekrar" card has "Tekrar aralığı (ay)", 1–60; empty means the section is never repeated. "Kaydet" first shows a preview ("Kaydetmeden önce": how many people who finished the section would be güncel / yaklaşan / dolan) and saves only after "Onayla ve kaydet". The interval is copied when a program is copied; it is also written in the ZIP backup ("Tekrar aralığı: N ay" on the section page, `repeat_months` in `veri.json`).
+
+**When a repeat is due.** The clock starts at the person's last completion of the section: the mentor "Tamam" of the onboarding, later the day the repeat test was passed (Europe/Nicosia day). Due date = that day + interval months (a month that does not have the day ends on its last day). **Status is derived at read time; nothing is stored and no job runs**: *Güncel*, *Yaklaşan* (30 days or less before the due date, the due day included), *Doldu* (after the due date), *Tekrar okunmalı*. Only people who are active, whose position is the program's position (or who already started a repeat), and whose section is published and not archived are counted. Nothing is locked by an overdue repeat.
+
+**What the person does.** "Eğitimim" shows a "Tekrar eğitimleri" card (title, due text, note if any) with a **Başla** button, which opens a repeat of that one section: lessons, questions and the section test again from the beginning, pass mark 80, **no mentor approval** (`#egitim/tekrar/<assignment>`, `/ders/<lesson>`, `/test`). Passing the test closes the repeat and shows the next due date; failing repeats the wrong subsections exactly as in onboarding. Pressing Başla twice or from two tabs opens one repeat. The menu number adds the person's own yaklaşan, dolan, "okunmalı" and started repeats; the "Eğitim" menu item also shows to a person whose only Eğitim content is a repeat.
+
+**"Tekrar okunmalı".** When a procedure changes a lot, Yönetici or Manager presses "Tekrar okunmalı" on the section (the section must be published) and writes a required note (1–300 characters, shown to staff as plain text). After a confirmation that names the number of people, everyone who **finished the section before the mark** gets status *Tekrar okunmalı* with the due date = mark day + the section's target days. People who have not finished the section yet are not affected (they will see the new content anyway). "Geri al" cancels a mark (the row stays as history); repeats already started stay and can be finished.
+
+**Report.** `#egitim/rapor` has a switch **Onboarding | Düzenli eğitim** (Yönetici and Manager only). Düzenli eğitim lists, per section with an interval or an active mark, the counts (bitiren, güncel, yaklaşan, dolan, okunmalı, devam) and the people who need attention, worst first. The onboarding report, mentor list and counts are unchanged by repeats.
+
+**Applying.** `migration_v90.sql` after v84 and v85 (live order: … v84 → v85 → v86 → v87 → v88 → v89 → v90; v86, v88 and v89 are Envanter and v87 is the group task guard: all unrelated and independent of it). One transaction; do not run twice; try it on the test branch first. **Run it before deploying the app** (the assignment screen filters `kind = 'program'`). It adds one table and columns, the functions listed in the tables section, and recreates 15 stage 2–3 functions (same signatures) with a `kind = 'program'` filter, plus `egitim_test_gonder`, `egitim_rozet` and `egitim_program_kopyala`.
+
+**Trying it (test branch only).** Publish a section, set "Tekrar aralığı" to 1 and check the preview. To see a due repeat without waiting, move the mentor approval of a test person back in the **test** database: `update egitim_section_progress set mentor_ok_at = now() - interval '45 days' where id = '<row id>';`. Open Eğitimim as that person (Doldu), press Başla, finish the test; the card disappears and the next due date shows. As Yönetici press "Tekrar okunmalı" with a note and see the person's card and the report; "Geri al" removes it.
+
+**Known limits (stage 4).**
+- No one-by-one manual re-assignment (it comes with the quarterly evaluation, "zayıf kriterden tekrar ata"), no e-mail or push, no mentor approval.
+- A started but unfinished repeat blocks archiving that section or program until it is finished or the person is made passive.
+- A person who changes position keeps a repeat already started but cannot start a new one for the old program.
+- Changing the interval moves everyone's due dates at once (they are derived); a "tekrar okunmalı" due date is fixed when the mark is made.
+- The Eğitim backup does not include repeats or marks (they are assignment data).
+- `egitim_run1.py` and `egitim_run2.py` (old stage 1 browser scripts kept outside the repository) fail on a clean main too; they were not used as a gate.
 
 ### 11.6 Envanter takibi (v86)
 

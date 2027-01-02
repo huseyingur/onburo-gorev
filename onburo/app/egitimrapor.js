@@ -1,7 +1,8 @@
 'use client';
 /* Eğitim: ilerleme raporu. Yönetici ve Manager tüm atamaları, mentor yalnızca kendi personelini görür (egitim_rapor bunu veritabanında sınırlar).
    Üstte durum kutuları ve pozisyon tablosu, altta kişi listesi. Kutuya tıklayınca liste süzülür. Durum ve gecikme veritabanında hesaplanır;
-   puandan otomatik karar çıkmaz. Bu ekran yalnızca gösterir. */
+   puandan otomatik karar çıkmaz. Bu ekran yalnızca gösterir. Yönetici ve Manager ayrıca "Düzenli eğitim" (tekrar) raporuna geçebilir (mentor yalnızca
+   onboarding raporunu görür; yeni adres yok, seçim bileşenin durumunda tutulur). */
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { rapor } from '../lib/egitim/api';
@@ -9,7 +10,8 @@ import { egitimHref } from '../lib/egitim/route';
 import { RAPOR_KUTULARI, raporSay, pozisyonSatirlari, raporSuz, raporSatiri } from '../lib/egitim/rapor';
 import { todayStr } from '../lib/util';
 import { PageHead, useLoad, Loaded } from './data';
-import { Empty } from './ui';
+import { Empty, Segmented } from './ui';
+import { TekrarRaporu } from './egitimtekraryonet';
 
 function Kutular({ sayilar, filtre, onSec }) {
   return (
@@ -64,6 +66,7 @@ function KisiSatiri({ x }) {
 export function RaporEkrani({ c, sekmeler }) {
   const s = useLoad(() => rapor({ db: supabase }), c.ver, [], []);
   const [filtre, setFiltre] = useState(null);
+  const [tur, setTur] = useState('onboarding'); // onboarding | tekrar (yalnızca yazarlar)
   const bugun = todayStr();
   const tum = Array.isArray(s.data) ? s.data : [];
   const sayilar = raporSay(tum);
@@ -72,9 +75,15 @@ export function RaporEkrani({ c, sekmeler }) {
   const etiket = filtre === 'diger' ? 'Başlamamış veya hazırlanan' : RAPOR_KUTULARI.find((k) => k.anahtar === filtre)?.etiket;
   return (
     <>
-      <PageHead page="egitim" title="Rapor" sub={c.isAdmin ? `${sayilar.toplam} kişi` : 'Mentoru olduğunuz personel'} />
+      <PageHead page="egitim" title="Rapor" sub={c.isAdmin ? (tur === 'tekrar' ? 'Düzenli eğitim' : `${sayilar.toplam} kişi`) : 'Mentoru olduğunuz personel'} />
       {sekmeler}
-      <Loaded s={s}>
+      {c.isAdmin && (
+        <div className="tabs">
+          <Segmented label="Rapor türü" value={tur} onChange={setTur} options={[['onboarding', 'Onboarding'], ['tekrar', 'Düzenli eğitim']]} />
+        </div>
+      )}
+      {c.isAdmin && tur === 'tekrar' && <TekrarRaporu c={c} />}
+      {!(c.isAdmin && tur === 'tekrar') && <Loaded s={s}>
         {tum.length === 0
           ? <Empty title="Raporda gösterilecek kişi yok">{c.isAdmin ? 'Atama sekmesinden eğitim atandığında kişiler burada görünür.' : 'Mentoru olduğunuz bir personelin eğitimi başladığında burada görünür.'}</Empty>
           : (
@@ -96,7 +105,7 @@ export function RaporEkrani({ c, sekmeler }) {
                 : <ul className="eg-bolumler eg-rapor-liste">{liste.map((x) => <KisiSatiri key={x.id} x={x} />)}</ul>}
             </>
           )}
-      </Loaded>
+      </Loaded>}
     </>
   );
 }
