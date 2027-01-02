@@ -61,10 +61,13 @@ function programHtml(p, sections, drafts) {
   return belge(programAdi(p), `<p class="meta"><a href="../index.html">← İçindekiler</a></p>\n<h1>${e(programAdi(p))}</h1>\n<p class="meta">Pozisyon: ${e(GROUPS[p.user_group]?.label ?? p.user_group)} · Oluşturulma: ${e(tarih(p.created_at))}${p.archived_at ? ' · Arşivde' : ''}</p>\n${govde}`);
 }
 
+// Düzenli eğitim: aralık doluysa (1-60 ay) "Hedef süre" satırına eklenir; boş veya eski satırda (alan yok) hiçbir şey yazılmaz.
+const tekrarAraligi = (s) => (Number.isInteger(s.repeat_months) && s.repeat_months > 0 ? ` · Tekrar aralığı: ${e(s.repeat_months)} ay` : '');
+
 function bolumHtml(s, dersler, taslakVar, photoHref) {
   const govde = dersler.length ? dersler.map((d, i) => dersHtml(d, i + 1, photoHref)).join('\n') : '<p>Yayınlanmış içerik yok.</p>';
   const taslakBag = taslakVar ? `\n<p class="meta"><a href="../taslaklar/${e(s.id)}.html">Taslağı aç (yayınlanmamış değişiklikler)</a></p>` : '';
-  return belge(s.title, `<p class="meta"><a href="../programlar/${e(s.program_id)}.html">← Program</a></p>\n<h1>${e(s.title)}</h1>\n<p class="meta">Durum: ${e(durum(s, taslakVar))}</p>\n<p class="meta">Hedef süre: ${e(s.target_days)} gün · Test: ${e(s.test_size)} soru</p>${taslakBag}\n${govde}`);
+  return belge(s.title, `<p class="meta"><a href="../programlar/${e(s.program_id)}.html">← Program</a></p>\n<h1>${e(s.title)}</h1>\n<p class="meta">Durum: ${e(durum(s, taslakVar))}</p>\n<p class="meta">Hedef süre: ${e(s.target_days)} gün · Test: ${e(s.test_size)} soru${tekrarAraligi(s)}</p>${taslakBag}\n${govde}`);
 }
 
 function taslakHtml(d, photoHref) {

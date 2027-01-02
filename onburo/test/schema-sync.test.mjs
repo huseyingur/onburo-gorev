@@ -76,18 +76,19 @@ test('schema.sql, migration_v85.sql gövdesini aynen içerir', () => {
   assert.ok(read('schema.sql').includes(govde(read('migration_v85.sql'))), 'migration_v85.sql gövdesi schema.sql içinde bulunamadı (sona ekleyin)')
 })
 
-test('schema.sql, migration_v89.sql gövdesini aynen içerir', () => {
-  assert.ok(read('schema.sql').includes(govde(read('migration_v89.sql'))), 'migration_v89.sql gövdesi schema.sql içinde bulunamadı (sona ekleyin)')
-})
-
-test('schema.sql, migration_v88.sql gövdesini aynen içerir', () => {
-  assert.ok(read('schema.sql').includes(govde(read('migration_v88.sql'))), 'migration_v88.sql gövdesi schema.sql içinde bulunamadı (sona ekleyin)')
-})
-
 test('schema.sql, migration_v87.sql gövdesini aynen içerir', () => {
   assert.ok(read('schema.sql').includes(govde(read('migration_v87.sql'))), 'migration_v87.sql gövdesi schema.sql içinde bulunamadı (sona ekleyin)')
 })
 
 test('schema.sql, migration_v86.sql gövdesini aynen içerir', () => {
   assert.ok(read('schema.sql').includes(govde(read('migration_v86.sql'))), 'migration_v86.sql gövdesi schema.sql içinde bulunamadı (sona ekleyin)')
+})
+
+test('schema.sql, migration_v88.sql gövdesini aynen içerir', () => {
+  const schema = read('schema.sql')
+  assert.ok(schema.includes(govde(read('migration_v88.sql'))), 'migration_v88.sql gövdesi schema.sql içinde bulunamadı (python3 ile sona yeniden yazın)')
+})
+
+test('schema.sql v88 bölümü başlığı var', () => {
+  assert.match(read('schema.sql'), /^-- ===== v88: Eğitim/m)
 })

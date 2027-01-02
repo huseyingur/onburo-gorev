@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Eğitim Aşama 2 eşzamanlılık denemesi: geçici bir PostgreSQL kümesinde İKİ oturum aynı anda aynı işlemi yapar (çift tıklama, iki sekme).
+# Eğitim Aşama 2 (ve 4. aşama: E6 çift Başla) eşzamanlılık denemesi: geçici bir PostgreSQL kümesinde İKİ oturum aynı anda aynı işlemi yapar (çift tıklama, iki sekme).
 # run.sh bunu çalıştırmaz (tek oturumlu testler kilidi sınayamaz); elle çalıştırın:  cd onburo && bash test/sql/concurrency.sh
 # CANLI VERİTABANINA BAĞLANMAZ (yalnızca unix soket). İlk oturum kilidi pg_sleep ile tutar, ikincisi bekleyip kilit açılınca devam eder.
 set -euo pipefail
@@ -31,7 +31,7 @@ psqlq() { "$PGBIN/psql" -X -q -tA -v ON_ERROR_STOP=1 -h "$WORK" -p "$PORT" -U po
 psqln() { "$PGBIN/psql" -X -q -tA -v ON_ERROR_STOP=0 -h "$WORK" -p "$PORT" -U postgres -d postgres "$@"; }
 
 cd "$ROOT"
-for f in test/sql/stub.sql supabase/migration_v66.sql supabase/migration_v70.sql supabase/migration_v77.sql test/sql/egitim_kurulum.inc.sql; do
+for f in test/sql/stub.sql supabase/migration_v66.sql supabase/migration_v70.sql supabase/migration_v77.sql supabase/migration_v84.sql supabase/migration_v88.sql test/sql/egitim_kurulum.inc.sql; do
   psqlq -f "$f" >/dev/null
 done
 # Kurulum işlem dışı çalıştı: veriler kalıcı. Ek kişiler (kişi başına ayrı atama için)
@@ -122,6 +122,23 @@ cift $SUP "select egitim_mentor_tamam('e8000000-0000-4000-8000-000000000005', '$
 cat "$WORK/e5.1" "$WORK/e5.2" | sed 's/^/     /'
 ! cat "$WORK"/e5.* | grep -qi 'deadlock\|duplicate key' && ok "kilitlenme veya ham hata yok" || bad "kilitlenme veya ham hata"
 [ "$(sayi "select closed_reason from egitim_assignments where id = 'e8000000-0000-4000-8000-000000000005'")" = "iptal" ] && ok "atama sonunda kapalı (iptal)" || bad "atama kapanmadı"
+
+echo "== E6 aynı kişi aynı bölümün tekrarını iki sekmeden aynı anda başlatır (çift tıklama)"
+A6=$(U 6)
+psqlq >/dev/null <<SQL
+update egitim_sections set repeat_months = 12 where id = '$SA';
+insert into egitim_assignments (id, profile_id, program_id, start_date, closed_at, closed_reason) values ('e8000000-0000-4000-8000-000000000006', '$A6', 'e2000000-0000-4000-8000-000000000001', tests.bugun() - 420, now() - interval '13 months', 'tamamlandi');
+insert into egitim_section_progress (assignment_id, section_id, opened_at, due_on, test_passed_at, mentor_ok_at, mentor_ok_by) values ('e8000000-0000-4000-8000-000000000006', '$SA', now() - interval '14 months', tests.bugun() - 400, now() - interval '13 months' - interval '1 hour', now() - interval '13 months', '$SUP');
+SQL
+[ "$(sayi "select durum from egitim_tekrar_durumlari('$A6', '$SA')")" = "doldu" ] && ok "kurulum: 13 ay önceki tamamlanma 'doldu' görünüyor" || bad "kurulum: durum 'doldu' değil"
+Q="select egitim_tekrar_basla('$SA');"
+cift $A6 "$Q" $A6 "$Q" "$WORK/e6"
+cat "$WORK/e6.1" "$WORK/e6.2" | sed 's/^/     /'
+! cat "$WORK"/e6.* | grep -qi 'ERROR\|duplicate key\|deadlock' && ok "hata, yinelenen anahtar ya da kilitlenme yok" || bad "ham veritabanı hatası döndü"
+[ "$(cat "$WORK"/e6.* | grep -Eo '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | sort -u | wc -l)" = "1" ] && ok "iki oturum da aynı atama kimliğini aldı" || bad "iki oturumun kimliği aynı değil"
+[ "$(cat "$WORK"/e6.* | grep -Ec '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')" = "2" ] && ok "iki oturum da bir kimlik döndürdü" || bad "kimlik sayısı 2 değil"
+[ "$(sayi "select count(*) from egitim_assignments where profile_id = '$A6' and kind = 'tekrar' and closed_at is null")" = "1" ] && ok "tek açık tekrar ataması" || bad "açık tekrar sayısı 1 değil"
+[ "$(sayi "select count(*) from egitim_assignments where profile_id = '$A6' and kind = 'tekrar'")" = "1" ] && ok "tekrar satırı toplamda 1" || bad "tekrar satırı sayısı 1 değil"
 
 echo
 if [ "$FAIL" = "0" ]; then echo "EŞZAMANLILIK DENEMELERİ GEÇTİ"; else echo "EŞZAMANLILIK DENEMELERİ BAŞARISIZ"; exit 1; fi

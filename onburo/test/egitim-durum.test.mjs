@@ -95,6 +95,19 @@ test('menuGorunur: hiçbir şey yoksa, bozuk veya eksik veri varsa görünmez (�
   for (const g of [{}, { benim: null }, { benim: undefined, mentorListesi: null }, { benim: 'x', mentorListesi: 'y' }, undefined]) assert.equal(menuGorunur(g), false, JSON.stringify(g));
 });
 
+test('menuGorunur: tekrar eğitimi olan personel görür (yaklaşan, dolan, okunmalı ya da başlamış)', () => {
+  assert.equal(menuGorunur({ benim: null, mentorListesi: [], tekrarlar: [{ section_id: 'b', durum: 'doldu' }] }), true);
+  assert.equal(menuGorunur({ tekrarlar: [{}] }), true);
+  assert.equal(menuGorunur({ benim: { assignment_id: 'a', durum: 'iptal' }, tekrarlar: [{ durum: 'yaklasiyor' }] }), true);
+});
+
+test('menuGorunur: boş, null ve bozuk tekrar listesi menüyü açmaz; diğer kurallar değişmez', () => {
+  for (const t of [[], null, undefined, 'x', 5, {}]) assert.equal(menuGorunur({ tekrarlar: t }), false, String(t));
+  assert.equal(menuGorunur({ isAdmin: true, tekrarlar: [] }), true);
+  assert.equal(menuGorunur({ benim: { assignment_id: 'a', durum: 'devam' }, tekrarlar: null }), true);
+  assert.equal(menuGorunur({ mentorListesi: [{ assignment_id: 'a' }], tekrarlar: [] }), true);
+});
+
 test('GECME_NOTU: veritabanındaki geçme notuyla aynı (80)', () => {
   assert.equal(GECME_NOTU, 80);
   const sql = readFileSync(new URL('../supabase/migration_v77.sql', import.meta.url), 'utf8');

@@ -8,7 +8,10 @@
      #egitim/test/<uuid>      bölüm testi (personel; 2. aşama); uuid = bölüm
      #egitim/mentor           mentor ekranı (mentor ve yazarlar; 2. aşama)
      #egitim/atama            atama (yazar; 2. aşama)
-     #egitim/rapor            ilerleme raporu (yazarlar hepsini, mentor yalnızca kendi personelini; 3. aşama) */
+     #egitim/rapor            ilerleme raporu (yazarlar hepsini, mentor yalnızca kendi personelini; 3. aşama)
+     #egitim/tekrar/<uuid>                tekrar bölümü (personel; 4. aşama); uuid = tekrar ataması
+     #egitim/tekrar/<uuid>/ders/<uuid>    tekrar dersi; ikinci uuid = alt bölüm
+     #egitim/tekrar/<uuid>/test           tekrar bölüm testi */
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -26,6 +29,12 @@ export function parseEgitimRoute(rest) {
   if (parcalar.length === 2 && KIMLIKLI.includes(parcalar[0]) && UUID_RE.test(parcalar[1])) {
     return { view: parcalar[0], id: parcalar[1].toLowerCase() };
   }
+  if (parcalar[0] === 'tekrar' && UUID_RE.test(parcalar[1] || '')) {
+    const id = parcalar[1].toLowerCase();
+    if (parcalar.length === 2) return { view: 'tekrar', id };
+    if (parcalar.length === 3 && parcalar[2] === 'test') return { view: 'tekrartest', id };
+    if (parcalar.length === 4 && parcalar[2] === 'ders' && UUID_RE.test(parcalar[3])) return { view: 'tekrarders', id, altId: parcalar[3].toLowerCase() };
+  }
   return { view: 'home' };
 }
 
@@ -34,7 +43,7 @@ export function routeAllowed(route, { isEditor = false, isMentor = false } = {})
   if (!route || typeof route.view !== 'string') return false;
   if (YAZAR_GORUNUMLERI.includes(route.view)) return !!isEditor;
   if (route.view === 'mentor' || route.view === 'rapor') return !!(isMentor || isEditor);
-  return ['home', 'bolum', 'ders', 'test'].includes(route.view);
+  return ['home', 'bolum', 'ders', 'test', 'tekrar', 'tekrarders', 'tekrartest'].includes(route.view);
 }
 
 export const egitimHref = {
@@ -48,4 +57,7 @@ export const egitimHref = {
   bolum: (id) => `#egitim/bolum/${id}`,
   ders: (id) => `#egitim/ders/${id}`,
   test: (id) => `#egitim/test/${id}`,
+  tekrar: (atama) => `#egitim/tekrar/${atama}`,
+  tekrarDers: (atama, alt) => `#egitim/tekrar/${atama}/ders/${alt}`,
+  tekrarTest: (atama) => `#egitim/tekrar/${atama}/test`,
 };

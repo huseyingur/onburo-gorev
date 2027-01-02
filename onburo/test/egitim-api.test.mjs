@@ -1,6 +1,6 @@
 // Çalıştırma: cd onburo && node --test test/egitim-api.test.mjs
 // Eğitim RPC sarmalayıcıları (lib/egitim/api.js): doğru işlev adı ve parametre adlarıyla çağrılır, hata fırlatılır,
-// ve sarmalayıcıların imzaları supabase/migration_v77.sql ve migration_v84.sql ile birebir uyumludur.
+// ve sarmalayıcıların imzaları supabase/migration_v77.sql, migration_v84.sql ve migration_v88.sql ile birebir uyumludur.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -78,6 +78,40 @@ test('rapor ve rozet: parametresiz çağrılır; sonuç olduğu gibi döner', as
   assert.equal(z.sonuc, 3);
 });
 
+test('tekrar çağrıları doğru işlev ve parametre adlarıyla gider', async () => {
+  const durumlar = [
+    [api.tekrarlarim, {}, 'egitim_tekrarlarim', {}],
+    [api.tekrarBasla, { sectionId: S }, 'egitim_tekrar_basla', { p_section: S }],
+    [api.tekrarAyarla, { sectionId: S, ay: 12 }, 'egitim_tekrar_ayarla', { p_section: S, p_ay: 12 }],
+    [api.tekrarAyarla, { sectionId: S, ay: null }, 'egitim_tekrar_ayarla', { p_section: S, p_ay: null }],
+    [api.tekrarOnizle, { sectionId: S, ay: 6 }, 'egitim_tekrar_onizle', { p_section: S, p_ay: 6 }],
+    [api.tekrarIsaretle, { sectionId: S, not: 'Check-in adımı değişti' }, 'egitim_tekrar_isaretle', { p_section: S, p_not: 'Check-in adımı değişti' }],
+    [api.tekrarIsaretiIptal, { markId: A }, 'egitim_tekrar_isareti_iptal', { p_mark: A }],
+    [api.tekrarRaporu, {}, 'egitim_tekrar_raporu', {}],
+  ];
+  for (const [fn, girdi, ad, args] of durumlar) {
+    const { call } = await cagri(fn, girdi);
+    assert.equal(call.kind, 'rpc');
+    assert.equal(call.name, ad);
+    assert.deepEqual(call.args, args, ad);
+  }
+});
+
+test('tekrar çağrıları: sonuç olduğu gibi döner; verilmeyen ay null gider (undefined değil)', async () => {
+  const liste = [{ section_id: S, durum: 'doldu' }];
+  assert.deepEqual((await cagri(api.tekrarlarim, {}, liste)).sonuc, liste);
+  assert.equal((await cagri(api.tekrarBasla, { sectionId: S }, A)).sonuc, A);
+  assert.equal((await cagri(api.tekrarIsaretle, { sectionId: S, not: 'x' }, 14)).sonuc, 14);
+  const { call } = await cagri(api.tekrarAyarla, { sectionId: S });
+  assert.deepEqual(call.args, { p_section: S, p_ay: null });
+});
+
+test('tekrar çağrıları: sunucu hatası olduğu gibi fırlatılır', async () => {
+  const hata = { code: 'P0001', message: 'Bu bölümün tekrarı şu an başlatılamaz.' };
+  const db = fakeDb([{ data: null, error: hata }]);
+  await assert.rejects(() => api.tekrarBasla({ db, sectionId: S }), (e) => e === hata);
+});
+
 test('ata: verilmeyen mentor ve yedek null olarak gider (undefined değil)', async () => {
   const { call } = await cagri(api.ata, { profileId: P, start: '2026-12-28' });
   assert.deepEqual(call.args, { p_profile: P, p_start: '2026-12-28', p_mentor: null, p_backup: null });
@@ -103,16 +137,18 @@ test('rpcHata: yetki, ağ ve teknik hatalarda genel Türkçe ileti; sunucu iç a
 });
 
 // ----- Sarmalayıcılar ile migration arasındaki sapmayı yakalar -----
-const SQL = ['migration_v77.sql', 'migration_v84.sql'].map((d) => readFileSync(new URL(`../supabase/${d}`, import.meta.url), 'utf8')).join('\n');
+const SQL = ['migration_v77.sql', 'migration_v84.sql', 'migration_v88.sql'].map((d) => readFileSync(new URL(`../supabase/${d}`, import.meta.url), 'utf8')).join('\n');
+// Aynı işlev birden çok migration'da geçiyorsa SON tanım geçerlidir (sonraki migration öncekini değiştirir).
 function sqlParametreleri(ad) {
-  const m = new RegExp(`create (?:or replace )?function public\\.${ad}\\(([^)]*)\\)`).exec(SQL);
-  assert.ok(m, `migration_v77/v84 içinde ${ad} yok`);
-  return m[1].split(',').map((x) => x.trim().split(/\s+/)[0]).filter(Boolean);
+  const hepsi = [...SQL.matchAll(new RegExp(`create (?:or replace )?function public\\.${ad}\\(([^)]*)\\)`, 'g'))];
+  assert.ok(hepsi.length > 0, `migration_v77/v84/v88 içinde ${ad} yok`);
+  return hepsi[hepsi.length - 1][1].split(',').map((x) => x.trim().split(/\s+/)[0]).filter(Boolean);
 }
 
-test('RPC tablosu: her sarmalayıcının işlev adı ve parametre adları migration_v77 / v84 ile aynı', () => {
+test('RPC tablosu: her sarmalayıcının işlev adı ve parametre adları migration_v77 / v84 / v88 ile aynı', () => {
   const adlar = Object.keys(api.RPC);
-  assert.deepEqual(adlar.sort(), ['altBolumler', 'ata', 'atamaDegistir', 'atamaKapat', 'benim', 'ders', 'mentorListesi', 'mentorTamam', 'rapor', 'rozet', 'soruCevapla', 'soruSonraki', 'testBaslat', 'testGonder', 'topluAta']);
+  assert.deepEqual(adlar.sort(), ['altBolumler', 'ata', 'atamaDegistir', 'atamaKapat', 'benim', 'ders', 'mentorListesi', 'mentorTamam', 'rapor', 'rozet', 'soruCevapla', 'soruSonraki',
+    'tekrarAyarla', 'tekrarBasla', 'tekrarIsaretiIptal', 'tekrarIsaretle', 'tekrarOnizle', 'tekrarRaporu', 'tekrarlarim', 'testBaslat', 'testGonder', 'topluAta']);
   for (const k of adlar) assert.deepEqual(sqlParametreleri(api.RPC[k].ad), api.RPC[k].args, k);
 });
 
