@@ -1,13 +1,13 @@
 'use client';
 /* Envanter > Talep (haftalık ve ek depo talebi) ve Teslim (imzalı belgeyle teslim alma).
    Talebi yalnız yönetim açar / iptal eder; bellteam görür ve teslim alır. Kurallar v86'da da zorunlu */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { envHafta, beklenenGiris, sayanEldeki, oneri, paketKati, sayimdaEksik } from '../lib/envanter/hesap';
+import { haftaSecenekleri, beklenenGiris, sayanEldeki, oneri, paketKati, sayimdaEksik } from '../lib/envanter/hesap';
 import { compressJpeg } from '../lib/image';
 import { todayStr, addDays, fmtD, fmtDT } from '../lib/util';
 import { useLoad, Loaded, fetchAll } from './data';
-import { Modal, Field, Empty, Msg, ask, toast, errText } from './ui';
+import { Modal, Field, Empty, Msg, ask, toast, errText, Segmented } from './ui';
 import { EKIPLER } from './envanter-urun';
 import { useAyrilmaKorumasi } from './ayrilma';
 
@@ -44,12 +44,32 @@ const talepAc = (hafta, tur, giris, pay, satirlar) => supabase.rpc('env_talep_ac
 });
 
 /* ---------- Talep ---------- */
-// Bu haftanın talepleri + hâlâ teslim bekleyenler. Sayım ve rezervasyon yalnız talebi açan yönetime yüklenir
+// Sayım ve talebin haftası elle seçilir. kirliRef: yazılıp kaydedilmemiş bilgi varsa hafta değişmeden önce sorulur
+export function HaftaSecimi({ value, onChange, kirliRef }) {
+  const sec = async h => {
+    if (h === value) return;
+    if (kirliRef.current && !(await ask({ title: 'Kaydedilmemiş bilgi var', body: 'Hafta değişirse yazdıklarınız silinir.', confirm: 'Haftayı değiştir', cancel: 'Düzenlemeye dön', danger: true }))) return;
+    onChange(h);
+  };
+  const [bu, sonraki] = haftaSecenekleri(todayStr());
+  return <Segmented label="Hafta" value={value} onChange={sec}
+    options={[[bu, `Bu hafta (${fmtD(bu)})`], [sonraki, `Sonraki hafta (${fmtD(sonraki)})`]]} />;
+}
+
+// Yazılmış bilgi var mı bilgisini hafta seçicisine bildirir
+export function useKirliBildir(kirliRef, deger) {
+  useEffect(() => {
+    kirliRef.current = deger;
+    return () => { kirliRef.current = false; };
+  }, [kirliRef, deger]);
+}
+
+// Bu ve sonraki haftanın talepleri + hâlâ teslim bekleyenler. Sayım ve rezervasyon yalnız talebi açan yönetime yüklenir
 // (bellteam RLS gereği başka departmanın sayımını okuyamaz; öneri hesaplayamaz)
 async function loadTalep(hafta, yonetim) {
-  const talep = await supabase.from('env_talep').select(TALEP_SELECT).or(`hafta.eq.${hafta},teslim_at.is.null`).order('created_at');
+  const talep = await supabase.from('env_talep').select(TALEP_SELECT).or(`hafta.in.(${haftaSecenekleri(todayStr()).join(',')}),teslim_at.is.null`).order('created_at');
   if (talep.error) throw talep.error;
-  if (!yonetim) return { talepler: talep.data, urunler: [], sayimlar: [], satirlar: [], giris: null };
+  if (!yonetim || !hafta) return { talepler: talep.data, urunler: [], sayimlar: [], satirlar: [], giris: null };
   const [urun, sayim, satir, rez] = await Promise.all([
     supabase.from('env_urun').select('*').eq('aktif', true).order('ad'),
     supabase.from('env_sayim').select('ekip').eq('hafta', hafta),
@@ -61,8 +81,7 @@ async function loadTalep(hafta, yonetim) {
   return { talepler: talep.data, urunler: urun.data, sayimlar: sayim.data, satirlar: satir.data, giris: beklenenGiris(rez, hafta) };
 }
 
-export function TalepTab({ c }) {
-  const hafta = envHafta(todayStr());
+export function TalepTab({ c, hafta, haftaSec, kirliRef }) {
   const s = useLoad(() => loadTalep(hafta, c.isMgr), c.ver, [hafta, c.isMgr], null);
   const [ek, setEk] = useState(false);
   const d = s.data;
@@ -77,17 +96,19 @@ export function TalepTab({ c }) {
 
   return (<>
     <div className="toolbar">
-      <span className="meta">{haftaAdi(hafta)}</span>
-      {c.isMgr && !c.preview && <button type="button" className="btn ghost" disabled={!d?.urunler.length} onClick={() => setEk(true)}>Ek talep</button>}
+      {c.isMgr && <HaftaSecimi value={hafta} onChange={haftaSec} kirliRef={kirliRef} />}
+      {c.isMgr && hafta && <span className="meta">{haftaAdi(hafta)}</span>}
+      {c.isMgr && !c.preview && <button type="button" className="btn ghost" disabled={!hafta || !d?.urunler.length} onClick={() => setEk(true)}>Ek talep</button>}
     </div>
     <Loaded s={s}>
       {d && (<>
-        {c.isMgr && !haftalik && <HaftalikForm key={hafta} c={c} hafta={hafta} d={d} />}
+        {c.isMgr && !hafta && <Empty title="Haftayı seçin">Talep seçtiğiniz haftanın sayımından ve rezervasyonlarından hesaplanır.</Empty>}
+        {c.isMgr && hafta && !haftalik && <HaftalikForm key={hafta} c={c} hafta={hafta} d={d} kirliRef={kirliRef} />}
         {!c.isMgr && !d.talepler.length && <Empty title="Henüz talep yok">Yönetim talebi açınca burada görünür.</Empty>}
         {d.talepler.map(t => <TalepKarti key={t.id} c={c} t={t} onIptal={c.isMgr && !c.preview && !t.teslim_at ? () => iptal(t) : null} />)}
       </>)}
     </Loaded>
-    {ek && d && !c.preview && (
+    {ek && hafta && d && !c.preview && (
       <Modal title="Ek talep" subtitle={haftaAdi(hafta)} onClose={() => setEk(false)}>
         <EkForm hafta={hafta} urunler={d.urunler} onCancel={() => setEk(false)} onSaved={() => { setEk(false); toast('Ek talep açıldı.'); c.bump(); }} />
       </Modal>)}
@@ -120,7 +141,7 @@ function TalepKarti({ c, t, onIptal }) {
   );
 }
 
-function HaftalikForm({ c, hafta, d }) {
+function HaftalikForm({ c, hafta, d, kirliRef }) {
   const [girisYazi, setGiris] = useState(null); // null: rezervasyon listesinden gelen değer
   const [payYazi, setPay] = useState('');
   const [yazilan, setYazilan] = useState({}); // elle değişen miktarlar; gerisi öneri
@@ -135,7 +156,9 @@ function HaftalikForm({ c, hafta, d }) {
   const oneriler = new Map(d.urunler.map(u => [u.id, oneri(u, { eldeki: eldeki.get(u.id) || 0, giris: girisSayi, pay: paySayi })]));
   const onerilen = u => String(oneriler.get(u.id) ?? '');
   const deger = u => yazilan[u.id] ?? onerilen(u);
-  useAyrilmaKorumasi(giris !== otomatikGiris || payYazi !== '' || d.urunler.some(u => deger(u) !== onerilen(u)), temizle);
+  const degisti = giris !== otomatikGiris || payYazi !== '' || d.urunler.some(u => deger(u) !== onerilen(u));
+  useAyrilmaKorumasi(degisti, temizle);
+  useKirliBildir(kirliRef, degisti);
   const saymayan = Object.keys(EKIPLER).filter(e => d.urunler.some(u => u.ekipler.includes(e)) && !d.sayimlar.some(x => x.ekip === e));
 
   const eksikUrun = sayimdaEksik(d.urunler, d.sayimlar, d.satirlar);

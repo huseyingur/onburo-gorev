@@ -2,7 +2,7 @@
 /* Envanter > Geçmiş (yalnız yönetim): hafta hafta sayım, talep, gelen, tüketim ve teslim belgeleri */
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { envHafta, tamToplam, toplamEldeki, gelenToplam, urunSatirlari, haftaTuketimi, talepFiltresi } from '../lib/envanter/hesap';
+import { haftaSecenekleri, tamToplam, toplamEldeki, gelenToplam, urunSatirlari, haftaTuketimi, talepFiltresi } from '../lib/envanter/hesap';
 import { todayStr, addDays, fmtDT } from '../lib/util';
 import { useLoad, Loaded, fetchAll } from './data';
 import { Field, Empty, toast, errText } from './ui';
@@ -34,7 +34,7 @@ async function loadHafta(hafta) {
 export function GecmisTab({ c }) {
   const s = useLoad(loadHaftalar, c.ver, []);
   const [secilen, setSecilen] = useState('');
-  const hafta = s.data.includes(secilen) ? secilen : s.data.find(h => h <= envHafta(todayStr())) || s.data[0];
+  const hafta = s.data.includes(secilen) ? secilen : s.data.find(h => h <= haftaSecenekleri(todayStr())[1]) || s.data[0];
   return (
     <Loaded s={s}>
       {!hafta ? <Empty title="Henüz geçmiş yok">İlk sayım ya da talepten sonra burada görünür.</Empty> : (<>

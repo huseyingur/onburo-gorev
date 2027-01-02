@@ -1,16 +1,16 @@
 // Envanter hesabı ve görev bağlantıları testleri: node --test test/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { envHafta, beklenenGiris, paketeYuvarla, paketKati, toplamEldeki, oneri, tuketim, tamToplam, gelenToplam, urunSatirlari, haftaTuketimi, sayimdaEksik, sayanEldeki, talepFiltresi } from '../lib/envanter/hesap.js';
+import { haftaSecenekleri, beklenenGiris, paketeYuvarla, paketKati, toplamEldeki, oneri, tuketim, tamToplam, gelenToplam, urunSatirlari, haftaTuketimi, sayimdaEksik, sayanEldeki, talepFiltresi } from '../lib/envanter/hesap.js';
 import { LINKLER, linkAcik } from '../lib/envanter/link.js';
 
 const bileklik = { tur: 'yogunluk', paket: 50, minimum: 500, kisi_basi: 1 };
 const cakmak = { tur: 'sabit', paket: 50, minimum: 50, talep_miktari: 200 };
 
-test('envHafta: pazar gelecek haftaya, pazartesi ve sonrası aynı haftaya', () => {
-  assert.equal(envHafta('2027-01-03'), '2027-01-04');
-  assert.equal(envHafta('2027-01-04'), '2027-01-04');
-  assert.equal(envHafta('2027-01-09'), '2027-01-04');
+test('haftaSecenekleri: bu hafta ve sonraki hafta', () => {
+  assert.deepEqual(haftaSecenekleri('2027-01-02'), ['2026-12-28', '2027-01-04']);
+  assert.deepEqual(haftaSecenekleri('2027-01-03'), ['2026-12-28', '2027-01-04']);
+  assert.deepEqual(haftaSecenekleri('2027-01-04'), ['2027-01-04', '2027-01-11']);
 });
 
 test('beklenenGiris: liste yoksa null, yalnız haftanın girişleri (yetişkin + çocuk)', () => {
