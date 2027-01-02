@@ -157,7 +157,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
     const name = await ask({ title: 'Hızlı şablon olarak kaydet', label: 'Şablon adı', input: f.title.trim(), confirm: 'Kaydet' }); if (!name) return;
     const rel = f.dmode === 'rel' && Number(f.rel_n) > 0;
     const { error } = await supabase.from('task_presets').insert({ name: name.trim(), title: f.title.trim(), description: f.description || null,
-      category_id: f.category_id || null, shift: f.shift, assignee: f.assignee || null, allowed_groups: f.allowed.length ? f.allowed : null, due_n: rel ? Number(f.rel_n) : null, due_unit: rel ? f.rel_unit : null });
+      category_id: f.category_id || null, shift: f.shift, assignee: f.assignee || null, allowed_groups: f.allowed.length ? f.allowed : null, link: f.link || null, due_n: rel ? Number(f.rel_n) : null, due_unit: rel ? f.rel_unit : null });
     if (error) setMsg('Şablon kaydedilemedi: ' + errText(error)); else { setMsg(''); toast('Şablon kaydedildi.'); if (onPreset) onPreset(); }
   };
   const del = async () => {
@@ -184,9 +184,11 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
           <Field label="Kategori"><select value={f.category_id} onChange={e => set('category_id', e.target.value)}>{taskCats(c.catList).map(k => <option key={k.id} value={k.id}>{k.name}{k.mgr_only ? ' (yalnızca yönetim)' : ''}</option>)}</select></Field>
           {(isNew || isTpl) && <Field label="Tekrar"><select value={f.repeat} onChange={e => set('repeat', e.target.value)}>{Object.entries(REPEATS).filter(([k]) => !(isTpl && k === 'none')).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>}
         </div>
-        <Field label="Bağlantı" optional hint="Görev kartında ilgili sayfaya giden düğme görünür.">
-          <select value={f.link} onChange={e => set('link', e.target.value)}><option value="">Yok</option>{Object.entries(LINKLER).map(([k, l]) => <option key={k} value={k}>{l.label}</option>)}</select>
-        </Field>
+        {c.isMgr && (
+          <Field label="Bağlantı" optional hint="Görev kartında ilgili sayfaya giden düğme görünür.">
+            <select value={f.link} onChange={e => set('link', e.target.value)}><option value="">Yok</option>{Object.entries(LINKLER).map(([k, l]) => <option key={k} value={k}>{l.label}</option>)}</select>
+          </Field>
+        )}
         <div className="field">
           <span className="label">Görevi hangi gruplar görsün?</span>
           <div className="pills" role="group" aria-label="Görünürlük">
@@ -334,13 +336,13 @@ export function NotesPanel({ t, c }) {
 export function PresetForm({ initial, c, onSaved, onCancel }) {
   const i = initial || {};
   const [f, setF] = useState({ name: i.name || '', title: i.title || '', description: i.description || '', category_id: i.category_id ?? (taskCats(c.catList)[0]?.id || ''),
-    shift: i.shift || 'A', assignee: i.assignee || '', allowed: i.allowed_groups?.length ? i.allowed_groups : [], due_n: i.due_n || '', due_unit: i.due_unit || 'saat' });
+    shift: i.shift || 'A', assignee: i.assignee || '', link: i.link || '', allowed: i.allowed_groups?.length ? i.allowed_groups : [], due_n: i.due_n || '', due_unit: i.due_unit || 'saat' });
   const [msg, setMsg] = useState(''); const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   const [busy, setBusy] = useState(false);
   const save = async e => {
     e.preventDefault(); setMsg(''); setBusy(true);
     const row = { name: f.name.trim(), title: f.title.trim(), description: f.description || null, category_id: f.category_id || null, shift: f.shift,
-      assignee: f.assignee || null, allowed_groups: f.allowed.length ? f.allowed : null, due_n: f.due_n ? Number(f.due_n) : null, due_unit: f.due_n ? f.due_unit : null };
+      assignee: f.assignee || null, link: f.link || null, allowed_groups: f.allowed.length ? f.allowed : null, due_n: f.due_n ? Number(f.due_n) : null, due_unit: f.due_n ? f.due_unit : null };
     const q = supabase.from('task_presets');
     const { data, error } = await (i.id ? q.update(row).eq('id', i.id) : q.insert(row)).select('id');
     setBusy(false);
@@ -358,6 +360,7 @@ export function PresetForm({ initial, c, onSaved, onCancel }) {
         <Field label="Varsayılan süre" optional><input type="number" min="1" value={f.due_n} onChange={e => set('due_n', e.target.value)} /></Field>
         <Field label="Süre birimi"><select value={f.due_unit} onChange={e => set('due_unit', e.target.value)}><option value="saat">saat</option><option value="gün">gün</option></select></Field>
       </div>
+      <Field label="Bağlantı" optional><select value={f.link} onChange={e => set('link', e.target.value)}><option value="">Yok</option>{Object.entries(LINKLER).map(([k, l]) => <option key={k} value={k}>{l.label}</option>)}</select></Field>
       <GroupPicker value={f.allowed} onChange={v => setF(x => ({ ...x, allowed: v, assignee: canTake(c.people.find(p => p.id === x.assignee), v) ? x.assignee : '' }))} />
       <Msg>{msg}</Msg>
       <div className="actions"><button className="btn" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</button><button type="button" className="btn ghost" onClick={onCancel}>Vazgeç</button></div>
