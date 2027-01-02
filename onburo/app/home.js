@@ -2,11 +2,12 @@
 /* Ana sayfa (Bugün): günün operasyon özeti ve hızlı görev ekleme */
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { todayStr, opDayStr, addDays, monday, zonedIso, SHIFT_END, canTake } from '../lib/util';
+import { todayStr, opDayStr, addDays, monday, zonedIso, SHIFT_END, canTake, deptOf, TEAMS } from '../lib/util';
 import { dayStats } from '../lib/hotelstats';
 import { useWeek } from './ops';
 import { nowShift } from './handover';
 import { SHIFTS, nameOf } from './common';
+import { assignNew, assignedText } from './assign';
 import { Modal, Field, Msg, DateInput, Loading, toast, errText } from './ui';
 
 export function DaySummary({ c }) {
@@ -34,7 +35,8 @@ export function DaySummary({ c }) {
 }
 
 export function QuickTask({ c, onClose }) {
-  const [f, setF] = useState({ title: '', desc: '', who: '', shift: nowShift(), day: opDayStr() });
+  const [f, setF] = useState({ title: '', desc: '', who: '', shift: nowShift(), day: opDayStr(), dept: '' });
+  const own = deptOf(c.me.user_group); // personelin görevi kendi departmanına gider; yönetim seçer
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   const save = async ev => {
@@ -46,17 +48,22 @@ export function QuickTask({ c, onClose }) {
     if (f.day < opDayStr()) { setMsg('Tarih bugünden önce olamaz.'); return; }
     const due_at = zonedIso(f.shift === 'C' ? addDays(f.day, 1) : f.day, SHIFT_END[f.shift]);
     setBusy(true);
-    const { error } = await supabase.from('tasks').insert({ title: f.title.trim(), description: f.desc.trim() || null, category_id: cat.id, shift: f.shift, assignee: f.who || null, due_date: f.day, due_at });
+    const dept = own || f.dept; const id = crypto.randomUUID(); // kimlik burada üretilir: kaydı geri okuma yetkisi gerekmez
+    const { error } = await supabase.from('tasks').insert({ id, audience: dept ? [dept] : null, title: f.title.trim(), description: f.desc.trim() || null, category_id: cat.id, shift: f.shift, assignee: f.who || null, due_date: f.day, due_at });
+    if (error) { setBusy(false); setMsg('Kaydedilemedi: ' + errText(error)); return; }
+    const who = f.who || await assignNew(id);
     setBusy(false);
-    if (error) { setMsg('Kaydedilemedi: ' + errText(error)); return; }
-    toast('Görev eklendi.'); c.bump(); onClose();
+    toast('Görev eklendi.' + assignedText(c.names, who)); c.bump(); onClose();
   };
   return (
     <Modal title="Görev ekle" onClose={onClose}>
       <form onSubmit={save}>
         <Field label="Başlık" required><input value={f.title} maxLength={200} onChange={e => set('title', e.target.value)} /></Field>
         <Field label="Açıklama" optional><textarea value={f.desc} onChange={e => set('desc', e.target.value)} /></Field>
-        <Field label="Kime" optional><select value={f.who} onChange={e => set('who', e.target.value)}><option value="">Atanmamış</option>{c.people.filter(p => p.active && canTake(p, null)).map(p => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}</select></Field>
+        {own
+          ? <p className="hint">Görev {TEAMS[own].label} için açılır.</p>
+          : <Field label="Departman"><select value={f.dept} onChange={e => set('dept', e.target.value)}><option value="">Tümü</option>{Object.entries(TEAMS).map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}</select></Field>}
+        <Field label="Kime" optional hint="Boş bırakırsanız vardiya planına göre atanır."><select value={f.who} onChange={e => set('who', e.target.value)}><option value="">Otomatik</option>{c.people.filter(p => p.active && canTake(p, null)).map(p => <option key={p.id} value={p.id}>{nameOf(p)}</option>)}</select></Field>
         <Field label="Vardiya"><select value={f.shift} onChange={e => set('shift', e.target.value)}>{Object.keys(SHIFTS).map(k => <option key={k} value={k}>{k}</option>)}</select></Field>
         <Field label="Tarih"><DateInput min={opDayStr()} value={f.day} onChange={e => set('day', e.target.value || opDayStr())} /></Field>
         <Msg>{msg}</Msg>

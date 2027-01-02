@@ -1,14 +1,39 @@
 'use client';
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { todayStr, SHIFT_END, occursOn, canTake, groupTemplates } from '../lib/util';
+import { todayStr, SHIFT_END, occursOn, canTake, groupTemplates, fmtD, TEAMS } from '../lib/util';
 import { taskFromTemplate } from '../lib/recurrence';
 import { Icon, Menu, Field, Segmented, Empty, toast, ask, errText } from './ui';
-import { SHIFT_NAME, catColor, repeatText } from './common';
+import { SHIFT_NAME, catColor, repeatText, isTrace } from './common';
 import { useLoad, Loaded, PageHead } from './data';
 import { TaskForm } from './taskform';
 
 let picked = null; // "Kullan" ile seçilen hızlı şablon, yeni görev sayfasına taşınır
+
+/* Yeni görev sayfasının üstünde: kullanıcının son açtığı 2 görev (kayıt bildirimi kaybolsa da görünür) */
+function LastTasks({ c, bump }) {
+  const s = useLoad(async () => {
+    const { data, error } = await supabase.from('tasks').select('id,title,shift,due_date,assignee,audience,category_id')
+      .eq('created_by', c.me.id).is('group_id', null).neq('status', 'cancelled').order('created_at', { ascending: false }).limit(10);
+    if (error) throw error;
+    return data || [];
+  }, `${c.ver}.${bump}`, [c.me.id]);
+  const list = s.data.filter(t => !isTrace(c, t)).slice(0, 2);
+  if (!list.length) return null;
+  const dept = t => (t.audience?.length ? t.audience.map(k => TEAMS[k]?.label || k).join(', ') : 'Tüm departmanlar');
+  return (
+    <section aria-label="Son açtığınız görevler">
+      <p className="meta">Son açtığınız görevler</p>
+      <div className="list">{list.map(t => (
+        <div className="row" key={t.id}>
+          <span className="dot" style={{ background: catColor(c.catList, t.category_id) }} />
+          <div className="row-body"><div className="t">{t.title}</div>
+            <div className="meta">{fmtD(t.due_date)} · {SHIFT_NAME(t.shift)} · {dept(t)} · {c.names[t.assignee] || 'Atanmamış'}</div></div>
+        </div>))}
+      </div>
+    </section>
+  );
+}
 
 export function Manage({ c, page = 'manage' }) {
   const view = { manage: 'new', presets: 'presets', rec: 'rec' }[page];
@@ -65,6 +90,7 @@ export function Manage({ c, page = 'manage' }) {
   return (<>
     <PageHead page={page} />
     <div hidden={view !== 'new'}>
+      {view === 'new' && <LastTasks c={c} bump={key} />}
       {presets.length > 0 && (
         <Field label="Hızlı şablondan başla" optional>
           <select className="auto" value={use ? use.id : ''} onChange={e => setUse(presets.find(p => p.id === e.target.value) || null)}>

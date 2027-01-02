@@ -23,3 +23,15 @@ test('görev bağlantısı: şablondan göreve taşınır, gruplamada ayırır',
   assert.notEqual(templateKey({ ...t, link: 'talep' }), templateKey(t));
   assert.equal(templateKey({ ...t, link: null }), templateKey(t));
 });
+
+test('deptOf ve inDept', async () => {
+  const { deptOf, inDept } = await import('../lib/util.js')
+  assert.equal(deptOf('shift_leader'), 'resepsiyon')
+  assert.equal(deptOf('buggy'), 'bellboy_buggy')
+  assert.equal(deptOf('manager'), null)
+  assert.equal(inDept(null, [], ''), true)                              // filtre yok
+  assert.equal(inDept(['rezidans'], ['bellboy'], 'rezidans'), true)      // audience önceliklidir
+  assert.equal(inDept(['rezidans'], ['bellboy'], 'bellboy_buggy'), false)
+  assert.equal(inDept(null, ['bellboy'], 'bellboy_buggy'), true)         // audience yoksa atanan
+  assert.equal(inDept([], [], 'resepsiyon'), false)                      // ikisi de yoksa yalnızca "Tümü"
+})
