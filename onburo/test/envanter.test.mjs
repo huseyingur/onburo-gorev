@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { envHafta, beklenenGiris, paketeYuvarla, paketKati, toplamEldeki, oneri, tuketim, tamToplam, gelenToplam, urunSatirlari, haftaTuketimi, sayimdaEksik, sayanEldeki, talepFiltresi } from '../lib/envanter/hesap.js';
-import { LINKLER } from '../lib/envanter/link.js';
+import { LINKLER, linkAcik } from '../lib/envanter/link.js';
 
 const bileklik = { tur: 'yogunluk', paket: 50, minimum: 500, kisi_basi: 1 };
 const cakmak = { tur: 'sabit', paket: 50, minimum: 50, talep_miktari: 200 };
@@ -126,4 +126,20 @@ test('sayanEldeki: yalnız ürünü sayan departmanların satırları toplanır'
     { urun_id: 3, ekip: 'resepsiyon', adet: 9 }
   ];
   assert.deepEqual([...sayanEldeki(urunler, satirlar)], [[1, 30], [2, 12]]);
+});
+
+test('paketeYuvarla -0 döndürmez', () => {
+  assert.ok(Object.is(paketeYuvarla(1e-12, 5), 0));
+});
+
+test('görev bağlantısı yalnız hedefi açabilene görünür', () => {
+  const gorur = (key, group, isMgr = false) => linkAcik(key, { group, isMgr });
+  assert.equal(gorur('sayim:resepsiyon', 'receptionist'), true);
+  assert.equal(gorur('sayim:rezidans', 'receptionist'), false);
+  assert.equal(gorur('talep', 'receptionist'), false);
+  assert.equal(gorur('teslim', 'bellboy'), true);
+  assert.equal(gorur('talep', 'supervisor', true), true);
+  assert.equal(gorur('sayim:rezidans', 'manager', true), true);
+  assert.equal(gorur('sayim:resepsiyon', 'gr'), false);
+  assert.equal(gorur('yok', 'manager', true), false);
 });

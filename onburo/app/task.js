@@ -8,7 +8,7 @@ import { SHIFTS, SHIFT_NAME, nameOf, initials, isChecklist, catColor, byDue, low
 import { fetchAll, Loaded, useTaskScreen } from './data';
 import { AssignSelect } from './assignselect';
 import { isFresh } from '../lib/today';
-import { LINKLER } from '../lib/envanter/link';
+import { LINKLER, linkAcik } from '../lib/envanter/link';
 
 /* ---------- Görev kartı ve gruplar ---------- */
 export function Task({ t, c, who, showCat, inShift, fold }) {
@@ -18,7 +18,7 @@ export function Task({ t, c, who, showCat, inShift, fold }) {
   const items = itemsOf(t);
   const cash = t.kind === 'cash_handover'; const hasItems = items.length > 0;
   const fresh = isFresh(t);
-  const link = t.status === 'open' ? LINKLER[t.link] : null;
+  const link = t.status === 'open' && linkAcik(t.link, { group: c.me.user_group, isMgr: c.isMgr }) ? LINKLER[t.link] : null;
   const left = items.filter(i => !i.done).length;
   const pending = hasItems && t.status !== 'done' && left > 0; // alt maddeler bitmeden ana görev tamamlanamaz
   // Veritabanı kurallarıyla aynı: yetkisi olmayan kişide kutu kapalı görünür (kayıt zaten reddedilir)

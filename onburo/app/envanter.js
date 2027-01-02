@@ -7,7 +7,8 @@ import { todayStr, addDays, fmtD, fmtDT, teamOf } from '../lib/util';
 import { useLoad, Loaded } from './data';
 import { useHashRest } from './shell';
 import { Segmented, Empty, Msg, ask, toast, errText } from './ui';
-import { UrunlerTab, EKIPLER, useAyrilmaKorumasi } from './envanter-urun';
+import { UrunlerTab, EKIPLER } from './envanter-urun';
+import { useAyrilmaKorumasi } from './ayrilma';
 import { TalepTab, TeslimTab } from './envanter-talep';
 import { GecmisTab } from './envanter-gecmis';
 
@@ -48,22 +49,24 @@ export function EnvanterPage({ c }) {
 }
 
 async function loadSayim(hafta, ekip) {
-  const [urun, sayim, satir] = await Promise.all([
+  const [urun, sayim, satir, once] = await Promise.all([
     supabase.from('env_urun').select('id,ad,paket').eq('aktif', true).contains('ekipler', [ekip]).order('ad'),
     supabase.from('env_sayim').select('created_by,created_at').eq('hafta', hafta).eq('ekip', ekip),
-    supabase.from('env_sayim_satir').select('urun_id,adet').eq('hafta', hafta).eq('ekip', ekip)
+    supabase.from('env_sayim_satir').select('urun_id,adet').eq('hafta', hafta).eq('ekip', ekip),
+    supabase.from('env_sayim_satir').select('urun_id,adet').eq('hafta', addDays(hafta, -7)).eq('ekip', ekip)
   ]);
-  const error = urun.error || sayim.error || satir.error;
+  const error = urun.error || sayim.error || satir.error || once.error;
   if (error) throw error;
-  return { urunler: urun.data, kayit: sayim.data[0] || null, adet: Object.fromEntries(satir.data.map(x => [x.urun_id, String(x.adet)])) };
+  return { urunler: urun.data, kayit: sayim.data[0] || null, adet: Object.fromEntries(satir.data.map(x => [x.urun_id, String(x.adet)])),
+    once: Object.fromEntries(once.data.map(x => [x.urun_id, x.adet])) };
 }
 
 function Sayim({ c, hafta, ekip }) {
-  const s = useLoad(() => loadSayim(hafta, ekip), c.ver, [hafta, ekip], { urunler: [], kayit: null, adet: {} });
+  const s = useLoad(() => loadSayim(hafta, ekip), c.ver, [hafta, ekip], { urunler: [], kayit: null, adet: {}, once: {} });
   const [yazilan, setYazilan] = useState({}); // yalnız elle değişen kutular; gerisi kayıtlı sayımdan gelir
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  const { urunler, kayit, adet } = s.data;
+  const { urunler, kayit, adet, once } = s.data;
   const [temel, setTemel] = useState(null); // yazmaya başlarken ekrandaki kaydın zamanı
   const deger = id => yazilan[id] ?? adet[id] ?? '';
   useAyrilmaKorumasi(urunler.some(u => deger(u.id) !== (adet[u.id] ?? '')), () => setYazilan({}));
@@ -109,10 +112,11 @@ function Sayim({ c, hafta, ekip }) {
         <form onSubmit={kaydet} noValidate>
           {kayit && <p className="meta">Kaydedildi: {fmtDT(kayit.created_at)}{c.names[kayit.created_by] ? ` · ${c.names[kayit.created_by]}` : ''}</p>}
           <table className="rtable">
-            <thead><tr><th>Ürün</th><th>Eldeki adet</th></tr></thead>
+            <thead><tr><th>Ürün</th><th>Geçen hafta</th><th>Eldeki adet</th></tr></thead>
             <tbody>{urunler.map(u => (
               <tr key={u.id}>
                 <td className="lead">{u.ad}{u.paket > 1 && <span className="meta"> · paket {u.paket}</span>}</td>
+                <td data-label="Geçen hafta">{once[u.id] ?? '—'}</td>
                 <td data-label="Eldeki adet"><input className="num" inputMode="numeric" autoComplete="off" maxLength={9} disabled={busy || c.preview} aria-label={`${u.ad}: eldeki adet`}
                   value={deger(u.id)} onChange={e => { if (!Object.keys(yazilan).length) setTemel(kayit?.created_at ?? null); setYazilan(x => ({ ...x, [u.id]: e.target.value })); setMsg(''); }} /></td>
               </tr>))}
