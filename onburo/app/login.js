@@ -32,7 +32,7 @@ export function Login() {
         <p className="meta">Grand Sapphire</p>
         {mode === 'pin' ? (<>
           <Field label="Kullanıcı adı"><input value={u} onChange={e => setU(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus required /></Field>
-          <Field label="PIN"><input type="password" inputMode="numeric" maxLength={6} value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, ''))} autoComplete="current-password" required /></Field>
+          <Field label="PIN" hint="PIN'inizi unuttuysanız bir yöneticiden sıfırlamasını isteyin."><input type="password" inputMode="numeric" maxLength={6} value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, ''))} autoComplete="current-password" required /></Field>
         </>) : (<>
           <Field label="E-posta"><input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" required /></Field>
           <Field label="Şifre"><input type="password" value={pw} onChange={e => setPw(e.target.value)} autoComplete="current-password" required /></Field>
