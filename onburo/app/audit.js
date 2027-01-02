@@ -7,7 +7,7 @@ import { LINKLER } from '../lib/envanter/link';
 import { Loading, LoadError, Empty, Field, Segmented, SearchBox, errText, DateInput } from './ui';
 import { useLoad, Loaded } from './data';
 
-const TABLES = { tasks: 'Görev', templates: 'Şablon', profiles: 'Kullanıcı', beo_groups: 'Grup', group_rules: 'Grup kuralı', task_items: 'Alt madde', cash_handovers: 'Kasa devri', announcements: 'Duyuru', announcement_files: 'Duyuru eki', assign_settings: 'Görev atama sistemi ayarı', duty_channels: 'Kanal', wiki_pages: 'Bilgi sayfası', egitim_programs: 'Eğitim programı', egitim_sections: 'Eğitim bölümü', egitim_subsections: 'Eğitim alt bölümü', egitim_assignments: 'Eğitim ataması', egitim_section_progress: 'Eğitim bölüm ilerlemesi' };
+const TABLES = { tasks: 'Görev', templates: 'Şablon', profiles: 'Kullanıcı', beo_groups: 'Grup', group_rules: 'Grup kuralı', task_items: 'Alt madde', cash_handovers: 'Kasa devri', announcements: 'Duyuru', announcement_files: 'Duyuru eki', assign_settings: 'Görev atama sistemi ayarı', duty_channels: 'Kanal', env_urun: 'Envanter ürünü', wiki_pages: 'Bilgi sayfası', egitim_programs: 'Eğitim programı', egitim_sections: 'Eğitim bölümü', egitim_subsections: 'Eğitim alt bölümü', egitim_assignments: 'Eğitim ataması', egitim_section_progress: 'Eğitim bölüm ilerlemesi' };
 const ACTIONS = { INSERT: 'Eklendi', UPDATE: 'Değiştirildi', DELETE: 'Silindi' };
 const FIELDS = { status: 'Durum', assignee: 'Sorumlu', title: 'Başlık', due_at: 'Son saat', due_date: 'Tarih', shift: 'Vardiya', description: 'Açıklama', cancel_reason: 'İptal sebebi',
   done: 'Yapıldı', label: 'Madde', role: 'Rol', active: 'Aktif', full_name: 'Ad', username: 'Kullanıcı adı', name: 'Ad', arrival: 'Giriş', departure: 'Çıkış', wristband: 'Bileklik',
