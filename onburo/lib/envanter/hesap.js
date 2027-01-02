@@ -3,6 +3,9 @@ import { addDays, monday, dateOf, zonedIso } from '../util.js';
 
 // Hafta = malların kullanılacağı haftanın pazartesisi. Otomatik seçilmez: kullanıcı bu haftayı ya da sonrakini seçer
 export const haftaSecenekleri = today => [monday(today), addDays(monday(today), 7)];
+// Seçenek dışında kalıp teslim bekleyen talebi olan haftalar (listeden seçilip iptal edilebilsin)
+export const eskiBekleyenHaftalar = (talepler, secenekler) =>
+  [...new Set(talepler.filter(t => !t.teslim_at && !secenekler.includes(t.hafta)).map(t => t.hafta))].sort().reverse();
 
 // Haftanın beklenen girişi (yetişkin + çocuk). Liste yoksa null: 0 sayılmaz, elle istenir
 export function beklenenGiris(rows, hafta) {
