@@ -69,7 +69,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 | `lib/util.js` | time zone, `occursOn`, `dueFor`, `zonedIso`, `GROUPS`, `TASK_GROUPS`, `canTake` |
 | `lib/presence.js`, `shiftplan.js`, `hotelimport.js`, `hotelstats.js`, `beo.js` | pure parsers / calculators (testable in Node) |
 | `lib/prefs.js`, `supabase.js`, `nostore.js`, `image.js` | prefs, client, server fetch, JPEG compression |
-| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v90; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
+| `supabase/migration_vN.sql`, `schema.sql` | database (latest: v91; no v4, v41, v49 or v50 file; three unnumbered migration files, see `supabase/CLAUDE.md`) |
 
 ## Code conventions
 
@@ -88,7 +88,7 @@ Env (Vercel / `.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_A
 
 ## Database work
 
-Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v91**. `schema.sql` holds everything through v90 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
+Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migration is **v92**. `schema.sql` holds everything through v91 (apart from the exceptions listed in `supabase/CLAUDE.md`); keep it that way. SQL tests: `bash test/sql/run.sh` from `onburo/` (needs a local PostgreSQL; it starts and deletes its own cluster).
 
 ## Domain gotchas
 
@@ -128,6 +128,7 @@ Before any schema or SQL change, read `onburo/supabase/CLAUDE.md`. Next migratio
 - "Vardiya notu" (`handover_notes`): every department writes its own at any time (bottom of Bugün, Vardiya Notları page, Vardiyayı Kapat).
 - Vardiya Özeti (v74, `#ozet`, `app/ozet.js` + `lib/ozet/report.js`): read-only RPCs `vardiya_ozetleri` / `vardiya_ozeti` for the Resepsiyon team and supervisor+; window = shift start to giver signature; approval status is live, `snapshot` is frozen.
 - `apply_plan_assignments` never assigns to `user_group = 'admin'` (v73).
+- One-off tasks left unassigned are assigned once, at creation, by `assign_new_task()` (v91; caller's own task, under 5 minutes old; honours `audience`). Its pool rules mirror `apply_plan_assignments`; change both together.
 
 ## Open items and upcoming features
 

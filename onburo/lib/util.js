@@ -79,6 +79,10 @@ export const TEAMS = {
   rezidans: { label: 'Rezidans grubu', groups: ['rezidans'] }
 };
 export const teamOf = g => Object.keys(TEAMS).find(k => TEAMS[k].groups.includes(g));
+// Kullanıcının departmanı (ekip anahtarı); yönetim ve ekipsiz gruplar için null. Shift Leader resepsiyon sayılır.
+export const deptOf = g => (g === 'shift_leader' ? 'resepsiyon' : teamOf(g) || null);
+// Departman filtresi: görevin `audience` alanı doluysa ona, boşsa atanan kişilerin grubuna bakılır
+export const inDept = (audience, groups, dept) => !dept || (audience?.length ? audience.includes(dept) : groups.some(g => deptOf(g) === dept));
 export const seesTask = (p, t) => !t.audience?.length || p?.role === 'admin' || p?.role === 'supervisor' || t.assignee === p?.id || t.audience.includes(teamOf(p?.user_group));
 // Görevi hangi kullanıcı grupları yapabilir (v60): liste boşsa herkes; yönetici ve süpervizör rolleri (Manager, Shift Leader dahil) her zaman yapabilir.
 // Görev seçicideki gruplar ve altındaki roller. team: "Görevi hangi gruplar görsün?" seçimindeki ekip (Yönetim her zaman görünür)

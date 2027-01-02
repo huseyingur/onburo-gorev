@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
-import { todayStr, opDayStr, addDays, fmtD } from '../lib/util';
+import { todayStr, opDayStr, addDays, fmtD, TEAMS, inDept } from '../lib/util';
 import { HandoverBanner, HomeNotes, nowShift } from './handover';
 import { TraceSection } from './trace';
 import { TASK_SELECT, itemsOf } from './checklist';
@@ -95,14 +95,16 @@ export function Mine({ c: base }) {
 export function ShiftView({ c: base }) {
   const today = opDayStr(); // 08:00'e kadar hâlâ dünün gece (C) vardiyası sürer
   const [date, setDate] = useState(today); const [shift, setShift] = useState('');
-  const [find, setFind] = useState(''); const [status, setStatus] = useState(''); // '' hepsi, 'open' açık, 'closed' tamamlanan + iptal
+  const [find, setFind] = useState(''); const [dept, setDept] = useState(''); const [status, setStatus] = useState(''); // '' hepsi, 'open' açık, 'closed' tamamlanan + iptal
   const [all, c, s] = useTaskScreen(base, async () => {
     const q1 = fetchAll(() => { let q = supabase.from('tasks').select(TASK_SELECT).eq('due_date', date); if (shift) q = q.eq('shift', shift); return q; });
     const q2 = date === today ? fetchAll(() => { let q = supabase.from('tasks').select(TASK_SELECT).eq('status', 'open').lt('due_date', today); if (shift) q = q.eq('shift', shift); return q; }) : Promise.resolve([]);
     const [a, b] = await Promise.all([q1, q2]);
     return [...new Map([...a, ...b].map(t => [t.id, t])).values()];
   }, [date, shift, today]);
-  const tasks = all.filter(t => !isTrace(base, t)); // takipler yalnızca Bugün ekranındaki Trace / Takip bölümünde
+  const groupOf = id => base.people.find(p => p.id === id)?.user_group;
+  const tasks = all.filter(t => !isTrace(base, t) // takipler yalnızca Bugün ekranındaki Trace / Takip bölümünde
+    && inDept(t.audience, [t.assignee, ...itemsOf(t).map(i => i.assignee)].filter(Boolean).map(groupOf), dept));
   const q = lower(find.trim());
   const match = t => (!status || (t.status === 'open') === (status === 'open')) && (!q || [t.title, t.description, c.names[t.assignee], ...itemsOf(t).flatMap(i => [i.label, c.names[i.assignee]])].some(x => lower(x).includes(q)));
   const dayAll = tasks.filter(t => t.due_date === date);
@@ -112,7 +114,7 @@ export function ShiftView({ c: base }) {
   const done = dayAll.filter(t => t.status === 'done').length;
   const cancelledN = dayAll.filter(t => t.status === 'cancelled').length;
   const nothing = !day.length && !late.length;
-  const filtering = !!q || !!status;
+  const filtering = !!q || !!status || !!dept;
   const fold = { key: date, force: !!q, closed: status === 'closed' }; // arama ve "Kapalı" filtresinde eşleşmeler gizli kalmasın
   return (<>
     <PageHead page="shift" title="Vardiya Görevleri">
@@ -127,6 +129,7 @@ export function ShiftView({ c: base }) {
         {date !== today && <button type="button" className="btn ghost" onClick={() => setDate(today)}>Bugün</button>}
       </div>
       <Segmented label="Vardiya" value={shift} onChange={setShift} options={[['', 'Tümü'], ...Object.keys(SHIFTS).map(k => [k, k])]} />
+      {c.isMgr && <select aria-label="Departman" value={dept} onChange={e => setDept(e.target.value)}><option value="">Tüm departmanlar</option>{Object.entries(TEAMS).map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}</select>}
       <SearchBox value={find} onChange={setFind} label="Görev veya kişi ara" />
       <Segmented label="Durum" value={status} onChange={setStatus} options={[['', 'Hepsi'], ['open', 'Açık'], ['closed', 'Kapalı']]} />
     </div>
@@ -144,7 +147,7 @@ export function ShiftView({ c: base }) {
       )}
       {late.length > 0 && <section className="shiftblock is-late"><h2>Geciken açık görevler <span className="count-quiet">{late.length}</span></h2><div className="list">{late.map(t => <Task key={t.id} t={t} c={c} who showCat fold={fold} />)}</div></section>}
       {nothing && (filtering
-        ? <Empty title="Aramanızla eşleşen görev yok" action={<button type="button" className="btn ghost" onClick={() => { setFind(''); setStatus(''); }}>Filtreleri temizle</button>} />
+        ? <Empty title="Aramanızla eşleşen görev yok" action={<button type="button" className="btn ghost" onClick={() => { setFind(''); setStatus(''); setDept(''); }}>Filtreleri temizle</button>} />
         : <Empty title="Bu gün için görev yok">Başka bir tarih veya vardiya seçebilirsiniz.</Empty>)}
       <ShiftGroups list={day} c={c} who now={date === today ? nowShift() : null} fold={fold} />
     </Loaded>

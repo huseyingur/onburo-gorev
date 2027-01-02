@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useState, useRef } from 'react';
 import { supabase } from '../lib/supabase';
-import { todayStr, addDays, SHIFT_END, NIGHT_END, shiftDateOf, timeOf, fmtDT, toLocalInput, occursOn, zonedIso, visibleRoleGroups, canTake, TEAMS, GROUPS, SHIFT_START } from '../lib/util';
+import { todayStr, addDays, SHIFT_END, NIGHT_END, shiftDateOf, timeOf, fmtDT, toLocalInput, occursOn, zonedIso, visibleRoleGroups, canTake, TEAMS, GROUPS, SHIFT_START, deptOf } from '../lib/util';
 import { taskFromTemplate } from '../lib/recurrence';
 import { LINKLER } from '../lib/envanter/link';
 import { nowShift } from './handover';
+import { assignNew, assignedText } from './assign';
 import { ItemsEditor } from './checklist';
 import { Field, Msg, toast, ask, errText, Loading, LoadError, useModalClean, DateInput, TimeInput } from './ui';
 import { SHIFTS, SHIFT_NAME, SHIFT_SHORT, NIGHT_HINT, autoDue, nameOf, DAYS, REPEATS, taskCats } from './common';
@@ -46,7 +47,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
     after_n: i.due_after_min ? (i.due_after_min % 60 === 0 ? i.due_after_min / 60 : i.due_after_min) : 1, after_unit: i.due_after_min && i.due_after_min % 60 !== 0 ? 'dakika' : 'saat',
     link: i.link || '',
     kind: i.kind || 'normal', allowed: i.allowed_groups?.length ? i.allowed_groups : [], // boş = herkes yapabilir
-    audience: i.audience?.length ? i.audience : [], // boş = hepsi (tüm gruplar görür)
+    audience: i.audience?.length ? i.audience : (isNew && deptOf(c.me.user_group) ? [deptOf(c.me.user_group)] : []), // boş = hepsi (tüm gruplar görür); Shift Leader kendi departmanıyla başlar
     shifts: i.series?.length ? i.series.map(t => t.shift) : [startShift], // tekrarlayan görev: seçili vardiyalar ve her vardiyanın sorumlusu
     by: i.series?.length ? Object.fromEntries(i.series.map(t => [t.shift, t.assignee || ''])) : isTpl ? { [startShift]: i.assignee || '' } : {}
   });
@@ -119,7 +120,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
       if (d.error || !clean.length) return d.error;
       return (await supabase.from('template_items').insert(clean.map(x => ({ ...x, template_id: tid })))).error;
     };
-    let error;
+    let error; let assigned = ''; // yeni görevde otomatik atama sonucu
     if (recurring) {
       const done = []; const today = todayStr();
       const old = isTpl ? (i.series?.length ? i.series : [i]) : [];
@@ -147,10 +148,14 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
       else { const n = Number(f.rel_n); if (!(n > 0)) { setMsg('Süre 0\'dan büyük olmalı.'); return; } due_at = new Date(Date.now() + n * (f.rel_unit === 'saat' ? 3600e3 : 86400e3)).toISOString(); }
       if (f.shift === 'C' && timeOf(due_at) > NIGHT_END) { setMsg(NIGHT_MSG); return; }
       const row = { ...base, due_at, due_date: shiftDateOf(f.shift, due_at) };
-      ({ error } = isNew ? await supabase.from('tasks').insert(row) : await supabase.from('tasks').update(row).eq('id', i.id));
+      if (isNew) {
+        const id = crypto.randomUUID();
+        ({ error } = await supabase.from('tasks').insert({ ...row, id }));
+        if (!error && row.kind === 'normal') assigned = assignedText(c.names, row.assignee || await assignNew(id));
+      } else ({ error } = await supabase.from('tasks').update(row).eq('id', i.id));
     }
     if (error) setMsg('Kaydedilemedi: ' + errText(error));
-    else { toast(isTpl || recurring ? 'Tekrarlayan görev kaydedildi.' : 'Görev kaydedildi.'); onSaved(); }
+    else { toast(isTpl || recurring ? 'Tekrarlayan görev kaydedildi.' : 'Görev kaydedildi.' + assigned); onSaved(); }
   };
   const savePreset = async () => {
     if (!f.title.trim()) { setMsg('Önce görev başlığını yazın.'); return; }
@@ -225,7 +230,7 @@ export function TaskForm({ mode, initial, c, onSaved, onCancel, onPreset }) {
         <div className="grid">
           {multi
             ? f.shifts.map(s => <Field key={s} label={f.shifts.length > 1 ? `Sorumlu (${SHIFT_NAME(s)})` : 'Sorumlu'}><select value={f.by[s] || ''} onChange={e => set('by', { ...f.by, [s]: e.target.value })}><option value="">Atanmamış</option>{staffOptions()}</select></Field>)
-            : <Field label="Sorumlu"><select value={f.assignee} onChange={e => set('assignee', e.target.value)}><option value="">Atanmamış</option>{staffOptions()}</select></Field>}
+            : <Field label="Sorumlu" hint={isNew && f.kind === 'normal' ? '"Atanmamış" bırakırsanız vardiya planına göre atanır.' : undefined}><select value={f.assignee} onChange={e => set('assignee', e.target.value)}><option value="">Atanmamış</option>{staffOptions()}</select></Field>}
         </div>
         {recurring && f.kind === 'normal' && (itemsLoad.ok
           ? <ItemsEditor items={items} setItems={setItems} people={c.people} mgrOnly={mgrOnly} shifts={shiftList} allowed={f.allowed} />
