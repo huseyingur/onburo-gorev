@@ -36,7 +36,7 @@ function ReportTable({ rows, title, filename }) {
   return (
     <section className="shiftblock">
       <h2>{title}</h2>
-      <button type="button" className="btn ghost" onClick={indir} aria-label={`${title}: CSV indir`}>CSV indir</button>
+      <button type="button" className="btn ghost" style={{ marginBottom: 'var(--s2)' }} onClick={indir} aria-label={`${title}: CSV indir`}>CSV indir</button>
       <div className="sortpick">
         <Field label="Sırala"><select value={sort.key} onChange={e => setSort({ key: e.target.value, dir: e.target.value === 'name' ? 1 : -1 })}><option value="name">Personel adı</option>{COLS.map(([k, l]) => <option key={k} value={k}>{l} (çoktan aza)</option>)}</select></Field>
       </div>
