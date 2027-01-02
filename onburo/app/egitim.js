@@ -1,10 +1,10 @@
 'use client';
-/* Eğitim: adres yönlendirmesi ve personel ekranları (Eğitimim, bölüm sayfası). Yönetici ve Manager içerik yazımını görür
+/* Eğitim: adres yönlendirmesi ve personel ekranları (Eğitimim; bölüm sayfası egitimbolum.js'te, tekrar eğitimleri egitimtekrar.js'tedir). Yönetici ve Manager içerik yazımını görür
    (Programlar, program ağacı, bölüm düzenleyicisi); ataması olan personel kendi bölümlerini, dersleri ve testleri.
    Rapor egitimrapor.js'tedir. Ders, soru ve test akışı egitimsoru.js'tedir. Asıl yetki veritabanındadır (RLS ve işlevler); bu ekran yalnızca ekranı korur. */
 import { supabase } from '../lib/supabase';
-import { altBolumler, benim, mentorListesi } from '../lib/egitim/api';
-import { BOLUM_DURUMU, GECME_NOTU, bolumDurumu, kalanGunMetni, siradakiAdim } from '../lib/egitim/durum';
+import { benim, mentorListesi, tekrarlarim } from '../lib/egitim/api';
+import { bolumDurumu, kalanGunMetni, siradakiAdim } from '../lib/egitim/durum';
 import { parseEgitimRoute, routeAllowed, egitimHref } from '../lib/egitim/route';
 import { fmtD } from '../lib/util';
 import { useHashRest } from './shell';
@@ -13,7 +13,9 @@ import { Empty } from './ui';
 import { EgitimAdmin } from './egitimadmin';
 import EgitimEdit from './egitimedit';
 import { EgitimDers, EgitimTest } from './egitimsoru';
-import { atamamiGetir, EgitimSekmeleri, GeriBaglantisi } from './egitimortak';
+import { EgitimBolum } from './egitimbolum';
+import { TekrarBolum, TekrarDers, TekrarKarti, TekrarTest } from './egitimtekrar';
+import { EgitimSekmeleri } from './egitimortak';
 import { MentorEkrani } from './egitimmentor';
 import { AtamaEkrani } from './egitimatama';
 import { RaporEkrani } from './egitimrapor';
@@ -66,14 +68,19 @@ function BolumKarti({ x }) {
 }
 
 function EgitimHome({ c, sekmeler }) {
-  const s = useLoad(() => benim({ db: supabase }), c.ver, [], null);
-  const b = s.data;
+  // Tekrar listesi sorulamazsa (ör. v90 henüz uygulanmadı) program ekranı etkilenmez: boş liste sayılır
+  const s = useLoad(async () => {
+    const [b, t] = await Promise.all([benim({ db: supabase }), tekrarlarim({ db: supabase }).catch(() => [])]);
+    return { b, t: Array.isArray(t) ? t : [] };
+  }, c.ver, [], { b: null, t: [] });
+  const { b, t } = s.data;
   return (
     <>
       <PageHead page="egitim" title="Eğitimim" sub={b ? b.program : undefined} />
       {sekmeler}
       <Loaded s={s}>
-        {b === null && <Empty title="Size atanmış bir eğitim yok.">Eğitim atandığında bölümleriniz burada görünür.</Empty>}
+        {t.length > 0 && <TekrarKarti items={t} />}
+        {b === null && t.length === 0 && <Empty title="Size atanmış bir eğitim yok.">Eğitim atandığında bölümleriniz burada görünür.</Empty>}
         {b && (
           <>
             <MentorKarti b={b} />
@@ -83,73 +90,6 @@ function EgitimHome({ c, sekmeler }) {
               ? <Empty title="Henüz açılmış bölüm yok." />
               : <ol className="eg-bolumler">{b.bolumler.map((x) => <BolumKarti key={x.id} x={x} />)}</ol>}
           </>
-        )}
-      </Loaded>
-    </>
-  );
-}
-
-function AltBolumSatiri({ a, tekrar }) {
-  const durumEtiketi = { tamamlandi: ['Tamamlandı', 'is-ok'], acik: ['Sırada', 'is-info'], kilitli: ['Kilitli', ''] }[a.durum] || ['', ''];
-  return (
-    <li className={`eg-satir eg-${a.durum}`}>
-      <div className="eg-satir-ust">
-        <b className="eg-satir-baslik">{a.baslik}</b>
-        <span className="eg-rozetler">
-          {tekrar && <span className="badge is-late">Tekrar</span>}
-          <span className={`badge ${durumEtiketi[1]}`}>{durumEtiketi[0]}</span>
-        </span>
-      </div>
-      {a.soru > 0 && <p className="meta">{a.dogru} / {a.soru} soru doğru</p>}
-      {a.durum === 'acik' && <a className="btn" href={egitimHref.ders(a.id)}>{a.dogru > 0 || tekrar ? 'Derse devam et' : 'Derse başla'}</a>}
-      {a.durum === 'tamamlandi' && <a className="btn ghost" href={egitimHref.ders(a.id)}>Tekrar oku</a>}
-      {a.durum === 'kilitli' && <p className="meta eg-neden">Önce önceki alt bölümü bitirin.</p>}
-    </li>
-  );
-}
-
-function TestSatiri({ sec, b, bolumId }) {
-  const t = sec.test;
-  const durum = sec.bolum.durum;
-  return (
-    <li className="eg-satir eg-test">
-      <div className="eg-satir-ust">
-        <b className="eg-satir-baslik">Bölüm testi</b>
-        <span className={`badge ${t.durum === 'gecti' ? 'is-ok' : ''}`}>{t.durum === 'gecti' ? 'Geçildi' : t.durum === 'kilitli' ? 'Kilitli' : 'Hazır'}</span>
-      </div>
-      {t.durum === 'kilitli' && <p className="meta eg-neden">Tüm alt bölümleri bitirince açılır.</p>}
-      {t.son_puan !== null && t.son_puan !== undefined && <p className="meta">Son puan: {t.son_puan} (geçme notu {GECME_NOTU})</p>}
-      {t.tekrar.length > 0 && <p className="eg-gecikme">Tekrar edilecek: {t.tekrar.map((x) => x.baslik).join(', ')}</p>}
-      {(t.durum === 'hazir' || t.durum === 'acik_deneme') && <a className="btn" href={egitimHref.test(bolumId)}>{t.durum === 'acik_deneme' ? 'Teste devam et' : 'Teste başla'}</a>}
-      <p className="meta eg-onay-satiri">
-        {durum === 'tamamlandi' ? 'Mentor onayladı.'
-          : durum === 'mentor_bekliyor' ? `Mentor onayı bekleniyor${b.mentor ? ` (${b.mentor.ad})` : ''}.`
-            : 'Testi geçince mentorunuz onaylar; sonraki bölüm onaydan sonra açılır.'}
-      </p>
-    </li>
-  );
-}
-
-function EgitimBolum({ c, id }) {
-  const s = useLoad(async () => {
-    const b = await atamamiGetir();
-    return { b, sec: await altBolumler({ db: supabase, assignmentId: b.assignment_id, sectionId: id }) };
-  }, c.ver, [id], null);
-  const d = s.data;
-  const durum = d ? bolumDurumu({ durum: d.sec.bolum.durum }) : null;
-  const tekrarIds = d ? new Set(d.sec.test.tekrar.map((x) => x.id)) : new Set();
-  return (
-    <>
-      <GeriBaglantisi />
-      <PageHead page="egitim" title={d ? d.sec.bolum.baslik : 'Bölüm'}>
-        {durum && <span className={`badge ${BOLUM_DURUMU[durum.anahtar].ton}`}>{durum.etiket}</span>}
-      </PageHead>
-      <Loaded s={s}>
-        {d && (
-          <ol className="eg-bolumler">
-            {d.sec.alt_bolumler.map((a) => <AltBolumSatiri key={a.id} a={a} tekrar={tekrarIds.has(a.id)} />)}
-            <TestSatiri sec={d.sec} b={d.b} bolumId={id} />
-          </ol>
         )}
       </Loaded>
     </>
@@ -190,5 +130,8 @@ export default function EgitimScreen({ c }) {
   if (rota.view === 'bolum') return <EgitimBolum c={c} id={rota.id} />;
   if (rota.view === 'ders') return <EgitimDers c={c} id={rota.id} />;
   if (rota.view === 'test') return <EgitimTest c={c} id={rota.id} />;
+  if (rota.view === 'tekrar') return <TekrarBolum c={c} id={rota.id} />;
+  if (rota.view === 'tekrarders') return <TekrarDers c={c} id={rota.id} altId={rota.altId} />;
+  if (rota.view === 'tekrartest') return <TekrarTest c={c} id={rota.id} />;
   return <EgitimHome c={c} sekmeler={sekmeler} />;
 }

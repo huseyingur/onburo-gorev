@@ -11,6 +11,7 @@ import { programAdi } from '../lib/egitim/ozet';
 import { egitimHref } from '../lib/egitim/route';
 import { useLoad, Loaded, PageHead } from './data';
 import { Empty, Field, Msg, ask, errText, toast } from './ui';
+import { DuzenliTekrarKarti } from './egitimtekraryonet';
 import { useSignedUrls } from './wikiblocks';
 import { BLOK_ADI, BlokKarti, EKLE, anahtarli, dolu, fotoYukle, sade } from './wikiedit';
 
@@ -29,7 +30,7 @@ const harf = (k) => String.fromCharCode(65 + k);
 const soruDolu = (q) => !!q.text.trim() || q.options.some((o) => o.text.trim());
 
 async function yukle(id) {
-  const { data: bolum, error } = await supabase.from('egitim_sections').select('id, program_id, title, published_at, archived_at').eq('id', id).maybeSingle();
+  const { data: bolum, error } = await supabase.from('egitim_sections').select('id, program_id, title, published_at, archived_at, repeat_months').eq('id', id).maybeSingle();
   if (error) throw error;
   if (!bolum) return null;
   if (bolum.archived_at) return { bolum, arsiv: true };
@@ -89,6 +90,7 @@ function Duzenleyici({ c, veri }) {
   const [acik, setAcik] = useState(() => new Set(bas.acik));
   const [hata, setHata] = useState('');
   const [busy, setBusy] = useState('');
+  const [aralikAy, setAralikAy] = useState(bolum.repeat_months === undefined ? null : bolum.repeat_months); // kayıtlı tekrar aralığı (düzenli eğitim; taslaktan bağımsız)
   const [foto, setFoto] = useState(false);
   const [eksikGoster, setEksikGoster] = useState(false);
   const dosya = useRef(null);
@@ -258,6 +260,8 @@ function Duzenleyici({ c, veri }) {
           </select>
         </Field>
       </div>
+
+      <DuzenliTekrarKarti bolumId={id} aralikAy={aralikAy} yayinda={!!bolum.published_at} onDegisti={setAralikAy} people={c.people} />
 
       <h2 className="eg-h">Alt bölümler</h2>
       {form.subsections.length === 0

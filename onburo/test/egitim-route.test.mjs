@@ -82,3 +82,38 @@ test('egitimHref: bağlantılar çözümlemeyle geri döner', () => {
     assert.deepEqual(parseEgitimRoute(egitimHref[v].slice('#egitim/'.length)), { view: v });
   }
 });
+
+// ===== Düzenli eğitim (tekrar) adresleri: #egitim/tekrar/<atama>[/ders/<alt> | /test] =====
+const ID2 = 'e2000000-0000-4000-8000-000000000021';
+
+test('parseEgitimRoute: tekrar adresleri (atama, ders, test); kimlikler küçük harfe çevrilir', () => {
+  assert.deepEqual(parseEgitimRoute(`tekrar/${ID}`), { view: 'tekrar', id: ID });
+  assert.deepEqual(parseEgitimRoute(`tekrar/${ID}/test`), { view: 'tekrartest', id: ID });
+  assert.deepEqual(parseEgitimRoute(`tekrar/${ID}/ders/${ID2}`), { view: 'tekrarders', id: ID, altId: ID2 });
+  assert.deepEqual(parseEgitimRoute(`tekrar/${ID.toUpperCase()}/ders/${ID2.toUpperCase()}`), { view: 'tekrarders', id: ID, altId: ID2 });
+  assert.deepEqual(parseEgitimRoute(`tekrar/${ID}/`), { view: 'tekrar', id: ID });
+});
+
+test('parseEgitimRoute: bozuk uuid, eksik ve fazla parça ana sayfa olur', () => {
+  for (const r of ['tekrar', 'tekrar/', 'tekrar/abc', `tekrar/${ID}x`, `tekrar/${ID}/ders`, `tekrar/${ID}/ders/abc`, `tekrar/${ID}/ders/${ID2}/fazla`,
+    `tekrar/${ID}/test/fazla`, `tekrar/${ID}/bilinmeyen`, `tekrar/${ID}/ders/${ID2}x`, `tekrar/${ID}/TEST`, 'tekrar/../x']) {
+    assert.deepEqual(parseEgitimRoute(r), { view: 'home' }, r);
+  }
+});
+
+test('routeAllowed: tekrar görünümleri herkese açık (asıl denetim veritabanında)', () => {
+  for (const view of ['tekrar', 'tekrarders', 'tekrartest']) {
+    assert.equal(routeAllowed({ view }, { isEditor: false, isMentor: false }), true, view + ' personel');
+    assert.equal(routeAllowed({ view }, { isEditor: true, isMentor: false }), true, view + ' yazar');
+    assert.equal(routeAllowed({ view }, {}), true, view + ' boş yetki');
+  }
+});
+
+test('egitimHref: tekrar bağlantıları çözümlemeyle geri döner', () => {
+  assert.equal(egitimHref.tekrar(ID), `#egitim/tekrar/${ID}`);
+  assert.equal(egitimHref.tekrarDers(ID, ID2), `#egitim/tekrar/${ID}/ders/${ID2}`);
+  assert.equal(egitimHref.tekrarTest(ID), `#egitim/tekrar/${ID}/test`);
+  assert.deepEqual(parseEgitimRoute(egitimHref.tekrar(ID).slice('#egitim/'.length)), { view: 'tekrar', id: ID });
+  assert.deepEqual(parseEgitimRoute(egitimHref.tekrarDers(ID, ID2).slice('#egitim/'.length)), { view: 'tekrarders', id: ID, altId: ID2 });
+  assert.deepEqual(parseEgitimRoute(egitimHref.tekrarTest(ID).slice('#egitim/'.length)), { view: 'tekrartest', id: ID });
+});

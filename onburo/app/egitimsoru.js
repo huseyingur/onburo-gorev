@@ -1,12 +1,15 @@
 'use client';
 /* Eğitim: ders okuma, alt bölüm soruları ve bölüm testi (personel). Doğru cevap tarayıcıya gönderilmez: soruyu, cevabı ve notu veritabanı
    denetler (egitim_soru_cevapla, egitim_test_gonder). Hiçbir yerde "tamam" düğmesiyle ders bitmez; alt bölüm yalnızca soruların tamamı
-   doğru cevaplanınca, bölüm yalnızca test geçilip mentor onaylayınca biter. Düğmeler işlem sırasında kapanır (çift tıklama). */
+   doğru cevaplanınca, bölüm yalnızca test geçilip mentor onaylayınca biter. Düğmeler işlem sırasında kapanır (çift tıklama).
+   Tekrar eğitimi (4. aşama) aynı ekranları kullanır: isteğe bağlı ctx = { atamaId, hrefs } verilirse atama ve bağlantılar oradan gelir (tekrar
+   ataması mentor onayı istemez; test geçilince kapanır). ctx yoksa bugünkü davranış: atamamiGetir() ve egitimHref. */
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { altBolumler, ders as dersGetir, soruSonraki, soruCevapla, testBaslat, testGonder, rpcHata } from '../lib/egitim/api';
 import { GECME_NOTU } from '../lib/egitim/durum';
 import { egitimHref } from '../lib/egitim/route';
+import { sonrakiTekrarMetni } from '../lib/egitim/tekrar';
 import { useLoad, Loaded, PageHead } from './data';
 import { Msg, ask, toast } from './ui';
 import { Blocks } from './wikiblocks';
@@ -37,7 +40,7 @@ function Secenekler({ soru, secim, onSec, bitti, dogru, yanlisSecilen }) {
   );
 }
 
-function SoruAkisi({ assignmentId, subsectionId, bolumId }) {
+function SoruAkisi({ assignmentId, subsectionId, bolumId, hrefs }) {
   const [d, setD] = useState({ faz: 'yukleniyor' }); // yukleniyor | soru | sonuc | bitti | hata
   const [secim, setSecim] = useState('');
   const [busy, setBusy] = useState(false);
@@ -66,7 +69,7 @@ function SoruAkisi({ assignmentId, subsectionId, bolumId }) {
     return (
       <div>
         <Msg>{d.mesaj}</Msg>
-        <div className="eg-eylem"><button type="button" className="btn" disabled={busy} onClick={getir}>Tekrar dene</button><a className="btn ghost" href={egitimHref.bolum(bolumId)}>Bölüme dön</a></div>
+        <div className="eg-eylem"><button type="button" className="btn" disabled={busy} onClick={getir}>Tekrar dene</button><a className="btn ghost" href={hrefs.bolum(bolumId)}>Bölüme dön</a></div>
       </div>
     );
   }
@@ -75,7 +78,7 @@ function SoruAkisi({ assignmentId, subsectionId, bolumId }) {
       <div className="eg-sonuc is-dogru" role="status">
         <b>Bu alt bölümün sorularını tamamladınız.</b>
         <p>Bölüm sayfasında sıradaki alt bölüm veya bölüm testi görünür.</p>
-        <div className="eg-eylem"><a className="btn" href={egitimHref.bolum(bolumId)}>Bölüme dön</a></div>
+        <div className="eg-eylem"><a className="btn" href={hrefs.bolum(bolumId)}>Bölüme dön</a></div>
       </div>
     );
   }
@@ -103,12 +106,12 @@ function SoruAkisi({ assignmentId, subsectionId, bolumId }) {
   );
 }
 
-function DersIcerigi({ d, atamaId, onizleme }) {
+function DersIcerigi({ d, atamaId, onizleme, hrefs }) {
   const [asama, setAsama] = useState('oku'); // oku | soru
   const [bildir, setBildir] = useState(false);
   return (
     <>
-      <GeriBaglantisi href={egitimHref.bolum(d.bolum_id)}>Bölüme dön</GeriBaglantisi>
+      <GeriBaglantisi href={hrefs.bolum(d.bolum_id)}>Bölüme dön</GeriBaglantisi>
       <PageHead page="egitim" title={d.baslik} />
       {asama === 'oku'
         ? (
@@ -121,7 +124,7 @@ function DersIcerigi({ d, atamaId, onizleme }) {
         )
         : (
           <>
-            <SoruAkisi assignmentId={atamaId} subsectionId={d.id} bolumId={d.bolum_id} />
+            <SoruAkisi assignmentId={atamaId} subsectionId={d.id} bolumId={d.bolum_id} hrefs={hrefs} />
             <div className="eg-eylem"><button type="button" className="btn ghost sm" onClick={() => setAsama('oku')}>Dersi tekrar oku</button></div>
           </>
         )}
@@ -133,16 +136,17 @@ function DersIcerigi({ d, atamaId, onizleme }) {
   );
 }
 
-export function EgitimDers({ c, id }) {
+export function EgitimDers({ c, id, ctx }) {
+  const hrefs = ctx ? ctx.hrefs : egitimHref;
   const s = useLoad(async () => {
-    const b = await atamamiGetir();
-    return { atamaId: b.assignment_id, d: await dersGetir({ db: supabase, assignmentId: b.assignment_id, subsectionId: id }) };
-  }, c.ver, [id], null);
+    const atamaId = ctx ? ctx.atamaId : (await atamamiGetir()).assignment_id;
+    return { atamaId, d: await dersGetir({ db: supabase, assignmentId: atamaId, subsectionId: id }) };
+  }, c.ver, [id, ctx ? ctx.atamaId : null], null);
   return (
     <>
-      {!s.data && <><GeriBaglantisi /><PageHead page="egitim" title="Ders" /></>}
+      {!s.data && <><GeriBaglantisi href={hrefs.home} /><PageHead page="egitim" title="Ders" /></>}
       <Loaded s={s}>
-        {s.data && <DersIcerigi key={id} d={s.data.d} atamaId={s.data.atamaId} onizleme={c.preview} />}
+        {s.data && <DersIcerigi key={id} d={s.data.d} atamaId={s.data.atamaId} onizleme={c.preview} hrefs={hrefs} />}
       </Loaded>
     </>
   );
@@ -157,14 +161,25 @@ function kayitOku(testId) {
 function kayitYaz(testId, deger) { try { window.sessionStorage.setItem(KAYIT(testId), JSON.stringify(deger)); } catch { /* yoksay: yalnızca kolaylık */ } }
 function kayitSil(testId) { try { window.sessionStorage.removeItem(KAYIT(testId)); } catch { /* yoksay */ } }
 
-function TestSonucu({ sonuc, bolumId }) {
+function TestSonucu({ sonuc, bolumId, hrefs }) {
+  if (sonuc.gecti && sonuc.tekrar_bitti) {
+    // Tekrar testi geçildi: atama aynı işlemde kapandı; mentor onayı yoktur, bölüme dönülecek bir atama kalmadı
+    return (
+      <div className="eg-sonuc is-dogru" role="status">
+        <b>Testi geçtiniz.</b>
+        <p className="eg-puan">{sonuc.puan} puan</p>
+        <p>{sonrakiTekrarMetni(sonuc.sonraki_tekrar)}</p>
+        <div className="eg-eylem"><a className="btn" href={hrefs.home}>Eğitimim</a></div>
+      </div>
+    );
+  }
   return sonuc.gecti
     ? (
       <div className="eg-sonuc is-dogru" role="status">
         <b>Testi geçtiniz.</b>
         <p className="eg-puan">{sonuc.puan} puan</p>
         <p>Mentor onayı bekleniyor. Mentorunuz onayladıktan sonra sonraki bölüm açılır.</p>
-        <div className="eg-eylem"><a className="btn" href={egitimHref.home}>Eğitimim</a></div>
+        <div className="eg-eylem"><a className="btn" href={hrefs.home}>Eğitimim</a></div>
       </div>
     )
     : (
@@ -176,17 +191,17 @@ function TestSonucu({ sonuc, bolumId }) {
             <>
               <p>Şu alt bölümleri yeniden okuyup soruları çözün, sonra testi tekrar deneyin:</p>
               <ul className="eg-tekrar">
-                {sonuc.tekrar.map((t) => <li key={t.id}><a className="btn ghost" href={egitimHref.ders(t.id)}>{t.baslik}</a></li>)}
+                {sonuc.tekrar.map((t) => <li key={t.id}><a className="btn ghost" href={hrefs.ders(t.id)}>{t.baslik}</a></li>)}
               </ul>
             </>
           )
           : <p>Testi yeniden çözebilirsiniz.</p>}
-        <div className="eg-eylem"><a className="btn ghost" href={egitimHref.bolum(bolumId)}>Bölüme dön</a></div>
+        <div className="eg-eylem"><a className="btn ghost" href={hrefs.bolum(bolumId)}>Bölüme dön</a></div>
       </div>
     );
 }
 
-function TestAkisi({ atamaId, bolumId, onBasla }) {
+function TestAkisi({ atamaId, bolumId, onBasla, onSonuc, hrefs }) {
   const [faz, setFaz] = useState('basla'); // basla | soru | sonuc
   const [test, setTest] = useState(null); // { test_id, sorular }
   const [cevap, setCevap] = useState({}); // { soru_id: secenek_id }
@@ -222,7 +237,7 @@ function TestAkisi({ atamaId, bolumId, onBasla }) {
     try {
       const r = await testGonder({ db: supabase, testId: test.test_id, cevaplar: test.sorular.map((q) => ({ soru_id: q.id, secenek_id: cevap[q.id] || null })) });
       kayitSil(test.test_id);
-      setSonuc(r); setFaz('sonuc');
+      setSonuc(r); setFaz('sonuc'); onSonuc(r);
     } catch (e) { setHata(rpcHata(e)); } finally { setBusy(false); }
   }
 
@@ -236,7 +251,7 @@ function TestAkisi({ atamaId, bolumId, onBasla }) {
       </div>
     );
   }
-  if (faz === 'sonuc') return <TestSonucu sonuc={sonuc} bolumId={bolumId} />;
+  if (faz === 'sonuc') return <TestSonucu sonuc={sonuc} bolumId={bolumId} hrefs={hrefs} />;
   const soru = test.sorular[i];
   const son = i === test.sorular.length - 1;
   const cevaplanan = test.sorular.filter((q) => cevap[q.id]).length;
@@ -256,23 +271,26 @@ function TestAkisi({ atamaId, bolumId, onBasla }) {
   );
 }
 
-export function EgitimTest({ c, id }) {
+export function EgitimTest({ c, id, ctx }) {
+  const hrefs = ctx ? ctx.hrefs : egitimHref;
   const s = useLoad(async () => {
-    const b = await atamamiGetir();
-    return { atamaId: b.assignment_id, sec: await altBolumler({ db: supabase, assignmentId: b.assignment_id, sectionId: id }) };
-  }, c.ver, [id], null);
+    const atamaId = ctx ? ctx.atamaId : (await atamamiGetir()).assignment_id;
+    return { atamaId, sec: await altBolumler({ db: supabase, assignmentId: atamaId, sectionId: id }) };
+  }, c.ver, [id, ctx ? ctx.atamaId : null], null);
   const d = s.data;
   const durum = d ? d.sec.test.durum : null;
   // Test başladıktan sonra akış, bölümün durumu değişse de (gönderince "kilitli" veya "geçti" olur) sonuç ekranını gösterecek şekilde açık kalır
   const [akis, setAkis] = useState(false);
+  // Tekrar testi geçilince atama kapanır: üstteki geri bağlantısı kapanmış tekrar sayfasına değil Eğitimim'e gider
+  const [tekrarBitti, setTekrarBitti] = useState(false);
   return (
     <>
-      <GeriBaglantisi href={egitimHref.bolum(id)}>Bölüme dön</GeriBaglantisi>
+      <GeriBaglantisi href={tekrarBitti ? hrefs.home : hrefs.bolum(id)}>{tekrarBitti ? 'Eğitimim' : 'Bölüme dön'}</GeriBaglantisi>
       <PageHead page="egitim" title={d ? `${d.sec.bolum.baslik}: bölüm testi` : 'Bölüm testi'} />
       <Loaded s={s}>
-        {d && !akis && durum === 'kilitli' && <div className="notice is-warn" role="status">Önce bu bölümün tüm alt bölümlerini ve sorularını bitirin; test ondan sonra açılır. <a href={egitimHref.bolum(id)}>Bölüme dön</a></div>}
-        {d && !akis && durum === 'gecti' && <div className="eg-sonuc is-dogru" role="status"><b>Bu bölümün testini geçtiniz.</b><p>Mentor onayından sonra sonraki bölüm açılır.</p><div className="eg-eylem"><a className="btn" href={egitimHref.home}>Eğitimim</a></div></div>}
-        {d && (akis || durum === 'hazir' || durum === 'acik_deneme') && <TestAkisi key={id} atamaId={d.atamaId} bolumId={id} onBasla={() => setAkis(true)} />}
+        {d && !akis && durum === 'kilitli' && <div className="notice is-warn" role="status">Önce bu bölümün tüm alt bölümlerini ve sorularını bitirin; test ondan sonra açılır. <a href={hrefs.bolum(id)}>Bölüme dön</a></div>}
+        {d && !akis && durum === 'gecti' && <div className="eg-sonuc is-dogru" role="status"><b>Bu bölümün testini geçtiniz.</b><p>{ctx ? 'Tekrar tamamlandı.' : 'Mentor onayından sonra sonraki bölüm açılır.'}</p><div className="eg-eylem"><a className="btn" href={hrefs.home}>Eğitimim</a></div></div>}
+        {d && (akis || durum === 'hazir' || durum === 'acik_deneme') && <TestAkisi key={id} atamaId={d.atamaId} bolumId={id} onBasla={() => setAkis(true)} onSonuc={(r) => setTekrarBitti(!!r.tekrar_bitti)} hrefs={hrefs} />}
       </Loaded>
     </>
   );

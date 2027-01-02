@@ -1,0 +1,30 @@
+EĞİTİM 4. AŞAMA — DÜZENLİ EĞİTİM (migration v90) — YÜKLEME NOTU
+
+Bu ZIP, main dalının 727142d sürümü (2 Ocak 2027, PR #211 birleşmiş hâli) üzerine hazırlandı.
+İçinde yalnızca değişen veya yeni 34 dosya var; silinen dosya YOK. Yollar depo köküne göre korunmuştur.
+Main bu ZIP'i yüklemeden önce ilerlerse bana söyleyin; yeniden birleştirip yeni ZIP hazırlarım.
+
+1) YÜKLEME (GitHub web arayüzü)
+   - ZIP'i bilgisayarınızda bir klasöre çıkarın. İçinden CLAUDE.md, PROJECT.md ve "onburo" klasörü çıkar.
+   - GitHub'da depoyu açın, dal seçiciden main'den yeni bir dal oluşturun: claude/egitim-asama4
+   - Add file > Upload files. CLAUDE.md, PROJECT.md dosyalarını ve "onburo" klasörünü (klasörün kendisini) pencereye sürükleyin.
+     Klasör sürüklenince yollar korunur; var olan dosyalar üzerine yazılır, başka dosya silinmez.
+   - "Commit directly to the claude/egitim-asama4 branch" seçili olsun, commit edin, sonra Pull Request açın.
+   - CI (lint, node testleri, SQL testleri, build) yeşil olmalı.
+
+2) VERİTABANI — SIRA ÖNEMLİ
+   Uygulama sırası: v84 (zaten uygulanmış olmalı) → v85 → v86 (Envanter) → v87 → v88 (Envanter) → v89 (Envanter) → v90 (bu aşama).
+   v86–v89 başka işlerdir ve v90'dan bağımsızdır; yine de numara sırasıyla uygulayın.
+   v90 tek bir işlemdir (begin; ... commit;): hata verirse tamamı geri alınır. İki kez çalıştırılmaz.
+   ÖNCE test dalının veritabanında deneyin, sonra canlıya uygulayın.
+   ÖNEMLİ: v90'ı uygulamadan uygulamayı (deploy) yayınlamayın. Atama ekranı yeni "kind" sütununu sorgular;
+   v90 yoksa "Atama" ekranı hata verir.
+   Bu çalışmada canlı veritabanında hiçbir SQL çalıştırılmadı, hiçbir şey push edilmedi.
+
+3) NE DEĞİŞTİ (özet)
+   - supabase/migration_v90.sql (+ aynı gövde schema.sql'in sonunda, v90 bölümü)
+   - Bölüm düzenleyicide "Düzenli tekrar" kartı (tekrar aralığı, önizleme, "Tekrar okunmalı", geri alma)
+   - Eğitimim'de "Tekrar eğitimleri" kartı ve tekrar ekranları (#egitim/tekrar/...)
+   - Rapor ekranında Onboarding | Düzenli eğitim anahtarı (yalnız Yönetici/Manager)
+   - ZIP yedeğinde bölüm sayfasına "Tekrar aralığı: N ay" satırı
+   - Belgeler: PROJECT.md (11.5 Aşama 4), CLAUDE.md, supabase/CLAUDE.md (sonraki migration v91)

@@ -692,11 +692,15 @@ a.wk-arow-ana:hover b{text-decoration:underline}
 .eg-geri{display:inline-flex;align-items:center;min-height:44px;margin-bottom:var(--s2)}
 .eg-mentor p{margin:0}
 .eg-bolumler{list-style:none;margin:0;padding:0;display:grid;gap:var(--s3)}
+.eg-tekrar-kart{margin-bottom:var(--s4)}
+.eg-tekrar-kisiler{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
+.eg-tekrar-kisiler li{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
+.eg-tekrar-yonet{margin-bottom:var(--s4)}
 .eg-bolum,.eg-satir{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:var(--s4);display:grid;gap:var(--s2);min-width:0}
 .eg-bolum.eg-kilitli,.eg-bolum.eg-hazirlaniyor,.eg-satir.eg-kilitli{background:var(--surface2)}
 .eg-bolum.eg-geciken{border-color:var(--late-line)}
 .eg-bolum-ust,.eg-satir-ust{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s2);flex-wrap:wrap}
-.eg-bolum-baslik{font-size:var(--fs-lg);margin:0;flex:1;min-width:0;overflow-wrap:anywhere}
+.eg-bolum-baslik{font-size:var(--fs-lg);font-weight:650;color:inherit;margin:0;flex:1;min-width:0;overflow-wrap:anywhere}
 .eg-satir-baslik{flex:1;min-width:0;overflow-wrap:anywhere}
 .eg-rozetler{display:inline-flex;gap:var(--s1);flex-wrap:wrap}
 .eg-bolum p,.eg-satir p{margin:0}

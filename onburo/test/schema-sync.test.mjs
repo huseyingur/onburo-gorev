@@ -91,3 +91,12 @@ test('schema.sql, migration_v87.sql gövdesini aynen içerir', () => {
 test('schema.sql, migration_v86.sql gövdesini aynen içerir', () => {
   assert.ok(read('schema.sql').includes(govde(read('migration_v86.sql'))), 'migration_v86.sql gövdesi schema.sql içinde bulunamadı (sona ekleyin)')
 })
+
+test('schema.sql, migration_v90.sql gövdesini aynen içerir', () => {
+  const schema = read('schema.sql')
+  assert.ok(schema.includes(govde(read('migration_v90.sql'))), 'migration_v90.sql gövdesi schema.sql içinde bulunamadı (python3 ile sona yeniden yazın)')
+})
+
+test('schema.sql v90 bölümü başlığı var', () => {
+  assert.match(read('schema.sql'), /^-- ===== v90: Eğitim/m)
+})

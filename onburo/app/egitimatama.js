@@ -15,7 +15,7 @@ import { Satir } from './egitimadmin';
 const BOS = { atamalar: [], programs: [], sections: [] };
 const yukle = async () => {
   const [atamalar, programs, sections] = await Promise.all([
-    fetchAll(() => supabase.from('egitim_assignments').select('id, profile_id, program_id, mentor_id, backup_mentor_id, start_date, closed_at, closed_reason')),
+    fetchAll(() => supabase.from('egitim_assignments').select('id, profile_id, program_id, mentor_id, backup_mentor_id, start_date, closed_at, closed_reason').eq('kind', 'program')),
     fetchAll(() => supabase.from('egitim_programs').select('id, user_group, name, archived_at')),
     fetchAll(() => supabase.from('egitim_sections').select('id, program_id, sort_order, published_at').is('archived_at', null)),
   ]);

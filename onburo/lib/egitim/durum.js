@@ -61,11 +61,13 @@ export function siradakiAdim(bolum) {
   return { metin: 'Henüz açılmadı', href: null };
 }
 
-// Menüde "Eğitim" görünsün mü: Yönetici / Manager, atanmış eğitimi olan (iptal edilmiş hariç) veya mentorluk yaptığı personeli olan kişi.
-// benim: egitim_benim() sonucu (null olabilir); mentorListesi: egitim_mentor_listesi() sonucu. Kort grubu bu işlevden bağımsız olarak menüyü görmez.
-export function menuGorunur({ isAdmin = false, benim = null, mentorListesi = null } = {}) {
+// Menüde "Eğitim" görünsün mü: Yönetici / Manager, atanmış eğitimi olan (iptal edilmiş hariç), mentorluk yaptığı personeli olan veya tekrar eğitimi
+// (yaklaşan, dolan, "tekrar okunmalı" ya da başlamış) olan kişi. Kort grubu bu işlevden bağımsız olarak menüyü görmez.
+// benim: egitim_benim() sonucu (null olabilir); mentorListesi: egitim_mentor_listesi() sonucu; tekrarlar: egitim_tekrarlarim() sonucu.
+export function menuGorunur({ isAdmin = false, benim = null, mentorListesi = null, tekrarlar = null } = {}) {
   if (isAdmin) return true;
   if (benim && typeof benim === 'object' && benim.durum !== 'iptal') return true;
+  if (Array.isArray(tekrarlar) && tekrarlar.length > 0) return true;
   return Array.isArray(mentorListesi) && mentorListesi.length > 0;
 }
 

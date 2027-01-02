@@ -1,6 +1,6 @@
-/* Eğitim 2. ve 3. aşama: veritabanı işlevlerinin (RPC) ince sarmalayıcıları. `db` Supabase istemcisidir; testlerde sahtesi verilir
+/* Eğitim 2., 3. ve 4. aşama: veritabanı işlevlerinin (RPC) ince sarmalayıcıları. `db` Supabase istemcisidir; testlerde sahtesi verilir
    (test/helpers/fake-db.mjs). Doğru cevap, bölüm kilidi ve onay veritabanında denetlenir; burada yalnızca çağrı ve hata iletimi vardır.
-   RPC tablosu işlev adlarını ve parametre sırasını tutar; test/egitim-api.test.mjs bunu supabase/migration_v77.sql ve migration_v84.sql ile karşılaştırır. */
+   RPC tablosu işlev adlarını ve parametre sırasını tutar; test/egitim-api.test.mjs bunu supabase/migration_v77.sql, migration_v84.sql ve migration_v90.sql ile karşılaştırır. */
 import { errText } from '../errtext.js';
 
 export const RPC = {
@@ -19,6 +19,14 @@ export const RPC = {
   atamaKapat: { ad: 'egitim_atama_kapat', args: ['p_assignment'] },
   rapor: { ad: 'egitim_rapor', args: [] },
   rozet: { ad: 'egitim_rozet', args: [] },
+  // 4. aşama: düzenli eğitim (migration_v90.sql)
+  tekrarlarim: { ad: 'egitim_tekrarlarim', args: [] },
+  tekrarBasla: { ad: 'egitim_tekrar_basla', args: ['p_section'] },
+  tekrarAyarla: { ad: 'egitim_tekrar_ayarla', args: ['p_section', 'p_ay'] },
+  tekrarOnizle: { ad: 'egitim_tekrar_onizle', args: ['p_section', 'p_ay'] },
+  tekrarIsaretle: { ad: 'egitim_tekrar_isaretle', args: ['p_section', 'p_not'] },
+  tekrarIsaretiIptal: { ad: 'egitim_tekrar_isareti_iptal', args: ['p_mark'] },
+  tekrarRaporu: { ad: 'egitim_tekrar_raporu', args: [] },
 };
 
 // Değerler RPC.args sırasıyla verilir; verilmeyen (undefined) null gider. Hata istemcinin nesnesiyle fırlatılır (rpcHata okur).
@@ -46,6 +54,13 @@ export const atamaDegistir = ({ db, assignmentId, mentorId, backupId }) => cagir
 export const atamaKapat = ({ db, assignmentId }) => cagir(db, 'atamaKapat', assignmentId);
 export const rapor = ({ db }) => cagir(db, 'rapor');
 export const rozet = ({ db }) => cagir(db, 'rozet');
+export const tekrarlarim = ({ db }) => cagir(db, 'tekrarlarim');
+export const tekrarBasla = ({ db, sectionId }) => cagir(db, 'tekrarBasla', sectionId);
+export const tekrarAyarla = ({ db, sectionId, ay }) => cagir(db, 'tekrarAyarla', sectionId, ay);
+export const tekrarOnizle = ({ db, sectionId, ay }) => cagir(db, 'tekrarOnizle', sectionId, ay);
+export const tekrarIsaretle = ({ db, sectionId, not }) => cagir(db, 'tekrarIsaretle', sectionId, not);
+export const tekrarIsaretiIptal = ({ db, markId }) => cagir(db, 'tekrarIsaretiIptal', markId);
+export const tekrarRaporu = ({ db }) => cagir(db, 'tekrarRaporu');
 
 // Ekrana gösterilecek hata metni. Sunucunun kendi Türkçe iletisi (P0001) aynen verilir; yetki, ağ ve teknik hatalar errText'in genel iletisidir.
 export function rpcHata(e) {
